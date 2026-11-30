@@ -917,6 +917,7 @@ function renderEditableTable() {
     return `<tr>
       <td style="text-align:center; font-weight:900;">${idx + 1}</td>
       <td style="text-align:center; font-weight:800;">${esc(stu.rollNo || "-")}</td>
+      <td style="text-align:center; font-weight:800; font-size:0.72rem; color:#0f766e;">${esc(stu.emisId || "-")}</td>
       <td style="min-width:165px;">
         <div style="font-weight:900; color:#0f294a; font-size:0.80rem;">${esc(stu.nameTa || stu.nameEn || "-")}</div>
         <div style="font-size:0.68rem; color:#1d4ed8; font-weight:800;">${esc(stu.nameEn || "")}</div>
@@ -941,6 +942,7 @@ function renderEditableTable() {
         <tr>
           <th style="width:32px;">வ.எண்<br>S.No</th>
           <th style="width:66px;">Roll No</th>
+          <th style="width:88px;">EMIS ID</th>
           <th style="text-align:left; background:#115e59;">மாணவர் பெயர் / Student Name</th>
           <th style="width:74px;">வருகை<br>Status</th>
           ${thSubs}
@@ -1140,8 +1142,19 @@ async function saveToCloud(notify) {
       }
       if (cloudRec && typeof cloudRec === "object") {
         const cloudStus = toArr(cloudRec.students);
-        const otherSecStus = cloudStus.filter(s => String(s && s.section || "").trim() !== mySec);
-        cloudRec.students = [...otherSecStus, ...mySecStus];
+        const sKey = (s, i) => (s && String(s.emisId || "").trim()) ? ("E_" + String(s.emisId).trim()) : ("R_" + String(s && s.rollNo || "") + "_" + String(s && (s.nameEn || s.nameTa || s.name) || i));
+        const incMap = new Map();
+        mySecStus.forEach((s, i) => incMap.set(sKey(s, i), s));
+        const used = new Set();
+        const mergedInPlace = [];
+        cloudStus.forEach((s, i) => {
+          if (!s) return;
+          if (String(s.section || "").trim() !== mySec) { mergedInPlace.push(s); return; }
+          const k = sKey(s, i);
+          if (incMap.has(k)) { mergedInPlace.push(incMap.get(k)); used.add(k); }
+        });
+        mySecStus.forEach((s, i) => { const k = sKey(s, i); if (!used.has(k)) { mergedInPlace.push(s); used.add(k); } });
+        cloudRec.students = mergedInPlace;
         cloudRec.updatedAt = nowIso;
       } else {
         rec.updatedAt = nowIso;
