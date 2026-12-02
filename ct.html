@@ -606,9 +606,56 @@ function getActiveTermRecord() {
     rec.sections = toArr(rec.sections);
     if (rec.sections.length === 0 && cmSecs.length > 0) rec.sections = JSON.parse(JSON.stringify(cmSecs));
     rec.students = toArr(rec.students);
-    if (rec.students.length === 0 && cmRoster.length > 0) {
-      rec.students = cmRoster.map(s => Object.assign({}, JSON.parse(JSON.stringify(s)), { status: s.status || "PRESENT", marks: {}, markParts: {} }));
-    }
+    // v2.5 Auto-Reconcile: Merge missing students from Class Master & sibling terms, honoring restoredStudentKeys over stale deletedStudentKeys (parity with index.html v10.69)
+    const _is12Ct = String(asg.std) === "12";
+    const _restoredSet = new Set([
+      ...(Array.isArray(cm && cm.restoredStudentKeys) ? cm.restoredStudentKeys : []),
+      ...(Array.isArray(rec.restoredStudentKeys) ? rec.restoredStudentKeys : [])
+    ]);
+    const _cmDelSet = new Set((Array.isArray(cm && cm.deletedStudentKeys) ? cm.deletedStudentKeys : []).filter(k => !_restoredSet.has(k)));
+    const _recDelSet = new Set((Array.isArray(rec.deletedStudentKeys) ? rec.deletedStudentKeys : []).filter(k => !_restoredSet.has(k)));
+    const _nNm = (s) => String((s && (s.nameEn || s.nameTa || s.name)) || "").trim().toUpperCase().replace(/\s+/g, " ");
+    const _nSec = (s) => String((s && s.section) || "A").trim().toUpperCase();
+    const _nEm = (s) => String((s && s.emisId) || "").trim();
+    const _isDel = (s) => {
+      const em = _nEm(s);
+      if (em && (_cmDelSet.has("E_" + em) || _recDelSet.has("E_" + em))) return true;
+      const rn = String((s && s.rollNo) || "").trim();
+      const nm = _nNm(s);
+      const rk = nm ? ("R_" + rn + "_" + nm) : "";
+      return Boolean(rk && (_cmDelSet.has(rk) || _recDelSet.has(rk)));
+    };
+    const _exEm = new Set();
+    const _exSecNm = new Set();
+    rec.students.forEach(s => {
+      if (!s || typeof s !== "object") return;
+      const em = _nEm(s); if (em) _exEm.add(em);
+      const nm = _nNm(s); if (nm) _exSecNm.add(_nSec(s) + "|" + nm);
+    });
+    const _pool = cmRoster.slice();
+    Object.keys(pkt.terms || {}).forEach(sibTk => {
+      if (sibTk === tk) return;
+      const isSib12 = sibTk.endsWith("__STD12");
+      if ((_is12Ct && !isSib12) || (!_is12Ct && isSib12)) return;
+      const sib = pkt.terms[sibTk];
+      if (sib && sib.students) toArr(sib.students).forEach(s => _pool.push(s));
+    });
+    _pool.forEach(r => {
+      if (!r || typeof r !== "object") return;
+      const em = _nEm(r);
+      const nm = _nNm(r);
+      if (!em && !nm) return;
+      if (_isDel(r)) return;
+      const secNm = _nSec(r) + "|" + nm;
+      if ((em && _exEm.has(em)) || (nm && _exSecNm.has(secNm))) return;
+      const copy = JSON.parse(JSON.stringify(r));
+      copy.status = "PRESENT";
+      copy.marks = {};
+      copy.markParts = {};
+      rec.students.push(copy);
+      if (em) _exEm.add(em);
+      if (nm) _exSecNm.add(secNm);
+    });
   }
   return pkt.terms[tk];
 }
@@ -1154,6 +1201,17 @@ async function saveToCloud(notify) {
           if (incMap.has(k)) { mergedInPlace.push(incMap.get(k)); used.add(k); }
         });
         mySecStus.forEach((s, i) => { const k = sKey(s, i); if (!used.has(k)) { mergedInPlace.push(s); used.add(k); } });
+        const _fbRestored = Array.from(new Set([
+          ...(Array.isArray(cloudRec.restoredStudentKeys) ? cloudRec.restoredStudentKeys : []),
+          ...(Array.isArray(rec.restoredStudentKeys) ? rec.restoredStudentKeys : [])
+        ]));
+        if (_fbRestored.length > 0) {
+          cloudRec.restoredStudentKeys = _fbRestored;
+          const _fbRestSet = new Set(_fbRestored);
+          if (Array.isArray(cloudRec.deletedStudentKeys)) {
+            cloudRec.deletedStudentKeys = cloudRec.deletedStudentKeys.filter(k => !_fbRestSet.has(k));
+          }
+        }
         cloudRec.students = mergedInPlace;
         cloudRec.updatedAt = nowIso;
       } else {
