@@ -163,7 +163,7 @@ window.CEOSVG_MASTER_SCHEDULER = (function() {
       }
     }
     if (typeof sessionStorage !== "undefined") {
-      // v10.65: Preserve CEOSVG_ACTIVE_UI_STATE so F5 Refresh stays on the exact active page!
+      // v10.66: Preserve CEOSVG_ACTIVE_UI_STATE so F5 Refresh stays on the exact active page!
     }
     if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
       navigator.serviceWorker.getRegistrations().then(function(regs) {
@@ -226,7 +226,7 @@ window.CEOSVG_MASTER_SCHEDULER = (function() {
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v10.65)</title>
+<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v10.66)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Mukta+Malar:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -710,7 +710,7 @@ document.addEventListener("click", function(ev) {
 </div>
 <!-- 1A. UNIFIED SIGN-IN FORM (BOTH SCHOOL & ADMIN IN ONE WINDOW) -->
 <div id="authPaneSchoolLogin">
-<h2 class="signin-right-title" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>Sign in</span><span id="portalVersionLoginBadge" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; font-size:0.72rem; font-weight:900; padding:2px 9px; border-radius:999px;">பதிப்பு v10.65</span></h2>
+<h2 class="signin-right-title" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>Sign in</span><span id="portalVersionLoginBadge" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; font-size:0.72rem; font-weight:900; padding:2px 9px; border-radius:999px;">பதிப்பு v10.66</span></h2>
 <form action="javascript:void(0);" onsubmit="handleSchoolLoginSubmit(event); return false;">
 <!-- User Name Input (School U.NO / UDISE / Admin ID) -->
 <div class="modern-input-box">
@@ -1884,7 +1884,7 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 <button type="button" class="btn btn-outline btn-sm" onclick="openEbsA4PreviewModal('ALL')" style="background:#4c1d95; color:#fff; border-color:#4c1d95; font-weight:900;">
 📚 முழு EBS கையேடு (F1–F4 A4 PDF / Print)
 </button>
-<!-- v10.65: School EBS Excel export removed (Admin-only) -->
+<!-- v10.66: School EBS Excel export removed (Admin-only) -->
 </div>
 </div>
 <!-- HM FINAL DECLARATION LOCK BANNER -->
@@ -2030,7 +2030,7 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
   </div>
 
   <!-- =================================================================== -->
-  <!-- v10.65 SINGLE-ROW DATA ENTRY HEADER: Class Dropdown, Class Master, Exam Dropdown, Mark Entry, Reports, Home, Logout -->
+  <!-- v10.66 SINGLE-ROW DATA ENTRY HEADER: Class Dropdown, Class Master, Exam Dropdown, Mark Entry, Reports, Home, Logout -->
   <!-- =================================================================== -->
   <div id="raDedicatedClassHeaderBar" style="display:none; justify-content:space-between; align-items:center; flex-wrap:nowrap; gap:8px; background:linear-gradient(135deg, #0f294a 0%, #1e3a8a 100%); color:#ffffff; padding:6px 12px; border-radius:10px; margin-bottom:8px; box-shadow:0 3px 10px rgba(15,41,74,0.16);">
     <div style="display:flex; align-items:center; gap:7px; flex-wrap:nowrap; min-width:0;">
@@ -2092,6 +2092,10 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
           <span style="font-size:1.15rem;">📤</span>
           <span>EMIS Student List (.xlsx) பதிவேற்று</span>
         </button>
+        <button type="button" id="raCmGrNoUploadBtnV1066" class="btn btn-outline btn-sm" onclick="window.triggerRaGrNoUploadV1066()" style="background:#fef3c7; color:#92400e; border:1.5px solid #f59e0b; font-weight:900; font-size:0.80rem; padding:7px 12px; border-radius:8px;" title="DGE Nominal Roll PDF அல்லது Excel பதிவேற்றி மாணவர்களின் GR எண்ணை Roll No-க்கு அடுத்ததாக இணைக்க">
+          📄 GR எண் பதிவேற்று (PDF / Excel)
+        </button>
+        <input type="file" id="raGrNoFileInputV1066" accept=".pdf,.xlsx,.xls,.csv" style="display:none;" onchange="window.handleRaGrNoFileSelectedV1066(this)">
         <button type="button" class="btn btn-outline btn-sm" onclick="window.deduplicateSchoolMidTermStudents()" style="background:#fef2f2; color:#b91c1c; border:1.5px solid #fca5a5; font-weight:900; padding:7px 12px; border-radius:8px;">
           🧹 இரட்டைப் பதிவு மாணவர் நீக்கு (Remove Duplicates)
         </button>
@@ -2122,7 +2126,7 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
   <!-- STEP 3B: MARK ENTRY CONTAINER (Hidden until Mark Entry clicked)     -->
   <!-- =================================================================== -->
   <div id="mtMainSectionMarkEntry" style="display:none;">
-    <!-- v10.65 Single-Row Reports Menu Bar: R1..R6 + Final Submit (Each report pane has its own PDF/Excel export) -->
+    <!-- v10.66 Single-Row Reports Menu Bar: R1..R6 + Final Submit (Each report pane has its own PDF/Excel export) -->
     <div id="mtTopControlBarV1011" class="mt-topbar-v1009" style="display:none; padding:5px 8px;">
       <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; flex:1; min-width:0;">
         <button type="button" class="btn btn-outline btn-sm" id="mtSubBtnClassMarkRegister" onclick="switchMarkEntrySubView('CLASS_MARK_REG')" style="font-weight:900; padding:5px 9px; font-size:0.74rem; border-color:#0f766e; color:#0f766e; white-space:nowrap;">
@@ -2402,7 +2406,7 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 </div>
 </div>
 
-<!-- v10.65 COLLAPSIBLE MAINTENANCE BOX (Live Online Users + Site Maintenance + Admin Backup) -->
+<!-- v10.66 COLLAPSIBLE MAINTENANCE BOX (Live Online Users + Site Maintenance + Admin Backup) -->
 <div id="admMaintenanceMasterBoxV1032" style="margin-bottom:14px;">
   <div id="admMaintenanceToggleBarV1032" onclick="toggleAdminMaintenanceBoxV1032()" style="cursor:pointer; user-select:none; background:linear-gradient(90deg, #0f172a 0%, #1e293b 65%, #312e81 100%); color:#ffffff; border:1.5px solid #475569; border-radius:10px; padding:8px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; box-shadow:0 2px 8px rgba(15,23,42,0.14);">
     <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -6768,7 +6772,7 @@ EMIS தளத்திலிருந்து பதிவிறக்கம�
 தமிழ்நாடு பள்ளிக் கல்வித்துறை | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை மாவட்டம் - 630562 | <a href="tel:04575240408" style="color:#0284c7; text-decoration:none;">☎️ 04575-240408</a>
 </p>
 <p style="font-size:0.8rem; color:#64748b;">
-© 2026 Chief Educational Office, Sivagangai (<strong>portal.ceosvg.in</strong>) &bull; பதிப்பு (Version): <strong>v10.65</strong>
+© 2026 Chief Educational Office, Sivagangai (<strong>portal.ceosvg.in</strong>) &bull; பதிப்பு (Version): <strong>v10.66</strong>
 </p>
 </footer>
 </div>
@@ -6846,7 +6850,7 @@ EMIS தளத்திலிருந்து பதிவிறக்கம�
 <div id="fbSeedProgressBar" style="width:0%; height:100%; background:linear-gradient(90deg, #2563eb, #10b981); transition:width 0.3s;"></div>
 </div>
 </div>
-<!-- v10.65 CLEANED ACTION TOOLBAR (Obsolete Migration Buttons Removed) -->
+<!-- v10.66 CLEANED ACTION TOOLBAR (Obsolete Migration Buttons Removed) -->
 <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
 <button type="button" class="btn btn-primary" onclick="saveCloudSettings()" style="font-weight:900;">
 💾 அமைப்புகளைச் சேமி &amp; இணை (Save &amp; Connect)
@@ -6874,11 +6878,11 @@ EMIS தளத்திலிருந்து பதிவிறக்கம�
   </div>
 </div>
 
-<!-- v10.65 CLEAN CLOUDFLARE D1 PRIMARY PANEL -->
+<!-- v10.66 CLEAN CLOUDFLARE D1 PRIMARY PANEL -->
 <div id="cfD1MigrationPanel" style="width:100%; margin:10px 0 4px; background:linear-gradient(135deg,#f0fdfa 0%,#eff6ff 100%); border:2px solid #0f766e; border-left:5px solid #0f766e; border-radius:10px; padding:13px 16px; box-sizing:border-box;">
   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
     <div>
-      <div style="font-size:0.94rem; font-weight:900; color:#0f766e;">🗄️ Cloudflare D1 Primary Database (<code>ceosvg-portal-db</code> — v10.65)</div>
+      <div style="font-size:0.94rem; font-weight:900; color:#0f766e;">🗄️ Cloudflare D1 Primary Database (<code>ceosvg-portal-db</code> — v10.66)</div>
       <div style="font-size:0.75rem; color:#334155; margin-top:2px;">
         முதன்மைத் தரவுத்தளம்: <strong>Cloudflare D1</strong> (Per-Term Split + Shrink Guard + Auto-Snapshot) | பின்புலக் காப்பு: <strong>Silent Firebase Backup</strong>.
       </div>
@@ -6888,7 +6892,7 @@ EMIS தளத்திலிருந்து பதிவிறக்கம�
 
   <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
     <button type="button" class="btn btn-outline btn-sm" onclick="copyCfKvWorkerSourceCode()" style="font-weight:900; border-color:#0f766e; color:#0f766e; background:#ffffff;">
-      📋 D1 + KV worker.js நகலெடு (v10.65)
+      📋 D1 + KV worker.js நகலெடு (v10.66)
     </button>
     <button type="button" id="cfD1CheckBtn" class="btn btn-outline btn-sm" onclick="checkCloudflareD1Status(true)" style="font-weight:900; border-color:#0284c7; color:#0369a1; background:#ffffff;">
       🔌 D1 நிலை &amp; எண்ணிக்கை சோதி
@@ -8385,7 +8389,7 @@ function deepMergeSchoolExtraPreserveOtp(existingExt, incomingExt, uNo) {
       });
       merged.ebs2026.f1 = mergedF1;
     }
-    // v10.65: Deep-merge staffProfiles per EMIS ID so richer/edited teacher profiles are never wiped
+    // v10.66: Deep-merge staffProfiles per EMIS ID so richer/edited teacher profiles are never wiped
     if (exEbs.staffProfiles || incEbs.staffProfiles) {
       const exSp = (exEbs.staffProfiles && typeof exEbs.staffProfiles === "object") ? exEbs.staffProfiles : {};
       const incSp = (incEbs.staffProfiles && typeof incEbs.staffProfiles === "object") ? incEbs.staffProfiles : {};
@@ -8406,7 +8410,7 @@ function deepMergeSchoolExtraPreserveOtp(existingExt, incomingExt, uNo) {
       });
       merged.ebs2026.staffProfiles = mergedSp;
     }
-    // v10.65: Union addedStaff arrays by staffId/emisId so newly added teachers are never lost
+    // v10.66: Union addedStaff arrays by staffId/emisId so newly added teachers are never lost
     if (Array.isArray(exEbs.addedStaff) || Array.isArray(incEbs.addedStaff)) {
       const byId = new Map();
       (Array.isArray(exEbs.addedStaff) ? exEbs.addedStaff : []).forEach(s => {
@@ -8436,7 +8440,7 @@ function deepMergeSchoolExtraPreserveOtp(existingExt, incomingExt, uNo) {
     }
     const exProfiles = (exEbs.staffProfiles && typeof exEbs.staffProfiles === "object") ? exEbs.staffProfiles : {};
     const incProfiles = (incEbs.staffProfiles && typeof incEbs.staffProfiles === "object") ? incEbs.staffProfiles : {};
-    // v10.65 Fix: Timestamp-ordered deletedAtMap vs restoredAtMap so re-deleting a previously restored duplicate staff ALWAYS wins!
+    // v10.66 Fix: Timestamp-ordered deletedAtMap vs restoredAtMap so re-deleting a previously restored duplicate staff ALWAYS wins!
     const delAtMerged = Object.assign({}, (exEbs.deletedAtMap && typeof exEbs.deletedAtMap === "object") ? exEbs.deletedAtMap : {});
     if (incEbs.deletedAtMap && typeof incEbs.deletedAtMap === "object") {
       Object.entries(incEbs.deletedAtMap).forEach(([k, v]) => {
@@ -8713,7 +8717,7 @@ function isUserActivelyEnteringOtpOrEditing() {
     if (ebsModal && ebsModal.classList.contains("active")) return true;
     const schOtpBox = document.getElementById("schProfileContactOtpBox");
     if (schOtpBox && schOtpBox.style.display && schOtpBox.style.display !== "none") return true;
-    // v10.65 Fix: Never interrupt user while actively typing/selecting in ANY School or Admin form input (fixes U.No 268 Model School form refresh!)
+    // v10.66 Fix: Never interrupt user while actively typing/selecting in ANY School or Admin form input (fixes U.No 268 Model School form refresh!)
     const _aeV1031 = document.activeElement;
     if (_aeV1031 && _aeV1031.tagName) {
       const _tagV1031 = _aeV1031.tagName.toUpperCase();
@@ -11842,7 +11846,7 @@ if (ov && (ov.deleted || (ov.uNo && String(ov.uNo).trim() !== uNo))) {
 remSet.add(String(k).trim());
 }
 });
-// v10.65 Fix: Also honor global CEOSVG_EMIS_DELETED_MAP_V1 tombstones & purge stale addedStaff entries
+// v10.66 Fix: Also honor global CEOSVG_EMIS_DELETED_MAP_V1 tombstones & purge stale addedStaff entries
 try {
   const restoredSet = new Set(
     (extra.ebs2026 && Array.isArray(extra.ebs2026.restoredStaffIds))
@@ -11858,7 +11862,7 @@ try {
       remSet.add(sidK);
     }
   });
-  // v10.65 Safeguard: NEVER delete staff explicitly re-added by the school (restoredStaffIds), even if an older APPROVED delete request exists!
+  // v10.66 Safeguard: NEVER delete staff explicitly re-added by the school (restoredStaffIds), even if an older APPROVED delete request exists!
   restoredSet.forEach(rk => remSet.delete(rk));
   if (extra.ebs2026 && Array.isArray(extra.ebs2026.addedStaff) && remSet.size > 0) {
     extra.ebs2026.addedStaff = extra.ebs2026.addedStaff.filter(st => {
@@ -14042,7 +14046,7 @@ extra.updatedAt = new Date().toISOString();
 districtFlattenedStaffCache = null;
 window._activeSyncTargetUNo = uNo;
 safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore);
-// v10.65 Fix: Also sync newly added/edited staff to ebs_2026_27/{uNo} & school_extra/{uNo} in Cloudflare D1!
+// v10.66 Fix: Also sync newly added/edited staff to ebs_2026_27/{uNo} & school_extra/{uNo} in Cloudflare D1!
 if (typeof saveSchoolEbs2026Data === "function") {
   try { saveSchoolEbs2026Data(false, uNo); } catch (e) {}
 }
@@ -14341,7 +14345,7 @@ async function handleAdminLoginSubmit(event) {
       if (err) err.innerHTML = officeAuthRes.errorHtml;
       return;
     }
-    // v10.65 Fix: Clear stale school token & mint fresh Officer Worker token BEFORE opening Admin Portal
+    // v10.66 Fix: Clear stale school token & mint fresh Officer Worker token BEFORE opening Admin Portal
     try { if (window.__ceosvgD1CollCacheV982) window.__ceosvgD1CollCacheV982.clear(); } catch (e) {}
     if (typeof window.refreshWorkerSessionTokenV88 === "function") {
       try { await window.refreshWorkerSessionTokenV88("officer", "ALL", true); } catch (e) {}
@@ -14354,14 +14358,14 @@ async function handleAdminLoginSubmit(event) {
     }
     activeAdminOfficerSession = null;
     safeSetStorage("CEOSVG_ACTIVE_OFFICER_USER", null, true);
-    // v10.65 Fix: Clear stale school token & mint fresh Super Admin Worker token BEFORE opening Admin Portal
+    // v10.66 Fix: Clear stale school token & mint fresh Super Admin Worker token BEFORE opening Admin Portal
     try { if (window.__ceosvgD1CollCacheV982) window.__ceosvgD1CollCacheV982.clear(); } catch (e) {}
     if (typeof window.refreshWorkerSessionTokenV88 === "function") {
       try { await window.refreshWorkerSessionTokenV88("superadmin", "ALL", true); } catch (e) {}
     }
     openAdminPortal();
   }
-  // v10.65 Speed Fix: Defer heavy 282-school EMIS/EBS bulk hydration until Admin opens an EMIS/EBS/Staff tab (keeps Admin Home instant!)
+  // v10.66 Speed Fix: Defer heavy 282-school EMIS/EBS bulk hydration until Admin opens an EMIS/EBS/Staff tab (keeps Admin Home instant!)
 }
 function openAdminPortal(isRestoringSession) {
 sanitizeAllPortalStores();
@@ -17616,7 +17620,7 @@ await Promise.all([
   const _dirtySecsSnap = _dirtySecsMap[targetUNo] ? Array.from(_dirtySecsMap[targetUNo]) : [];
   if (_dirtySecsMap[targetUNo]) _dirtySecsMap[targetUNo].clear();
   const _raPath = `ceosvg_live/exam_result_analysis_by_uno/${uEnc}`;
-  // v10.65 Shield #1: School Login Mark Entry Section-Level Atomic Merge via /__d1/ra_merge_section
+  // v10.66 Shield #1: School Login Mark Entry Section-Level Atomic Merge via /__d1/ra_merge_section
   const _isSchoolOnlyMode = !(document.body && document.body.classList.contains("admin-mode"));
   if (_isSchoolOnlyMode && !window._raBypassCloudUnionMergeStd && _dirtyTermsSnap.length === 1 && _dirtySecsSnap.length === 1) {
     const _onlyTk = _dirtyTermsSnap[0];
@@ -17668,7 +17672,7 @@ await Promise.all([
     if (_prevResp && _prevResp.ok) {
       const _prevPkt = await _prevResp.json().catch(() => null);
       if (_prevPkt && typeof _prevPkt === "object") {
-        // v10.65 Guard: Normalize legacy classMaster/classMaster12 keys if present
+        // v10.66 Guard: Normalize legacy classMaster/classMaster12 keys if present
         if (!_prevPkt.cm10 && _prevPkt.classMaster) _prevPkt.cm10 = _prevPkt.classMaster;
         if (!_prevPkt.cm12 && _prevPkt.classMaster12) _prevPkt.cm12 = _prevPkt.classMaster12;
         if (_bypassDeleteStd) {
@@ -18810,7 +18814,7 @@ async function sendToAppsScript(payload) {
       }
     }
   } catch (corsErr) {
-    // v10.65: Never fire a duplicate no-cors POST for EBS actions on AbortError/timeout (prevents concurrent Sheet race conditions)
+    // v10.66: Never fire a duplicate no-cors POST for EBS actions on AbortError/timeout (prevents concurrent Sheet race conditions)
     const errName = String((corsErr && corsErr.name) || "");
     const errMsg = String((corsErr && corsErr.message) || corsErr || "");
     if (isEbsAction && (errName === "AbortError" || /abort|timeout/i.test(errMsg))) {
@@ -24858,7 +24862,7 @@ function resolveAdminDeleteRequest(reqId, decision, rejectNote) {
       if (sid && !extraFrom.ebs2026.removedStaffIds.includes(sid)) {
         extraFrom.ebs2026.removedStaffIds.push(sid);
       }
-      // v10.65 Fix: Clear restoredStaffIds & record deletedAtMap timestamp so re-deleted staff NEVER come back!
+      // v10.66 Fix: Clear restoredStaffIds & record deletedAtMap timestamp so re-deleted staff NEVER come back!
       if (Array.isArray(extraFrom.ebs2026.restoredStaffIds)) {
         extraFrom.ebs2026.restoredStaffIds = extraFrom.ebs2026.restoredStaffIds.filter(x => String(x).trim() !== sid);
       }
@@ -24943,7 +24947,7 @@ function resolveAdminDeleteRequest(reqId, decision, rejectNote) {
   window._activeSyncTargetUNo = fromUNo;
   safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore);
   safeSetStorage("CEOSVG_DELETE_REQUESTS", staffDeleteRequests);
-  // v10.65 Speed Fix: Update visible Delete Request list immediately (< 50ms) and defer heavy 7,081-staff district rebuilds
+  // v10.66 Speed Fix: Update visible Delete Request list immediately (< 50ms) and defer heavy 7,081-staff district rebuilds
   renderAdminDeleteRequestsTable();
   if (typeof renderAdminEbsDeleteReqsBox === "function") renderAdminEbsDeleteReqsBox();
   if (activeSchoolSession && typeof renderSchoolEbsModule === "function") renderSchoolEbsModule();
@@ -25803,7 +25807,7 @@ if (targetUNo) window._activeSyncTargetUNo = targetUNo;
 
 // Route Result Analysis updates to CEOSVG_EXAM_RESULT_ANALYSIS_2026_V1 + granular per-school endpoint!
 if (storeType === "examResultAnalysis2026" || storeType === "CEOSVG_EXAM_RESULT_ANALYSIS_2026_V1") {
-  // v10.65 Fix: Cancel any pending 1000ms debounced RA auto-save timer so it cannot race and overwrite an immediate Sync/Add/Delete push!
+  // v10.66 Fix: Cancel any pending 1000ms debounced RA auto-save timer so it cannot race and overwrite an immediate Sync/Add/Delete push!
   if (typeof _partialAutoSaveTimers === "object" && _partialAutoSaveTimers) {
     ["examResultAnalysis2026__" + targetUNo, "examResultAnalysis2026__"].forEach(tk => {
       if (_partialAutoSaveTimers[tk]) { clearTimeout(_partialAutoSaveTimers[tk]); delete _partialAutoSaveTimers[tk]; }
@@ -26084,7 +26088,7 @@ Object.keys(staffOverrides).forEach(k => {
     globalRemSet.add(String(k).trim());
   }
 });
-// v10.65 Fix (Oxford 639 43->32 staff): Also enforce CEOSVG_EMIS_DELETED_MAP_V1 inside getSchoolFixedPortalStaffList!
+// v10.66 Fix (Oxford 639 43->32 staff): Also enforce CEOSVG_EMIS_DELETED_MAP_V1 inside getSchoolFixedPortalStaffList!
 try {
   const gDelMapF = (typeof getGlobalEmisDeletedStaffMap === "function") ? (getGlobalEmisDeletedStaffMap() || {}) : {};
   Object.keys(gDelMapF).forEach(k => {
@@ -26096,7 +26100,7 @@ try {
     }
   });
 } catch (_gDelErrV1050) {}
-// v10.65 Fix: Respect deletedAtMap > restoredAtMap so a staff member deleted AFTER a previous restore stays permanently deleted!
+// v10.66 Fix: Respect deletedAtMap > restoredAtMap so a staff member deleted AFTER a previous restore stays permanently deleted!
 const _delTsMapV1015 = (extra.ebs2026 && extra.ebs2026.deletedAtMap && typeof extra.ebs2026.deletedAtMap === "object") ? extra.ebs2026.deletedAtMap : {};
 const _resTsMapV1015 = (extra.ebs2026 && extra.ebs2026.restoredAtMap && typeof extra.ebs2026.restoredAtMap === "object") ? extra.ebs2026.restoredAtMap : {};
 const _isDeletedNewerV1015 = (sid) => Number(_delTsMapV1015[sid] || 0) > Number(_resTsMapV1015[sid] || 0);
@@ -27407,7 +27411,7 @@ delete ebs.f2.customLangOverrides;
 }
 ebs.f2 = deriveSchoolEbsF2SubjectsFromPortal(uNo, ebs.f1, ebs.f2);
 }
-// v10.65: Live-sync EBS Form-1 school & HM profile edits to masterSchools, activeSchoolSession & School Home Dashboard
+// v10.66: Live-sync EBS Form-1 school & HM profile edits to masterSchools, activeSchoolSession & School Home Dashboard
 if (["hmName", "hmNameTa", "hmMobile", "gmail", "schoolNameTa", "schoolAddress", "landline", "schoolNameWithPincode"].includes(field)) {
   const schRec = (masterSchools || []).find(s => s && String(s.uNo) === uNo);
   const applyToSch = (target) => {
@@ -28743,7 +28747,7 @@ if (Array.isArray(extra.ebs2026.removedStaffIds)) {
 extra.ebs2026.removedStaffIds = extra.ebs2026.removedStaffIds.filter(x => String(x) !== String(staffObj.staffId));
 }
 const sid = String(staffObj.staffId).trim();
-// v10.65 Fix: Clear global deletion tombstones (CEOSVG_EMIS_DELETED_MAP_V1, CEOSVG_STAFF_OVERRIDES, APPROVED delete requests)
+// v10.66 Fix: Clear global deletion tombstones (CEOSVG_EMIS_DELETED_MAP_V1, CEOSVG_STAFF_OVERRIDES, APPROVED delete requests)
 // so re-added teachers (e.g. LFRC EMIS 20211527, 11253836, 21428918, 11222347) never vanish 1 second after adding!
 try {
   const nowMs = Date.now();
@@ -31352,7 +31356,7 @@ if (document.body.classList.contains("admin-mode")) {
   if (typeof applyAdminStaffFiltersAndRender === "function") applyAdminStaffFiltersAndRender();
   if (typeof renderAdminEbsMasterUI === "function") renderAdminEbsMasterUI();
 }
-// v10.65: Live-sync EBS Form-3/4 edits to School Home Staff Register, Staff Strength & HM Info Panel
+// v10.66: Live-sync EBS Form-3/4 edits to School Home Staff Register, Staff Strength & HM Info Panel
 try {
   const isHmDesig = /HEADMASTER|PRINCIPAL/i.test(String(desig || ""));
   if (isHmDesig && isTeaching) {
@@ -32475,7 +32479,7 @@ extra.updatedAt = new Date().toISOString();
 safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore, true);
 const packet = buildSchoolEbsSheetPacket(uNo, schObj.sn || 1);
 const ebsSheetId = getDedicatedEbsSheetId();
-// v10.65 Fix: Directly await atomic D1 PUT to BOTH school_extra/{uNo} AND ebs_2026_27/{uNo} so EBS & Final Lock NEVER revert!
+// v10.66 Fix: Directly await atomic D1 PUT to BOTH school_extra/{uNo} AND ebs_2026_27/{uNo} so EBS & Final Lock NEVER revert!
 if (typeof buildFirebaseEndpoint === "function") {
   try {
     const _uEnc992 = encodeURIComponent(uNo);
@@ -34203,7 +34207,7 @@ async function confirmEbsHmFinalLock() {
   extra.ebs2026.f1.hmName = hmName;
   extra.updatedAt = now.toISOString();
   closeEbsHmFinalLockModal();
-  // v10.65 Fix: Allow Final Lock itself to bypass blockIfFinalLocked so D1 save ALWAYS succeeds!
+  // v10.66 Fix: Allow Final Lock itself to bypass blockIfFinalLocked so D1 save ALWAYS succeeds!
   window.__ceosvgAllowFinalLockSaveV992 = true;
   try {
     await saveSchoolEbs2026Data(false, uNo);
@@ -34781,7 +34785,7 @@ if (!silentAuto) showToast("⚠️ Google Apps Script Web App URL இணைக�
 return;
 }
 try {
-// v10.65: Safe 250-row chunking for both F3 & F4 + F1-F4 headers + blank-row trim + 1x backoff retry
+// v10.66: Safe 250-row chunking for both F3 & F4 + F1-F4 headers + blank-row trim + 1x backoff retry
 const chunkSize = 250;
 const totalF3Batches = Math.ceil(f3RowsAll.length / chunkSize);
 const totalF4Batches = Math.ceil(f4RowsAll.length / chunkSize);
@@ -34793,7 +34797,7 @@ const f3Chunk = f3RowsAll.slice(b * chunkSize, (b + 1) * chunkSize);
 const f4Chunk = f4RowsAll.slice(b * chunkSize, (b + 1) * chunkSize);
 if (prog) {
 prog.style.color = "#1d4ed8";
-prog.textContent = `⏳ EBS 2026-27 Google Sheet ஒத்திசைவு (v10.65): தொகுதி ${b + 1} / ${totalBatches} அனுப்பப்படுகிறது (F1: ${f1Rows.length}, F2: ${f2Rows.length}, F3: ${f3RowsAll.length}, F4: ${f4RowsAll.length})...`;
+prog.textContent = `⏳ EBS 2026-27 Google Sheet ஒத்திசைவு (v10.66): தொகுதி ${b + 1} / ${totalBatches} அனுப்பப்படுகிறது (F1: ${f1Rows.length}, F2: ${f2Rows.length}, F3: ${f3RowsAll.length}, F4: ${f4RowsAll.length})...`;
 }
 const batchObj = {
 action: "sync_ebs_district_batch",
@@ -36074,7 +36078,7 @@ function ensureStudentSubjectMarkParts(stu, subKey, std, isSplitExam) {
     if (rawTot === "EX" || rawTot === "EXEMPT" || rawTot === "EXEMPTED") {
       return { th: mp.th, pr: mp.pr, in: mp.in, totalStr: "EX", isFail: false, failReason: "" };
     }
-    // v10.65 Fix: Normalize "A", "ABS", "ABSENT" to "AB", and never coerce non-numeric tokens ("-", "NA", etc.) to 0!
+    // v10.66 Fix: Normalize "A", "ABS", "ABSENT" to "AB", and never coerce non-numeric tokens ("-", "NA", etc.) to 0!
     if (rawTot === "" || rawTot === "AB" || rawTot === "A" || rawTot === "ABS" || rawTot === "ABSENT") {
       const normAb = rawTot === "" ? "" : "AB";
       return { th: mp.th, pr: mp.pr, in: mp.in, totalStr: normAb, isFail: true, failReason: "AB" };
@@ -36423,6 +36427,7 @@ function reconcileExamStudentsWithMasterV1062(store, uNo, std, termStoreKey, rec
     const clean = {
       id: s.id || "",
       rollNo: s.rollNo || "",
+      grNo: s.grNo || "",
       emisId: em,
       name: s.name || "",
       nameEn: s.nameEn || "",
@@ -36481,6 +36486,7 @@ function reconcileExamStudentsWithMasterV1062(store, uNo, std, termStoreKey, rec
     const existing = (k && recByKey.get(k)) || (em && recByEmis.get(em)) || (nm && recBySecNm.get(secNm)) || null;
     if (existing) {
       if (r.rollNo && !existing.rollNo) existing.rollNo = r.rollNo;
+      if (r.grNo && !existing.grNo) existing.grNo = r.grNo;
       if (r.emisId && !existing.emisId) existing.emisId = r.emisId;
       if (r.name && !existing.name) existing.name = r.name;
       if (r.nameEn && !existing.nameEn) existing.nameEn = r.nameEn;
@@ -36545,7 +36551,7 @@ function getSchool12thExamRecord(uNo, termKey) {
     }
   }
   rec.sections = cm12.sections;
-  // v10.65 Auto-Reconcile: Always merge missing students from Class Master & sibling 12th terms (even when rec.students is partially populated), preserving existing marks & deletedStudentKeys!
+  // v10.66 Auto-Reconcile: Always merge missing students from Class Master & sibling 12th terms (even when rec.students is partially populated), preserving existing marks & deletedStudentKeys!
   reconcileExamStudentsWithMasterV1062(store, uNo, "12", tk12, rec, cm12);
   if (false && uNo === "206" && !rec.marksResetByUser && Array.isArray(rec.students) && rec.students.length > 0) { // v8.6: Disabled Ulagampatti 206 preloaded marks
     const anyMarked12 = rec.students.some(st => st.marks && Object.values(st.marks).some(v => String(v || "").trim() !== ""));
@@ -36590,6 +36596,7 @@ function syncSchool12thClassMasterFromRecord(uNo, rec) {
     cm12.roster = rec.students.map(st => ({
       id: st.id,
       rollNo: st.rollNo,
+      grNo: st.grNo || "",
       emisId: st.emisId || "",
       name: st.name || "",
       nameEn: st.nameEn || "",
@@ -36861,7 +36868,7 @@ function computeSchool12thResultAnalysis(uNo, termKey) {
         return;
       }
 
-      // v10.65 Fix: Ignore non-numeric tokens ("-", "A", etc.) instead of coercing them to 0 in Min. Mark / Avg. Mark
+      // v10.66 Fix: Ignore non-numeric tokens ("-", "A", etc.) instead of coercing them to 0 in Min. Mark / Avg. Mark
       if (isNaN(Number(rawVal))) {
         gStat.failed++;
         gStat.appeared++;
@@ -37180,9 +37187,9 @@ async function inspectSingleSchoolRaInD1V1023(prefillUNo) {
       lines.push(`☁️ Firebase RTDB Backup: கிடைத்தது! (மொத்த மாணவர் பதிவுகள்=${fbStats.totalStu}, மதிப்பெண்=${fbStats.totalMarked})`);
       fbStats.termLines.forEach(l => lines.push(l));
     } else if (rFbWrap && rFbWrap.error) {
-      lines.push(`ℹ️ Firebase Backup நிலை: ${rFbWrap.error} (Worker v10.65 புதுப்பித்த பின் இயங்கும்)`);
+      lines.push(`ℹ️ Firebase Backup நிலை: ${rFbWrap.error} (Worker v10.66 புதுப்பித்த பின் இயங்கும்)`);
     } else {
-      lines.push("ℹ️ Firebase Backup: கூடுதல் தரவு இல்லை அல்லது Worker v10.65 இன்னும் deploy செய்யப்படவில்லை.");
+      lines.push("ℹ️ Firebase Backup: கூடுதல் தரவு இல்லை அல்லது Worker v10.66 இன்னும் deploy செய்யப்படவில்லை.");
     }
     // Check legacy store in D1 for any recoverable copy
     let legacyPktTerms = {};
@@ -37263,7 +37270,7 @@ function triggerStreamingJsonBackupRestoreV1025() {
   if (inp) { inp.value = ""; inp.click(); }
 }
 
-// v10.65 Ultra-Low-RAM Streaming JSON Extractor (handles 349 MB+ Firebase RTDB exports without crashing browser!)
+// v10.66 Ultra-Low-RAM Streaming JSON Extractor (handles 349 MB+ Firebase RTDB exports without crashing browser!)
 async function extractSchoolRaFromLargeJsonFileV1025(file, targetUNo, onProgress) {
   const cleanU = String(targetUNo || "").trim();
   const CHUNK_BYTES = 4 * 1024 * 1024; // 4 MB chunks
@@ -37542,7 +37549,7 @@ function triggerStreamingEbsJsonRestoreV1027() {
   if (inp) { inp.value = ""; inp.click(); }
 }
 
-// v10.65 Generic 4 MB Streaming Section Extractor (reuses low-RAM streaming for ebs_2026_27 & school_extra on 349 MB+ JSON)
+// v10.66 Generic 4 MB Streaming Section Extractor (reuses low-RAM streaming for ebs_2026_27 & school_extra on 349 MB+ JSON)
 async function extractSchoolSectionFromLargeJsonV1027(file, sectionName, targetUNo, onProgress) {
   const cleanU = String(targetUNo || "").trim();
   const CHUNK_BYTES = 4 * 1024 * 1024;
@@ -37873,7 +37880,7 @@ async function runAdminRaPerTermSplitMigrationV1029() {
     let totalMigrated = 0;
     for (let wave = 0; wave < 20; wave++) {
       const resp = await fetch(`${workerBase}/__d1/migrate_ra_split`, { method: "POST", headers: hdrs });
-      if (!resp || !resp.ok) throw new Error("Worker v10.65 Deploy செய்யப்படவில்லை அல்லது HTTP " + (resp ? resp.status : "0"));
+      if (!resp || !resp.ok) throw new Error("Worker v10.66 Deploy செய்யப்படவில்லை அல்லது HTTP " + (resp ? resp.status : "0"));
       const j = await resp.json();
       totalMigrated += Number(j.migrated || 0);
       if (btn) btn.textContent = `⏳ ${totalMigrated} பள்ளிகள் (மீதம் ${j.remaining || 0})...`;
@@ -38099,7 +38106,7 @@ function on12thSectionGroupPresetChange(secId, presetCode) {
     });
     rec.updatedAt = nowIso;
     syncSchool12thClassMasterFromRecord(uNo, rec);
-    // v10.65: Propagate changed 12th Group & groupSubjects across all sibling 12th exam terms
+    // v10.66: Propagate changed 12th Group & groupSubjects across all sibling 12th exam terms
     try {
       const _st12 = getExamResultAnalysisStore();
       Object.keys(_st12 || {}).forEach(tk => {
@@ -38350,7 +38357,7 @@ function renderSchool12thStuMarksPane(calc) {
   const markInputFont = "font-family:'Segoe UI',Arial,sans-serif; font-size:1.04rem; font-weight:900; text-align:center; height:36px; border-radius:6px;";
 
   const rowsHtml = filteredList.length === 0
-    ? `<tr><td colspan="13" style="text-align:center; padding:26px; color:#64748b; font-weight:800; font-size:0.92rem;">
+    ? `<tr><td colspan="14" style="text-align:center; padding:26px; color:#64748b; font-weight:800; font-size:0.92rem;">
         📋 12-ஆம் வகுப்பு மாணவர்கள் பட்டியல் காலியாக உள்ளது. மேலுள்ள <strong>"🏫 Class Master ➔ 📤 EMIS Student List (.xlsx)"</strong> அல்லது <strong>"📤 TML (.xlsx) பதிவேற்று"</strong> பொத்தானை அழுத்தித் தொடங்கலாம்!
        </td></tr>`
     : filteredList.map(({ st, origIdx }, dispIdx) => {
@@ -38465,6 +38472,9 @@ function renderSchool12thStuMarksPane(calc) {
             <td style="width:104px; min-width:96px; max-width:118px; padding:4px 4px;">
               <input type="text" class="form-control" style="padding:4px 4px; height:34px; font-size:0.92rem; font-weight:900; font-family:'Segoe UI',Arial,sans-serif; text-align:center; color:#0f294a; border:1.5px solid #cbd5e1;" value="${escapeHtmlAttr(rawStu.rollNo || "")}" placeholder="Roll/Reg.No" title="Roll / Register Number (திருத்தலாம் / Editable)" oninput="onMidTermStudentCellInput(${origIdx}, 'rollNo', this.value)">
             </td>
+            <td style="width:88px; min-width:82px; max-width:98px; padding:4px 4px;">
+              <input type="text" class="form-control" style="padding:4px 4px; height:34px; font-size:0.86rem; font-weight:900; font-family:'Segoe UI',Arial,sans-serif; text-align:center; color:#7c2d12; background:#fffbeb; border:1.5px solid #fcd34d;" value="${escapeHtmlAttr(rawStu.grNo || "")}" placeholder="GR No" title="DGE GR Number (திருத்தலாம் / Editable)" oninput="onMidTermStudentCellInput(${origIdx}, 'grNo', this.value)">
+            </td>
             <td style="width:96px; min-width:92px; text-align:center; padding:4px 4px; font-family:'Segoe UI',Arial,sans-serif; font-size:0.78rem; font-weight:800;">
               ${/^\d{10,18}$/.test(String(rawStu.emisId || "").trim())
                 ? `<span style="display:inline-block; background:#f0fdfa; color:#0f766e; border:1px solid #99f6e4; border-radius:5px; padding:2px 5px; letter-spacing:0.3px;">${escapeHtmlAttr(String(rawStu.emisId).trim())}</span>`
@@ -38516,7 +38526,7 @@ function renderSchool12thStuMarksPane(calc) {
     }).join("") +
     `<option value="ALL_EXPLICIT" ${activeSecFilter === 'ALL' ? "selected" : ""}>அனைத்துப் பிரிவுகளும் (${calc.evaluatedStudents.length})</option>`;
 
-  // v10.65: Compact, sticky 6-Subject Header Columns with slimmer widths
+  // v10.66: Compact, sticky 6-Subject Header Columns with slimmer widths
   const subHeader12Html = header6Subs.map((sk, idx) => {
     const meta = HSC12_SUBJECT_MAP[sk] || { code: "", shortEn: sk, labelTa: sk, labelEn: sk };
     const rule = getSubjectSplitRule("12", sk);
@@ -38616,6 +38626,7 @@ function renderSchool12thStuMarksPane(calc) {
             <tr style="background:#3b0764; color:#fff;">
               <th style="text-align:center; background:#3b0764; width:30px; min-width:30px;">வ.எண்</th>
               <th style="text-align:center; background:#3b0764; width:74px; min-width:68px;">Roll No</th>
+              <th style="text-align:center; background:#4c1d95; width:86px; min-width:80px;">GR No</th>
               <th style="text-align:center; background:#3b0764; width:96px; min-width:92px;">EMIS ID</th>
               <th style="background:#115e59; min-width:190px; max-width:225px; text-align:left;">மாணவர் பெயர் • பாலினம்</th>
               <th style="text-align:center; background:#0f766e; width:46px; min-width:44px;">பிரிவு</th>
@@ -40328,7 +40339,7 @@ function _pickRicherTermRecord(curRec, incRec) {
   // v9.60 Fix: Student-by-student, subject-by-subject non-destructive merge so concurrent
   // section/teacher saves NEVER wipe each other's marks!
   const mergedRec = Object.assign({}, secondaryRec, primaryRec);
-  // v10.65 Fix: Respect Admin Unlock timestamp (unlockedByAdminAt) over older isSubmitted:true!
+  // v10.66 Fix: Respect Admin Unlock timestamp (unlockedByAdminAt) over older isSubmitted:true!
   const _uAtCur = curRec.unlockedByAdminAt ? (Date.parse(curRec.unlockedByAdminAt) || 0) : 0;
   const _uAtInc = incRec.unlockedByAdminAt ? (Date.parse(incRec.unlockedByAdminAt) || 0) : 0;
   const _maxUnlockTs = Math.max(_uAtCur, _uAtInc);
@@ -40381,7 +40392,7 @@ function _pickRicherTermRecord(curRec, incRec) {
   });
   if (secMap.size > 0) mergedRec.sections = Array.from(secMap.values());
 
-  // Union deletedStudentKeys tombstones, while honoring explicit restoredStudentKeys (v10.65)
+  // Union deletedStudentKeys tombstones, while honoring explicit restoredStudentKeys (v10.66)
   const restoredRecUnion = Array.from(new Set([
     ...(Array.isArray(curRec.restoredStudentKeys) ? curRec.restoredStudentKeys : []),
     ...(Array.isArray(incRec.restoredStudentKeys) ? incRec.restoredStudentKeys : [])
@@ -40520,6 +40531,7 @@ function propagateRosterNonDestructiveV1064(store, uNo, stdStr, activeTermStoreK
   const copyDemo = (s) => ({
     id: s.id || "",
     rollNo: s.rollNo || "",
+    grNo: s.grNo || "",
     emisId: normEmis(s),
     name: s.name || "",
     nameEn: s.nameEn || "",
@@ -40555,6 +40567,7 @@ function propagateRosterNonDestructiveV1064(store, uNo, stdStr, activeTermStoreK
       if (match) {
         // Update demographics only; NEVER touch match.marks, match.markParts, or match.status!
         if (srcStu.rollNo) match.rollNo = srcStu.rollNo;
+        if (srcStu.grNo) match.grNo = srcStu.grNo;
         if (em) match.emisId = em;
         if (srcStu.name) match.name = srcStu.name;
         if (srcStu.nameEn) match.nameEn = srcStu.nameEn;
@@ -40609,7 +40622,7 @@ function saveExamResultAnalysisStore(skipRosterPropagation) {
       ? get12thTermStoreKey(_activeMidTermTermKey)
       : (_activeMidTermTermKey || "2026_MIDTERM_2");
     markRaTermDirtyForUNo(uNo, activeTermStoreKey);
-    // v10.65 Fix: Non-destructive roster propagation — strictly scoped to active standard (10th OR 12th), NEVER overwrites/deletes existing students or marks in Class Master or sibling exams!
+    // v10.66 Fix: Non-destructive roster propagation — strictly scoped to active standard (10th OR 12th), NEVER overwrites/deletes existing students or marks in Class Master or sibling exams!
     if (!skipRosterPropagation) {
       const _activeStdStr = String(_activeResultAnalysisStd || "10");
       const _is12Std = (_activeStdStr === "12");
@@ -40772,6 +40785,7 @@ function syncSchoolClassMasterFromRecord(uNo, rec) {
     cm.roster = rec.students.map(st => ({
       id: st.id,
       rollNo: st.rollNo,
+      grNo: st.grNo || "",
       emisId: st.emisId || "",
       name: st.name || "",
       nameEn: st.nameEn || "",
@@ -40826,7 +40840,7 @@ function getSchoolMidTermRecord(uNo, termKey, explicitStd) {
   rec.sections = cm.sections;
 
   // Reconcile rec.students with Class Master roster so adding/uploading students in Class Master reflects in every exam!
-  // v10.65 Auto-Reconcile: Always merge missing students from Class Master & sibling 10th terms (even when rec.students is partially populated), preserving existing marks & deletedStudentKeys!
+  // v10.66 Auto-Reconcile: Always merge missing students from Class Master & sibling 10th terms (even when rec.students is partially populated), preserving existing marks & deletedStudentKeys!
   reconcileExamStudentsWithMasterV1062(store, uNo, "10", termKey, rec, cm);
   if (false && uNo === "206" && !rec.marksResetByUser && Array.isArray(rec.students) && rec.students.length > 0) { // v8.6: Disabled Ulagampatti 206 preloaded marks
     const anyMarked = rec.students.some(st => st.marks && String(st.marks.TAMIL || "").trim() !== "" && String(st.marks.ENGLISH || "").trim() !== "");
@@ -41027,7 +41041,7 @@ function computeSchoolExamResultAnalysis(uNo, termKey, explicitStd) {
         return;
       }
 
-      // v10.65 Fix: Ignore non-numeric tokens ("-", "A", etc.) instead of coercing them to 0 in Min. Mark / Avg. Mark
+      // v10.66 Fix: Ignore non-numeric tokens ("-", "A", etc.) instead of coercing them to 0 in Min. Mark / Avg. Mark
       if (isNaN(Number(rawVal))) {
         gStat.failed++;
         gStat.appeared++;
@@ -41299,7 +41313,7 @@ let _activeClassMasterSubView = "TEACHERS";
 let _activeMarkEntrySubView = "STU_MARKS";      // "STU_MARKS" | "FORM1_1" | "FORM1_2"
 
 function resetRaStepFlowOnMenuClick() {
-  // v10.65: Skip intermediate 10th/12th chooser page — open Data Entry workspace directly!
+  // v10.66: Skip intermediate 10th/12th chooser page — open Data Entry workspace directly!
   _raStepStdChosen = true;
   const isHss = activeSchoolSession ? isHigherSecondarySchool(activeSchoolSession) : true;
   if (!_activeResultAnalysisStd || (!isHss && _activeResultAnalysisStd === "12")) {
@@ -41479,7 +41493,7 @@ function renderSchoolMidTermLiveKpiStrip(calc) {
 }
 
 function renderSchoolMidTermClassStudentsPane(calc) {
-  // v10.65: Removed redundant Mark Entry section from bottom of Class Master (Mark Entry has its own dedicated tab)
+  // v10.66: Removed redundant Mark Entry section from bottom of Class Master (Mark Entry has its own dedicated tab)
   const pane = document.getElementById("mtSubPaneClassStudents");
   if (pane) pane.innerHTML = "";
 }
@@ -41510,7 +41524,7 @@ function renderSchoolMidTermModule() {
   const secCm = document.getElementById("mtMainSectionClassMaster");
   const secMe = document.getElementById("mtMainSectionMarkEntry");
 
-  // v10.65: Always open Data Entry workspace directly without intermediate 10th/12th chooser screen
+  // v10.66: Always open Data Entry workspace directly without intermediate 10th/12th chooser screen
   if (!_raStepStdChosen) {
     _raStepStdChosen = true;
     if (!_activeMidTermMainSection) {
@@ -41535,7 +41549,7 @@ function renderSchoolMidTermModule() {
     headingEl.textContent = `${is12Active ? "📙 12-ஆம் வகுப்பு (HSC +2)" : "📘 10-ஆம் வகுப்பு (SSLC)"} — தேர்ச்சிப் பகுப்பாய்வு முகப்பு (${schLabel})`;
   }
 
-  // v10.65: Sync Class Dropdown (#raTopStdSelectV1012) & hide 12th option for High Schools
+  // v10.66: Sync Class Dropdown (#raTopStdSelectV1012) & hide 12th option for High Schools
   const stdSelV1012 = document.getElementById("raTopStdSelectV1012");
   const schCenterElV1032 = document.getElementById("raTopSchoolNameCenterV1032");
   if (schCenterElV1032 && activeSchoolSession) {
@@ -41683,7 +41697,7 @@ function renderSchoolMidTermModule() {
   const bSaveEl = document.getElementById("mtSubBtnSaveMarks");
   const bResetEl = document.getElementById("mtSubBtnResetMarks");
 
-  // v10.65: Hide outer Reports/Downloads bar completely in Mark Entry mode; show it ONLY in Reports mode!
+  // v10.66: Hide outer Reports/Downloads bar completely in Mark Entry mode; show it ONLY in Reports mode!
   const topBarV1011 = document.getElementById("mtTopControlBarV1011");
   if (topBarV1011) topBarV1011.style.display = showReportsHub ? "flex" : "none";
   if (bStuEl) bStuEl.style.display = "none";
@@ -41703,7 +41717,7 @@ function renderSchoolMidTermModule() {
         stBadgeEl.style.display = "inline-flex";
         stBadgeEl.textContent = `🔒 ${stdLbl} ${termLabel} சமர்ப்பிக்கப்பட்டது (${calc.rec.submittedAt || "Saved"})`;
       }
-      // v10.65: Inject School-Side "🔓 Unlock கோரிக்கை" button right after Final Submit button
+      // v10.66: Inject School-Side "🔓 Unlock கோரிக்கை" button right after Final Submit button
       let reqBtn = document.getElementById("mtSubBtnRequestUnlockV986");
       if (!reqBtn && bFinalEl.parentElement) {
         reqBtn = document.createElement("button");
@@ -42202,7 +42216,7 @@ function renderSchoolMidTermStuMarksPane(calc) {
   const markInputFont = "font-family:'Segoe UI',Arial,sans-serif; font-size:1.04rem; font-weight:900; text-align:center; height:36px; border-radius:6px;";
 
   const rowsHtml = filteredList.length === 0
-    ? `<tr><td colspan="12" style="text-align:center; padding:26px; color:#64748b; font-weight:800; font-size:0.92rem;">
+    ? `<tr><td colspan="13" style="text-align:center; padding:26px; color:#64748b; font-weight:800; font-size:0.92rem;">
         📋 மாணவர்கள் பட்டியல் காலியாக உள்ளது. மேலுள்ள <strong>"🏫 Class Master ➔ 📤 EMIS Student List (.xlsx) பதிவேற்று"</strong> அல்லது <strong>"📋 Excel Copy-Paste"</strong> பொத்தானை அழுத்தி உடனடியாகத் தொடங்கலாம்!
        </td></tr>`
     : filteredList.map(({ st, origIdx }, dispIdx) => {
@@ -42283,6 +42297,9 @@ function renderSchoolMidTermStuMarksPane(calc) {
             <td style="text-align:center; font-family:'Segoe UI',Arial,sans-serif; font-weight:900; font-size:0.92rem; color:#334155; width:34px; min-width:34px; max-width:38px; padding:4px 2px;">${dispIdx + 1}</td>
             <td style="width:104px; min-width:96px; max-width:118px; padding:4px 4px;">
               <input type="text" class="form-control" style="padding:4px 4px; height:34px; font-size:0.92rem; font-weight:900; font-family:'Segoe UI',Arial,sans-serif; text-align:center; color:#0f294a; border:1.5px solid #cbd5e1;" value="${escapeHtmlAttr(rawStu.rollNo || "")}" placeholder="Roll/Reg.No" title="Roll / Register Number (திருத்தலாம் / Editable)" oninput="onMidTermStudentCellInput(${origIdx}, 'rollNo', this.value)">
+            </td>
+            <td style="width:88px; min-width:82px; max-width:98px; padding:4px 4px;">
+              <input type="text" class="form-control" style="padding:4px 4px; height:34px; font-size:0.86rem; font-weight:900; font-family:'Segoe UI',Arial,sans-serif; text-align:center; color:#7c2d12; background:#fffbeb; border:1.5px solid #fcd34d;" value="${escapeHtmlAttr(rawStu.grNo || "")}" placeholder="GR No" title="DGE GR Number (திருத்தலாம் / Editable)" oninput="onMidTermStudentCellInput(${origIdx}, 'grNo', this.value)">
             </td>
             <td style="width:96px; min-width:92px; text-align:center; padding:4px 4px; font-family:'Segoe UI',Arial,sans-serif; font-size:0.78rem; font-weight:800;">
               ${/^\d{10,18}$/.test(String(rawStu.emisId || "").trim())
@@ -42406,6 +42423,7 @@ function renderSchoolMidTermStuMarksPane(calc) {
             <tr style="background:#0f294a; color:#fff;">
               <th style="text-align:center; background:#0f294a; width:30px; min-width:30px;">வ.எண்</th>
               <th style="text-align:center; background:#0f294a; width:74px; min-width:68px;">Roll No</th>
+              <th style="text-align:center; background:#92400e; width:86px; min-width:80px;">GR No</th>
               <th style="text-align:center; background:#0f294a; width:96px; min-width:92px;">EMIS ID</th>
               <th style="background:#115e59; min-width:190px; max-width:225px; text-align:left;">மாணவர் பெயர் • பாலினம்</th>
               <th style="text-align:center; background:#4c1d95; width:46px; min-width:44px;">பிரிவு</th>
@@ -42506,7 +42524,7 @@ function onMidTermStudentCellInput(idx, field, val, rerenderAll) {
   if (!st) return;
   st[field] = val;
   if (field === "gender") {
-    // v10.65: Propagate edited Male/Female gender to Class Master & all sibling exam terms for this school/std!
+    // v10.66: Propagate edited Male/Female gender to Class Master & all sibling exam terms for this school/std!
     try {
       const store = getExamResultAnalysisStore();
       const stdKey = String(_activeResultAnalysisStd || "10");
@@ -42550,13 +42568,13 @@ function onMidTermStudentCellInput(idx, field, val, rerenderAll) {
       });
     } catch (_gErr) {}
   }
-  if (field === "rollNo") {
-    // v10.65: Propagate edited Roll/Register Number to Class Master & all exam terms for this school/std!
+  if (field === "rollNo" || field === "grNo") {
+    // v10.66: Propagate edited Roll/Register Number & GR Number to Class Master & all exam terms for this school/std!
     try {
       const store = getExamResultAnalysisStore();
       const stdKey = String(_activeResultAnalysisStd || "10");
       const cmKey = stdKey === "12" ? "_classMaster12ByUNo" : "_classMasterByUNo";
-      const cleanRoll = String(val || "").trim();
+      const cleanVal = String(val || "").trim();
       const targetEmis = String(st.emisId || "").trim();
       const targetName = String(st.nameEn || st.nameTa || st.name || "").trim().toUpperCase();
       const syncList = (arr) => {
@@ -42564,13 +42582,13 @@ function onMidTermStudentCellInput(idx, field, val, rerenderAll) {
         let matched = false;
         if (targetEmis) {
           arr.forEach(s2 => {
-            if (s2 && String(s2.emisId || "").trim() === targetEmis) { s2.rollNo = cleanRoll; matched = true; }
+            if (s2 && String(s2.emisId || "").trim() === targetEmis) { s2[field] = cleanVal; matched = true; }
           });
         }
         if (!matched && arr[idx]) {
           const sIdx = arr[idx];
           const sIdxName = String(sIdx.nameEn || sIdx.nameTa || sIdx.name || "").trim().toUpperCase();
-          if (!targetName || sIdxName === targetName) sIdx.rollNo = cleanRoll;
+          if (!targetName || sIdxName === targetName) sIdx[field] = cleanVal;
         }
       };
       if (store && store[cmKey] && store[cmKey][uNo]) {
@@ -44888,7 +44906,7 @@ window.adminUnlockSchoolMidTermFinalSubmit = async function(uNo, stdArg, termKey
     if (window.__ceosvgD1CollCacheV982 && typeof window.__ceosvgD1CollCacheV982.delete === "function") {
       window.__ceosvgD1CollCacheV982.delete("ceosvg_live/exam_result_analysis_by_uno");
     }
-    // v10.65 Fix: Direct awaited PUT to Cloudflare D1 ceosvg_live/exam_result_analysis_by_uno/{uNo} (no debounce loss on immediate Logout!)
+    // v10.66 Fix: Direct awaited PUT to Cloudflare D1 ceosvg_live/exam_result_analysis_by_uno/{uNo} (no debounce loss on immediate Logout!)
     try {
       const _raStoreFull = getExamResultAnalysisStore();
       const _termsObj = {};
@@ -44919,7 +44937,7 @@ window.adminUnlockSchoolMidTermFinalSubmit = async function(uNo, stdArg, termKey
         window.__ceosvgD1CollCacheV982.delete("ceosvg_live/exam_result_analysis_by_uno");
       }
     } catch (_d1UnlockErr) {
-      console.warn("[v10.65 Direct D1 Unlock PUT]", _d1UnlockErr);
+      console.warn("[v10.66 Direct D1 Unlock PUT]", _d1UnlockErr);
     }
     if (typeof pushCloudUpdate === "function") {
       pushCloudUpdate("examResultAnalysis2026", getExamResultAnalysisStore(), `Admin unlocked [${cleanUNo}] ${stdStr}th ${termKey} Final Submit`, cleanUNo);
@@ -44929,7 +44947,7 @@ window.adminUnlockSchoolMidTermFinalSubmit = async function(uNo, stdArg, termKey
     }
     if (typeof renderAdminMidTermDashboard === "function") renderAdminMidTermDashboard();
   } catch (err) {
-    console.error("[v10.65 Admin Unlock RA]", err);
+    console.error("[v10.66 Admin Unlock RA]", err);
     if (typeof showToast === "function") showToast("❌ Unlock செய்வதில் பிழை ஏற்பட்டது.", "#dc2626", true);
   }
 };
@@ -45628,7 +45646,7 @@ async function sendLiveUserHeartbeat() {
 
     renderAdminLivePresenceUI();
 
-    // 3. v10.65 Fast Cloudflare D1 Presence Heartbeat (1-query upsert + auto-prune stale sessions)
+    // 3. v10.66 Fast Cloudflare D1 Presence Heartbeat (1-query upsert + auto-prune stale sessions)
     const workerBasePr = (typeof getWorkerBaseV85 === "function") ? getWorkerBaseV85() : "https://ceosvg-fb-cache.poovalingam1980.workers.dev";
     let sentViaD1 = false;
     try {
@@ -45662,7 +45680,7 @@ async function sendLiveUserHeartbeat() {
 
 async function refreshLivePresenceFromCloud(showNotice) {
   await sendLiveUserHeartbeat();
-  // v10.65 Fast Cloudflare D1 Live Presence Read (returns only active sessions within 3 min)
+  // v10.66 Fast Cloudflare D1 Live Presence Read (returns only active sessions within 3 min)
   const workerBasePr = (typeof getWorkerBaseV85 === "function") ? getWorkerBaseV85() : "https://ceosvg-fb-cache.poovalingam1980.workers.dev";
   let loadedFromD1 = false;
   try {
@@ -45874,7 +45892,7 @@ function computeGradeFromMark100(markNum, isPass) {
 }
 
 function buildClassRankMapForEvaluatedStudents(evaluatedStudents, is12) {
-  // v10.65: Standard Competition Ranking (1, 2, 2, 4 — Olympic / Excel RANK.EQ) for BOTH Class (School) & Section!
+  // v10.66: Standard Competition Ranking (1, 2, 2, 4 — Olympic / Excel RANK.EQ) for BOTH Class (School) & Section!
   const allPassedScores = [];
   const secPassedScores = {};
   (evaluatedStudents || []).forEach(st => {
@@ -46051,7 +46069,7 @@ function buildSingleStudentProgressCardHtml(stu, calc, rankByScore, formatMode, 
       const isNum = rawTot !== "" && rawTot !== "AB" && rawTot !== "EX" && !isNaN(Number(rawTot));
       const mNum = isNum ? Number(rawTot) : 0;
       const isSubPass = (rawTot === "EX") || (isNum && !evalPart.partFailed && mNum >= 35);
-      // v10.65: Grade removed per TN Govt School 10th/12th examination standard (Marks + Rank only)
+      // v10.66: Grade removed per TN Govt School 10th/12th examination standard (Marks + Rank only)
       const tObj = (secObj.teachers && secObj.teachers[sk]) ? secObj.teachers[sk] : {};
       const teacherName = tObj.nameTa || tObj.nameEn || "-";
       const pctWidth = isNum ? Math.min(100, Math.max(0, mNum)) : 0;
@@ -48638,7 +48656,7 @@ function purgeStaffFromEmisMasterAndSchoolStore(fromUNo, staffId, toUNo) {
       }
     });
     if (Array.isArray(emis.byUNo[fromUNo]) && typeof buildFirebaseEndpoint === "function") {
-      // v10.65 Fix: Purge from ACTUAL Cloudflare D1 path `ceosvg_live/emis_staff_by_uno/{uNo}` (without static_master/)
+      // v10.66 Fix: Purge from ACTUAL Cloudflare D1 path `ceosvg_live/emis_staff_by_uno/{uNo}` (without static_master/)
       fetch(buildFirebaseEndpoint("ceosvg_live/emis_staff_by_uno/" + encodeURIComponent(fromUNo)), {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -48682,7 +48700,7 @@ function purgeStaffFromEmisMasterAndSchoolStore(fromUNo, staffId, toUNo) {
       extraFrom.updatedAt = Date.now();
       extraFrom.ebs2026.updatedAt = Date.now();
       recalcSchoolEbsF1StaffCountsFromList(fromUNo, true);
-      // v10.65 Fix: Immediately persist updated ebs_2026_27/{fromUNo} to Cloudflare D1 so deleted staff NEVER resurrect!
+      // v10.66 Fix: Immediately persist updated ebs_2026_27/{fromUNo} to Cloudflare D1 so deleted staff NEVER resurrect!
       if (typeof saveSchoolEbs2026Data === "function") {
         try { saveSchoolEbs2026Data(false, fromUNo); } catch (_ebsSaveErr) {}
       }
@@ -48786,7 +48804,7 @@ restoreArchivedStaffMember = async function(uNo, staffId) {
         method: "PUT", headers: hdrs, body: JSON.stringify(delMap)
       }).catch(() => {});
     }
-    // v10.65 Fix: Also clear deleted flag in CEOSVG_STAFF_OVERRIDES so getSchoolFixedPortalStaffList shows the teacher immediately!
+    // v10.66 Fix: Also clear deleted flag in CEOSVG_STAFF_OVERRIDES so getSchoolFixedPortalStaffList shows the teacher immediately!
     try {
       const ovStore = safeGetStorage("CEOSVG_STAFF_OVERRIDES", {}) || {};
       if (ovStore[staffId]) {
@@ -48834,7 +48852,7 @@ restoreArchivedStaffMember = async function(uNo, staffId) {
         await fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_DELETE_REQUESTS"), {
           method: "PUT", headers: hdrs, body: JSON.stringify(staffDeleteRequests)
         }).catch(() => {});
-        // v10.65: Also update individual DeleteRequests/{reqId} node in D1 & rebuild fallback staffEntry if needed
+        // v10.66: Also update individual DeleteRequests/{reqId} node in D1 & rebuild fallback staffEntry if needed
         const matchedReqs = staffDeleteRequests.filter(r => r && String(r.uNo).trim() === uNo && String(r.emisId || r.staffRecordId || "").trim() === staffId);
         for (const mr of matchedReqs) {
           if (mr.reqId) {
@@ -50723,7 +50741,7 @@ function reconcileAndDeduplicateDeleteRequests(optionalIncomingList, skipStorage
       orderedKeys.push(dedupKey);
     } else {
       const existing = byStaffKey[dedupKey];
-      // v10.65 Fix: Allow a NEWER PENDING re-submission (requestedTs > resolvedTimestamp) to override an OLDER REJECTED/RESTORED status!
+      // v10.66 Fix: Allow a NEWER PENDING re-submission (requestedTs > resolvedTimestamp) to override an OLDER REJECTED/RESTORED status!
       if (existing.status === "PENDING" && r.status !== "PENDING") {
         const pTs = Number(existing.requestedTs || 0);
         const rTs = Number(r.resolvedTimestamp || 0);
@@ -50741,7 +50759,7 @@ function reconcileAndDeduplicateDeleteRequests(optionalIncomingList, skipStorage
           byStaffKey[dedupKey] = Object.assign({}, r, existing, { status: existing.status });
         }
       } else if (existing.status !== "PENDING" && r.status !== "PENDING") {
-        // v10.65: When both are resolved (e.g. older RESTORED vs newer APPROVED delete), newer resolvedTimestamp wins!
+        // v10.66: When both are resolved (e.g. older RESTORED vs newer APPROVED delete), newer resolvedTimestamp wins!
         const exTs = Number(existing.resolvedTimestamp || 0);
         const incTs = Number(r.resolvedTimestamp || 0);
         if (incTs > exTs) {
@@ -51656,7 +51674,7 @@ function disablePwaAppAndEnforceLiveShortcutMode() {
       warn.id = "oldPwaStandaloneWarningBanner";
       warn.style.cssText = "background:#7f1d1d; color:#fff; border-bottom:3px solid #fde047; padding:8px 14px; font-size:0.80rem; font-weight:800; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; z-index:10000;";
       warn.innerHTML = `
-        <span>⚠️ நீங்கள் பழைய கைபேசி/கணினி செயலி (App) வழியாகத் திறந்துள்ளீர்கள். அனைத்து புதிய மேம்பாடுகளும் (v10.65) உடனடியாகத் தெரிய நேரடி உலாவியில் (Chrome/Edge Shortcut) பயன்படுத்தவும்.</span>
+        <span>⚠️ நீங்கள் பழைய கைபேசி/கணினி செயலி (App) வழியாகத் திறந்துள்ளீர்கள். அனைத்து புதிய மேம்பாடுகளும் (v10.66) உடனடியாகத் தெரிய நேரடி உலாவியில் (Chrome/Edge Shortcut) பயன்படுத்தவும்.</span>
         <div style="display:flex; gap:6px;">
           <button type="button" class="btn btn-primary btn-sm" onclick="downloadDesktopUrlShortcut()" style="background:#fde047; color:#0f172a; border:none; font-weight:900; padding:4px 10px;">🔖 புதிய Shortcut பதிவிறக்கு</button>
           <a href="https://portal.ceosvg.in/?v=5.7_${Date.now()}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="background:#16a34a; color:#fff; border-color:#86efac; font-weight:900; padding:4px 10px; text-decoration:none;">🌐 நேரடி உலாவியில் திற ↗</a>
@@ -51718,7 +51736,7 @@ function openPortalShortcutModal() {
     <div class="modal-card" style="max-width:680px; width:96%; border-top:5px solid #0284c7; padding:0; overflow:hidden;">
       <div class="modal-header" style="background:linear-gradient(135deg,#0f294a 0%,#0284c7 100%); color:#fff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center;">
         <div>
-          <div style="font-size:0.72rem; font-weight:800; color:#bae6fd; text-transform:uppercase; letter-spacing:0.6px;">ALWAYS-LIVE BROWSER SHORTCUT (v10.65)</div>
+          <div style="font-size:0.72rem; font-weight:800; color:#bae6fd; text-transform:uppercase; letter-spacing:0.6px;">ALWAYS-LIVE BROWSER SHORTCUT (v10.66)</div>
           <h3 style="font-size:1.02rem; font-weight:900; margin:3px 0 0 0; color:#fff;">🔖 portal.ceosvg.in – நேரடி இணையதள Shortcut உருவாக்கும் வசதி</h3>
         </div>
         <button type="button" onclick="closePwaInstallGuideModal()" style="background:#dc2626; border:2px solid #fca5a5; color:#fff; padding:5px 12px; border-radius:8px; font-weight:900; font-size:0.84rem; cursor:pointer;">✕ மூடுக</button>
@@ -53946,7 +53964,7 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
     }
   }
 
-  // v10.65: Await single-school summary PUT + bump meta_versions/summaryIdx so Admin EBS Dashboard updates immediately after Final Lock!
+  // v10.66: Await single-school summary PUT + bump meta_versions/summaryIdx so Admin EBS Dashboard updates immediately after Final Lock!
   window.pushSingleSchoolSummaryIndexToFirebase = async function(uNo) {
     uNo = String(uNo || "").trim();
     if (!uNo) return false;
@@ -54029,7 +54047,7 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
         fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_RESOLVED_DELETE_REQ_MAP_V1")).then(r => r.ok ? r.json() : null).catch(() => null)
       ]);
 
-      // v10.65 Fix: Also read live per-school D1 child rows (ceosvg_live/school_summary_index/{uNo}) directly via /__d1/read_prefix
+      // v10.66 Fix: Also read live per-school D1 child rows (ceosvg_live/school_summary_index/{uNo}) directly via /__d1/read_prefix
       // so individual school Final Lock updates are NEVER masked by an older monolithic parent snapshot or KV cache!
       const mergedRemoteIdx = (rIdx && typeof rIdx === "object") ? Object.assign({}, rIdx) : {};
       try {
@@ -54110,7 +54128,7 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
         Boolean(document.getElementById("viewAdmin")?.classList.contains("active"));
       if (!isAdminView) return localRes;
 
-      // v10.65 Fix: NEVER overlay a stale 100% summary index over live D1 school data that has more staff or incomplete forms!
+      // v10.66 Fix: NEVER overlay a stale 100% summary index over live D1 school data that has more staff or incomplete forms!
       const idxLocked = Boolean(idx.l);
       const localLocked = Boolean(localRes.finalLock && localRes.finalLock.locked);
       const localHasLiveData = Boolean(localRes.f1Ok || Number(localRes.totalComplete || 0) > 0);
@@ -54361,7 +54379,7 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
         if (typeof getDistrictAllStaffList === "function") getDistrictAllStaffList(true);
         if (typeof applyAdminStaffFiltersAndRender === "function") applyAdminStaffFiltersAndRender();
       } else if (slice === "ebsSummary") {
-        // v10.65 Fix: Always pull LIVE Cloudflare D1 school_extra + ebs_2026_27 + verified_otp_vault (never trust stale school_summary_index!)
+        // v10.66 Fix: Always pull LIVE Cloudflare D1 school_extra + ebs_2026_27 + verified_otp_vault (never trust stale school_summary_index!)
         const [rExtraLive, rEbs27Live, rVaultLive] = await Promise.all([
           fetchFbSlice("ceosvg_live/school_extra"),
           fetchFbSlice("ceosvg_live/ebs_2026_27"),
@@ -55273,7 +55291,7 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
         if (chooserEl && chooserEl.style.display !== "none") return;
         const activeTab = (typeof currentAdminTabKey !== "undefined") ? currentAdminTabKey : "ebsMaster";
         await window.lazyLoadAdminTabFromFirebase(activeTab, false);
-      }, 120000); // v10.65 Speed Fix: 2-minute calm polling (eliminates every-20s Admin UI freeze)
+      }, 120000); // v10.66 Speed Fix: 2-minute calm polling (eliminates every-20s Admin UI freeze)
     };
     // Restart listener immediately with the new 4-minute Quota-Safe interval
     try { startFirebaseRealtimeListener(); } catch (e) {}
@@ -58282,7 +58300,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
     const payload = {
       dualWriteEnabled: Boolean(enabled),
       updatedAt: Date.now(),
-      version: "v10.65"
+      version: "v10.66"
     };
     let fbOk = false;
     try {
@@ -58553,7 +58571,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
     };
 
     if (!Array.isArray(staffDeleteRequests)) staffDeleteRequests = [];
-    // v10.65 Fix: Remove both older PENDING and older REJECTED entries for same staff + clear REJECTED map entry so re-submission reaches Admin!
+    // v10.66 Fix: Remove both older PENDING and older REJECTED entries for same staff + clear REJECTED map entry so re-submission reaches Admin!
     staffDeleteRequests = staffDeleteRequests.filter(r =>
       !(r && (r.status === "PENDING" || r.status === "REJECTED") && String(r.uNo) === targetUNo && (String(r.staffRecordId) === staffId || String(r.emisId) === staffId))
     );
@@ -58960,7 +58978,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
     } catch (err) {
       console.warn("[v9.38 School D1 EMIS Loader]", err);
     }
-    // v10.65 Zero-FB-Read Guard: Only fall back to Firebase RTDB if D1 Primary is explicitly disabled ("0")
+    // v10.66 Zero-FB-Read Guard: Only fall back to Firebase RTDB if D1 Primary is explicitly disabled ("0")
     if ((!Array.isArray(stfRows) || stfRows.length === 0) && localStorage.getItem("CEOSVG_CF_D1_PRIMARY_MODE") === "0") {
       try {
         const fbOk = typeof normalizeFirebaseDbUrl === "function" && typeof firebaseDbUrl !== "undefined" && normalizeFirebaseDbUrl(firebaseDbUrl) && typeof buildFirebaseEndpoint === "function";
@@ -58981,7 +58999,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
         console.warn("[v9.38 Firebase EMIS Fallback]", fbErr);
       }
     }
-    // v10.65 Fix (U.No 268 Model School Infinite Loop): Mark school hydrated even when preseeded EMIS rows are empty (0 rows),
+    // v10.66 Fix (U.No 268 Model School Infinite Loop): Mark school hydrated even when preseeded EMIS rows are empty (0 rows),
     // and ONLY trigger view re-render if actual preseeded rows were hydrated — eliminates endless re-render & scroll snap-back!
     const hasRows = Array.isArray(stfRows) && stfRows.length > 0;
     if (d1RespOk || hasRows) {
@@ -59055,7 +59073,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
         console.warn("[v9.60 Admin D1 EMIS Loader]", err);
       }
 
-      // v10.65 Zero-FB-Read Guard: Only fall back to Firebase RTDB if D1 Primary is explicitly disabled ("0")
+      // v10.66 Zero-FB-Read Guard: Only fall back to Firebase RTDB if D1 Primary is explicitly disabled ("0")
       if (cStaff === 0 && localStorage.getItem("CEOSVG_CF_D1_PRIMARY_MODE") === "0") {
         try {
           const fbOk = typeof normalizeFirebaseDbUrl === "function" && typeof firebaseDbUrl !== "undefined" && normalizeFirebaseDbUrl(firebaseDbUrl) && typeof buildFirebaseEndpoint === "function";
@@ -59431,7 +59449,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
       const payload = {
         d1PrimaryEnabled: Boolean(enabled),
         updatedAt: new Date().toISOString(),
-        version: "v10.65"
+        version: "v10.66"
       };
       const fbBase = getFirebaseBaseV88();
       const workerBase = getWorkerBaseV88();
@@ -59457,7 +59475,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
   // Upgraded v8.8 worker.js source generator (includes HMAC-SHA256 Session Auth + /__d1/node Primary Read + KV Cache)
   window.getCfKvWorkerSourceCode = function() {
     return [
-      '// Cloudflare Worker: ceosvg-fb-cache (v10.65 — HMAC Session Auth + D1 Primary + Hybrid KV Cache)',
+      '// Cloudflare Worker: ceosvg-fb-cache (v10.66 — HMAC Session Auth + D1 Primary + Hybrid KV Cache)',
       '// Bindings required: CEOSVG_CACHE_KV (KV Namespace), CEOSVG_D1 (D1 Database: ceosvg-portal-db)',
       '// Optional Secret for Auth Enforcement: SESSION_SECRET (Settings -> Variables & Secrets -> Add Secret)',
       'const FIREBASE_BASE = "https://ceosvg-school-portal-default-rtdb.asia-southeast1.firebasedatabase.app";',
@@ -59501,7 +59519,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
       '  return Array.from(keys);',
       '}',
       '',
-      '    // v10.65 B-Tree Prefix Range Helper (uses PRIMARY KEY index directly; cuts D1 Rows Read by 90%+)',
+      '    // v10.66 B-Tree Prefix Range Helper (uses PRIMARY KEY index directly; cuts D1 Rows Read by 90%+)',
       '    function d1PrefixEnd(prefix) {',
       '      const p = String(prefix || "");',
       '      if (!p) return "\uffff";',
@@ -59571,7 +59589,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
       '    // 1) Health check',
       '    if (pathname === "" || pathname === "__health") {',
       '      return jsonResp({',
-      '        ok: true, service: "ceosvg-fb-cache", version: "v10.65",',
+      '        ok: true, service: "ceosvg-fb-cache", version: "v10.66",',
       '        kvBound: Boolean(env && env.CEOSVG_CACHE_KV),',
       '        d1Bound: Boolean(env && env.CEOSVG_D1),',
       '        authEnforced,',
@@ -59579,13 +59597,13 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
       '      });',
       '    }',
       '',
-      '    // Helper (v10.65): Salted SHA-256 hex digest using WebCrypto for server-side login verification',
+      '    // Helper (v10.66): Salted SHA-256 hex digest using WebCrypto for server-side login verification',
       '    async function sha256HexServer(str) {',
       '      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(str || "")));',
       '      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");',
       '    }',
       '',
-      '    // 2A) v10.65 Server-Side Credential Verification Login (POST /__auth/login -> Scoped HMAC-SHA256 Token)',
+      '    // 2A) v10.66 Server-Side Credential Verification Login (POST /__auth/login -> Scoped HMAC-SHA256 Token)',
       '    if (pathname === "__auth/login" && request.method === "POST") {',
       '      let body = {};',
       '      try { body = await request.json(); } catch (e) {}',
@@ -59701,7 +59719,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
       '      return jsonResp({ ok: true, d1Bound: true, authEnforced, totalRows: Number((totalRes && totalRes.cnt) || 0), lastUpdatedAt: Number((totalRes && totalRes.last_ts) || 0), counts });',
       '    }',
       '',
-      '    // v10.65 Auto-Chunking Helpers (transparently supports mega-schools > 700 KB up to 10 MB in Cloudflare D1)',
+      '    // v10.66 Auto-Chunking Helpers (transparently supports mega-schools > 700 KB up to 10 MB in Cloudflare D1)',
       '    const D1_CHUNK_SUFFIX = "#__chunk_";',
       '    const D1_CHUNK_SIZE = 700000;',
       '',
@@ -59742,7 +59760,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
       '      return true;',
       '    }',
       '',
-      '    // v10.65 Transparent Per-Term Split Helpers (eliminates 1.55 MB single-row blobs & chunking for Result Analysis)',
+      '    // v10.66 Transparent Per-Term Split Helpers (eliminates 1.55 MB single-row blobs & chunking for Result Analysis)',
       '    async function resolveSplitRaValue(key, rawVal) {',
       '      if (typeof rawVal !== "string" || rawVal.charCodeAt(0) !== 123 || rawVal.indexOf("__ceosvgSplit") === -1) {',
       '        return await resolveChunkedValue(key, rawVal);',
@@ -59819,7 +59837,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
       '      return true;',
       '    }',
       '',
-      '    // Helper (v10.65): Read exact D1 node OR aggregate child rows for parent collections (Auto-Chunking + 0 Firebase Reads)',
+      '    // Helper (v10.66): Read exact D1 node OR aggregate child rows for parent collections (Auto-Chunking + 0 Firebase Reads)',
       '    async function readD1NodeOrCollection(cleanKey, shallowOnly) {',
       '      if (!env || !env.CEOSVG_D1 || !cleanKey) return null;',
       '      await ensureD1Table(env);',
@@ -59876,7 +59894,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
       '      return { text: JSON.stringify(agg), source: shallowOnly ? "D1-SHALLOW" : "D1-COLLECTION" };',
       '    }',
       '',
-      '    // 6) v10.65 Phase 3 Direct Node + Collection Primary Read (Zero Firebase Fallback)',
+      '    // 6) v10.66 Phase 3 Direct Node + Collection Primary Read (Zero Firebase Fallback)',
       '    if (pathname === "__d1/node" && request.method === "GET") {',
       '      const auth = await verifySessionToken(request, env);',
       '      if (!auth.ok) return jsonResp({ ok: false, error: auth.error }, 401);',
@@ -59911,7 +59929,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
       '          if (!it || !it.k) continue;',
       '          const itemKey = String(it.k);',
       '          const valStr = (typeof it.v === "string") ? it.v : JSON.stringify(it.v);',
-      '          // v10.65 Shield #2 (Server-Side Shrink Guard) + Shield #3 (Auto-Snapshot) for Result Analysis, EBS 2026-27 & School Extra',
+      '          // v10.66 Shield #2 (Server-Side Shrink Guard) + Shield #3 (Auto-Snapshot) for Result Analysis, EBS 2026-27 & School Extra',
       '          const isProtectedSchoolKey = (itemKey.startsWith("ceosvg_live/exam_result_analysis_by_uno/") || itemKey.startsWith("ceosvg_live/ebs_2026_27/") || itemKey.startsWith("ceosvg_live/school_extra/")) && !itemKey.includes("#__chunk_");',
       '          if (isProtectedSchoolKey) {',
       '            const existing = await env.CEOSVG_D1.prepare("SELECT v, updated_at FROM portal_kv_store WHERE k = ?").bind(itemKey).first();',
@@ -59977,7 +59995,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
       '            else { await env.CEOSVG_D1.prepare(sql).bind(sr.k, sr.v, now).run(); written++; }',
       '          } catch (sre) {}',
       '        }',
-      '        // v10.65: Auto-invalidate Cloudflare KV Cache for all written keys and their parent paths (e.g. school_summary_index)',
+      '        // v10.66: Auto-invalidate Cloudflare KV Cache for all written keys and their parent paths (e.g. school_summary_index)',
       '        if (written > 0 && env && env.CEOSVG_CACHE_KV) {',
       '          const kvDelSet = new Set();',
       '          for (const it of items) {',
@@ -59989,7 +60007,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
       '            ctx.waitUntil(Promise.allSettled(Array.from(kvDelSet).map(k => env.CEOSVG_CACHE_KV.delete(k).catch(() => {}))));',
       '          }',
       '        }',
-      '        // v10.65: Non-blocking silent Firebase Write Backup (?print=silent => 204 No Content, 0 bytes download)',
+      '        // v10.66: Non-blocking silent Firebase Write Backup (?print=silent => 204 No Content, 0 bytes download)',
       '        if (written > 0 && body.fbBackup !== false && items.length <= 20) {',
       '          const fbAuth = (env && env.FIREBASE_AUTH_SECRET) ? "&auth=" + encodeURIComponent(String(env.FIREBASE_AUTH_SECRET).trim()) : "";',
       '          ctx.waitUntil(Promise.allSettled(items.map(it => {',
@@ -60010,7 +60028,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
       '      }',
       '    }',
       '',
-      '    // 7b) v10.65 Server-Side Atomic Section Merge for Class Teacher App (ct.html / APK)',
+      '    // 7b) v10.66 Server-Side Atomic Section Merge for Class Teacher App (ct.html / APK)',
       '    if (pathname === "__d1/ra_merge_section" && request.method === "POST") {',
       '      const auth = await verifySessionToken(request, env);',
       '      if (!auth.ok) return jsonResp({ ok: false, error: auth.error }, 401);',
@@ -60046,7 +60064,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
       '          const id = String(s.id || "").trim(); if (id) return "ID_" + id;',
       '          return rn ? ("RN_" + rn) : ("IDX_" + i);',
       '        };',
-      '        // v10.65 In-Place Order-Preserving Section Merge (NEVER shuffles students array!)',
+      '        // v10.66 In-Place Order-Preserving Section Merge (NEVER shuffles students array!)',
       '        const mergeSectionInPlace = (existingList, incomingSecList, targetSec) => {',
       '          const incMap = new Map();',
       '          incomingSecList.forEach((s, i) => incMap.set(stuIdKey(s, i), s));',
@@ -60189,7 +60207,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
       '      }',
       '    }',
       '',
-      '    // 8B) v10.65 Fast Live Online Users Presence Engine (1-query active sessions + auto-prune > 3 min)',
+      '    // 8B) v10.66 Fast Live Online Users Presence Engine (1-query active sessions + auto-prune > 3 min)',
       '    if (pathname === "__d1/presence") {',
       '      try {',
       '        if (!env || !env.CEOSVG_D1) return jsonResp({ ok: false, d1Bound: false }, 500);',
@@ -60243,7 +60261,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
       '      }',
       '    }',
       '',
-      '    // 8C) v10.65 Admin-Only One-Click Per-Term Split Migrator (converts legacy big RA rows -> ra_split/{uNo}/*)',
+      '    // 8C) v10.66 Admin-Only One-Click Per-Term Split Migrator (converts legacy big RA rows -> ra_split/{uNo}/*)',
       '    if (pathname === "__d1/migrate_ra_split" && request.method === "POST") {',
       '      const auth = await verifySessionToken(request, env);',
       '      if (!auth.ok) return jsonResp({ ok: false, error: auth.error }, 401);',
@@ -60268,7 +60286,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
       '      }',
       '    }',
       '',
-      '    // 9A) v10.65 Admin-Only Firebase RTDB Backup Inspector for Result Analysis Recovery (uses FIREBASE_AUTH_SECRET)',
+      '    // 9A) v10.66 Admin-Only Firebase RTDB Backup Inspector for Result Analysis Recovery (uses FIREBASE_AUTH_SECRET)',
       '    if (pathname === "__fb/inspect_ra" && request.method === "GET") {',
       '      const auth = await verifySessionToken(request, env);',
       '      if (!auth.ok) return jsonResp({ ok: false, error: auth.error }, 401);',
@@ -60462,7 +60480,7 @@ body.exam-section-officer-mode [onclick*="switchAdminTab('deleteReqs')"] {
       '          return new Response(cached, { status: 200, headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "X-Cache": "HIT-KV", "X-Cache-TTL": String(ttl) } });',
       '        }',
       '      }',
-      '      // v10.65 Zero-Firebase-Read: Populate KV Cache Miss directly from Cloudflare D1 (0 Firebase downloads)',
+      '      // v10.66 Zero-Firebase-Read: Populate KV Cache Miss directly from Cloudflare D1 (0 Firebase downloads)',
       '      const isShallow = url.search.includes("shallow=true");',
       '      const d1Hit = await readD1NodeOrCollection(cleanPath, isShallow);',
       '      const text = d1Hit ? d1Hit.text : "null";',
@@ -61604,7 +61622,7 @@ body.school-final-locked #viewSchool button[onclick*="submitSchoolStaffDeleteReq
     const report = window.validateSchoolStaffContactIntegrity(uNo);
     const wasRevoked = await autoRevokeFinalLockIfViolated(report);
 
-    // 2. v10.65: Render EBS Contact Integrity Alert Banner ONLY on School Home (staffStrength) & EBS tab
+    // 2. v10.66: Render EBS Contact Integrity Alert Banner ONLY on School Home (staffStrength) & EBS tab
     const _curSchTabV1014 = (typeof currentSchoolTabKey !== "undefined") ? String(currentSchoolTabKey || "") : "";
     const _showEbsBannersV1014 = (!_curSchTabV1014 || _curSchTabV1014 === "staffStrength" || _curSchTabV1014 === "ebs" || _curSchTabV1014 === "ebs2026");
     if (integrityBanner) {
@@ -62013,13 +62031,13 @@ body.school-final-locked #viewSchool button[onclick*="submitSchoolStaffDeleteReq
       return false;
     };
 
-    // v10.65 Helper: Append ?print=silent to Firebase write URLs so Firebase returns 204 No Content (0 bytes download)
+    // v10.66 Helper: Append ?print=silent to Firebase write URLs so Firebase returns 204 No Content (0 bytes download)
     const toSilentFbUrl = (rawUrl) => {
       if (!rawUrl || rawUrl.includes("print=silent")) return rawUrl;
       return rawUrl + (rawUrl.includes("?") ? "&print=silent" : "?print=silent");
     };
 
-    // v10.65 Helper: Update Admin D1/KV Live Stats UI lines in real time
+    // v10.66 Helper: Update Admin D1/KV Live Stats UI lines in real time
     const syncUnifiedLiveStatsUI = () => {
       try {
         const kvEl = document.getElementById("cfKvLiveStatsLine");
@@ -62046,7 +62064,7 @@ body.school-final-locked #viewSchool button[onclick*="submitSchoolStaffDeleteReq
     // STAGE 3: Phase 3 Cloudflare D1 Primary (GET & PUT) — 0 Firebase Reads + Silent FB Write Backup
     if (workerBase && isD1PrimaryEnabled() && cleanPath.startsWith("ceosvg_live/")) {
       if (method === "GET") {
-        // High-read cacheable paths try KV first (KV miss also populates from D1 in v10.65 worker.js)
+        // High-read cacheable paths try KV first (KV miss also populates from D1 in v10.66 worker.js)
         if (isCacheablePath(cleanPath) && !isShallowReq) {
           try {
             const kvResp = await fetchWithAbortTimeout(
@@ -62063,7 +62081,7 @@ body.school-final-locked #viewSchool button[onclick*="submitSchoolStaffDeleteReq
             }
           } catch (e) {}
         }
-        // v10.65 Ultra-Fast Parallel Collection Reader (4x-6x faster!):
+        // v10.66 Ultra-Fast Parallel Collection Reader (4x-6x faster!):
         // (1) 60s In-Memory Cache, (2) Single-Flight Deduplication, (3) 4-way Parallel Wave Prefetch (4 x 20 = 80 schools/wave)
         const LARGE_D1_COLLECTIONS = new Set([
           "ceosvg_live/exam_result_analysis_by_uno",
@@ -62093,7 +62111,7 @@ body.school-final-locked #viewSchool button[onclick*="submitSchoolStaffDeleteReq
               inFlight = (async () => {
                 const pref = cleanPath + "/";
                 const agg = {};
-                // v10.65 Fix: Use smaller page size (6) for heavy mega-school Result Analysis packets (e.g. U.No 434 St. Justin's)
+                // v10.66 Fix: Use smaller page size (6) for heavy mega-school Result Analysis packets (e.g. U.No 434 St. Justin's)
                 // and retry any timed-out page individually instead of silently aborting remaining schools!
                 const isHeavyRa = (cleanPath === "ceosvg_live/exam_result_analysis_by_uno");
                 const PAGE = isHeavyRa ? 8 : 25;
@@ -62229,7 +62247,7 @@ body.school-final-locked #viewSchool button[onclick*="submitSchoolStaffDeleteReq
             }
           }
         } catch (e) {}
-        // ZERO-FIREBASE READ KILL-SWITCH (v10.65): Never fall back to Firebase RTDB GET when D1 Primary is active!
+        // ZERO-FIREBASE READ KILL-SWITCH (v10.66): Never fall back to Firebase RTDB GET when D1 Primary is active!
         stats.blockedFbReads = (stats.blockedFbReads || 0) + 1;
         syncUnifiedLiveStatsUI();
         return new Response("null", {
@@ -62527,7 +62545,7 @@ body.school-final-locked #viewSchool button[onclick*="submitSchoolStaffDeleteReq
   }
 
   window.CEOSVG_API_CLIENT = {
-    version: "v10.65",
+    version: "v10.66",
     fetch: unifiedFetch,
     nativeFetch: nativeFetch,
     stats: stats,
@@ -62655,7 +62673,7 @@ body.school-final-locked #viewSchool button[onclick*="submitSchoolStaffDeleteReq
     const dutyLine = extractJsVarLineFromHtml(rawText, "var EBS_10TH_DUTY_2025_26_LOOKUP = ");
     if (dutyLine && dutyLine.length > 500) {
       try {
-        // v10.65 Fix: Use CSP-safe JSON.parse() instead of new Function()
+        // v10.66 Fix: Use CSP-safe JSON.parse() instead of new Function()
         const expr = dutyLine.replace(/^var\s+EBS_10TH_DUTY_2025_26_LOOKUP\s*=\s*/, "").replace(/\/\/[^\n]*$/, "").replace(/;\s*$/, "").trim();
         const parsedDuty = JSON.parse(expr);
         if (parsedDuty && parsedDuty.byId && Object.keys(parsedDuty.byId).length > 0) {
@@ -63356,7 +63374,7 @@ body.school-final-locked #viewSchool button[onclick*="submitSchoolStaffDeleteReq
   function enqueue(cleanPath, uNo, payload, kind, errObj) {
     if (!cleanPath || !payload) return;
     const errMsg = String((errObj && errObj.message) || errObj || "");
-    // v10.65 Fix: Never treat intentional server guards (409 Shrink Guard / 423 Locked) as offline errors!
+    // v10.66 Fix: Never treat intentional server guards (409 Shrink Guard / 423 Locked) as offline errors!
     if (/HTTP\s*(409|423)/.test(errMsg)) return;
 
     const q = readQueue();
@@ -63746,7 +63764,7 @@ body.school-final-locked #viewSchool button[onclick*="submitSchoolStaffDeleteReq
         }
         else {
           appeared++;
-          // v10.65: Compute per-student numeric-only subject count & check AB/EX before updating Lowest/Avg
+          // v10.66: Compute per-student numeric-only subject count & check AB/EX before updating Lowest/Avg
           let stuNumCnt = 0, stuHasAbOrEx = false;
           subs.forEach(sbChk => {
             const rawV = raw.marks ? raw.marks[sbChk.key] : "";
@@ -63857,7 +63875,7 @@ body.school-final-locked #viewSchool button[onclick*="submitSchoolStaffDeleteReq
         appeared: appeared,
         passed: passed,
         passPct: cleanSecPassPct,
-        // v10.65: Average Mark uses ONLY numerically entered marks (strictly excluding EX, AB & blanks); Lowest excludes AB/EX
+        // v10.66: Average Mark uses ONLY numerically entered marks (strictly excluding EX, AB & blanks); Lowest excludes AB/EX
         avg: totMarkCount > 0 ? Math.round(totMarkSum / totMarkCount) : "-",
         max: totMax !== null ? totMax : "-",
         min: totMin !== null ? totMin : (totMinFallback !== null ? totMinFallback : "-"),
@@ -63954,7 +63972,7 @@ body.school-final-locked #viewSchool button[onclick*="submitSchoolStaffDeleteReq
         </tr>`;
     }).join("");
 
-    // Last page of section: Dedicated Abstract ("சுருக்கம்") Table with its own header (v10.65)
+    // Last page of section: Dedicated Abstract ("சுருக்கம்") Table with its own header (v10.66)
     let abstractSectionHtml = "";
     if (isLastSecPage) {
       const topExamRows = [
@@ -64119,7 +64137,7 @@ body.school-final-locked #viewSchool button[onclick*="submitSchoolStaffDeleteReq
     return chunks;
   }
 
-  // v10.65: Expose exact PDF-identical HTML builder for Inline Class Mark Register View
+  // v10.66: Expose exact PDF-identical HTML builder for Inline Class Mark Register View
   window.__ceosvgBuildInlineMarkRegisterHtmlV996 = function(targetSecId) {
     const ctx = getMarkRegisterDataContext();
     if (!ctx || !Array.isArray(ctx.sectionGroups) || ctx.sectionGroups.length === 0) return null;
@@ -64423,7 +64441,7 @@ body.class-teacher-mode #raDedicatedClassHeaderBar > div:last-child:has(#raTopTa
   }
 
   function getNativeFetchForCtV962() {
-    // v10.65 Zero-Firebase-Read: Route Class Teacher reads/writes through unifiedFetch (D1 Primary + Silent FB Backup)
+    // v10.66 Zero-Firebase-Read: Route Class Teacher reads/writes through unifiedFetch (D1 Primary + Silent FB Backup)
     return window.fetch.bind(window);
   }
 
@@ -64658,7 +64676,7 @@ body.class-teacher-mode #raDedicatedClassHeaderBar > div:last-child:has(#raTopTa
 
     if (btn) { btn.disabled = true; btn.textContent = "⏳ சரிபார்க்கப்படுகிறது..."; }
     try {
-      // v10.65 Fix: Acquire Worker HMAC Bearer token BEFORE D1 class_teacher_auth lookup (prevents pre-login 401!)
+      // v10.66 Fix: Acquire Worker HMAC Bearer token BEFORE D1 class_teacher_auth lookup (prevents pre-login 401!)
       if (typeof window.refreshWorkerSessionTokenV88 === "function") {
         try { await window.refreshWorkerSessionTokenV88("school", "PRELOGIN", false); } catch (e) {}
       }
@@ -64667,7 +64685,7 @@ body.class-teacher-mode #raDedicatedClassHeaderBar > div:last-child:has(#raTopTa
       const _fbCt = getDirectFbBaseForCtV962();
       let authRec = null;
 
-      // Source 1 (v10.65 Fast-Path): Query Cloudflare D1 Primary FIRST (~80ms, zero locked-Firebase delay!)
+      // Source 1 (v10.66 Fast-Path): Query Cloudflare D1 Primary FIRST (~80ms, zero locked-Firebase delay!)
       try {
         const resp = await fetch(buildFirebaseEndpoint(authPath));
         const jD1 = (resp && resp.ok) ? await resp.json().catch(() => null) : null;
@@ -65004,7 +65022,7 @@ body.class-teacher-mode #raDedicatedClassHeaderBar > div:last-child:has(#raTopTa
       window.activeClassTeacherSession = ctSession;
       try { sessionStorage.setItem(CT_SESSION_KEY, JSON.stringify(ctSession)); } catch (e) {}
 
-      // v10.65 Ultra-Fast Direct Class Teacher Login:
+      // v10.66 Ultra-Fast Direct Class Teacher Login:
       // 1) Activate class-teacher-mode BEFORE loginAsSchool so full School Portal NEVER flashes!
       // 2) Fetch ONLY lightweight exam_result_analysis_by_uno/{uNo} from Cloudflare D1 (skip heavy EBS/EMIS pull)!
       document.body.classList.add("class-teacher-mode");
@@ -65052,7 +65070,7 @@ body.class-teacher-mode #raDedicatedClassHeaderBar > div:last-child:has(#raTopTa
     window.activeClassTeacherSession = ct;
     document.body.classList.add("class-teacher-mode");
 
-    // Lock standard & section strictly to assigned Class Teacher section (v10.65)
+    // Lock standard & section strictly to assigned Class Teacher section (v10.66)
     _activeResultAnalysisStd = String(ct.std || "10");
     _raStepStdChosen = true;
     _raSelectedSecId = String(ct.secId || "A");
@@ -65090,7 +65108,7 @@ body.class-teacher-mode #raDedicatedClassHeaderBar > div:last-child:has(#raTopTa
         </div>`;
     }
 
-    // v10.65: Strictly lock section selector pills (_mtStuFilterSec & onRaSelectSection) to ONLY assigned section(s)
+    // v10.66: Strictly lock section selector pills (_mtStuFilterSec & onRaSelectSection) to ONLY assigned section(s)
     const enforceCtSectionLock = () => {
       const curCt = window.activeClassTeacherSession;
       if (!curCt) return;
@@ -65107,7 +65125,7 @@ body.class-teacher-mode #raDedicatedClassHeaderBar > div:last-child:has(#raTopTa
           b.style.display = "none";
         }
       });
-      // v10.65: Also restrict top Section dropdown (.mt-sec-select-v1009) to ONLY assigned section(s) for Class Teacher
+      // v10.66: Also restrict top Section dropdown (.mt-sec-select-v1009) to ONLY assigned section(s) for Class Teacher
       document.querySelectorAll('select.mt-sec-select-v1009').forEach(sel => {
         Array.from(sel.options || []).forEach(opt => {
           const ov = String(opt.value || "").trim();
@@ -65214,7 +65232,7 @@ body.class-teacher-mode #raDedicatedClassHeaderBar > div:last-child:has(#raTopTa
         </select>`
       : "";
 
-    // v10.65: Render exact PDF-identical Class Mark Register (Header, Roll/Reg.No, Rank, Abstract சுருக்கம் & Signature Footer)
+    // v10.66: Render exact PDF-identical Class Mark Register (Header, Roll/Reg.No, Rank, Abstract சுருக்கம் & Signature Footer)
     const pdfView = (typeof window.__ceosvgBuildInlineMarkRegisterHtmlV996 === "function")
       ? window.__ceosvgBuildInlineMarkRegisterHtmlV996(targetSecId)
       : null;
@@ -65737,7 +65755,7 @@ body.class-teacher-mode #raDedicatedClassHeaderBar > div:last-child:has(#raTopTa
 </script>
 
 <script>
-// === CEOSVG v10.65: FIREBASE EXPORT JSON -> CLOUDFLARE D1 DIRECT UPLOADER (0 FIREBASE DOWNLOAD) ===
+// === CEOSVG v10.66: FIREBASE EXPORT JSON -> CLOUDFLARE D1 DIRECT UPLOADER (0 FIREBASE DOWNLOAD) ===
 (function() {
   if (window.__ceosvgV970FbJsonUploaderReady) return;
   window.__ceosvgV970FbJsonUploaderReady = true;
@@ -65906,7 +65924,7 @@ body.class-teacher-mode #raDedicatedClassHeaderBar > div:last-child:has(#raTopTa
       }
 
       const nativeFetch = window.__CEOSVG_NATIVE_FETCH__ || window.fetch.bind(window);
-      // v10.65: Group normal items in batches of 8, and send mega-schools (>350 KB, e.g. U.No 434) individually for Auto-Chunking!
+      // v10.66: Group normal items in batches of 8, and send mega-schools (>350 KB, e.g. U.No 434) individually for Auto-Chunking!
       const batches = [];
       let curBatch = [];
       for (const it of items) {
@@ -65974,7 +65992,7 @@ body.class-teacher-mode #raDedicatedClassHeaderBar > div:last-child:has(#raTopTa
         try { await window.checkCloudflareD1Status(false); } catch (e) {}
       }
     } catch (err) {
-      console.error("[v10.65 Firebase JSON -> D1 Upload]", err);
+      console.error("[v10.66 Firebase JSON -> D1 Upload]", err);
       setProgressV970(`❌ JSON பதிவேற்றப் பிழை: ${err && err.message ? err.message : err}`);
       if (typeof showToast === "function") showToast("❌ JSON கோப்பைப் படிக்க முடியவில்லை.", "#dc2626", true);
     } finally {
@@ -65985,7 +66003,7 @@ body.class-teacher-mode #raDedicatedClassHeaderBar > div:last-child:has(#raTopTa
 </script>
 
 <style id="ceosvgV974MobileA11yStyles">
-/* === CEOSVG v10.65: EDGE-TO-EDGE MOBILE MARK ENTRY, ICON-ONLY VIEW SWITCHER & ACCESSIBILITY === */
+/* === CEOSVG v10.66: EDGE-TO-EDGE MOBILE MARK ENTRY, ICON-ONLY VIEW SWITCHER & ACCESSIBILITY === */
 label[for] { cursor: pointer; }
 .ceosvg-mobile-mark-toggle-bar {
   display: none;
@@ -66029,7 +66047,7 @@ label[for] { cursor: pointer; }
 @media (max-width: 768px) {
   .ceosvg-mobile-mark-toggle-bar { display: flex !important; }
 
-  /* v10.65: Strip ALL nested ancestor left/right borders, margins & padding (eliminates the 3 stacked side frames!) */
+  /* v10.66: Strip ALL nested ancestor left/right borders, margins & padding (eliminates the 3 stacked side frames!) */
   body.ceosvg-has-mark-table,
   .ceosvg-mobile-edge-ancestor {
     padding-left: 0 !important;
@@ -66174,7 +66192,7 @@ label[for] { cursor: pointer; }
 }
 </style>
 <script>
-// === CEOSVG v10.65: MOBILE-FIRST MARK ENTRY CARD ENGINE & DYNAMIC ACCESSIBILITY AUTO-LINKER ===
+// === CEOSVG v10.66: MOBILE-FIRST MARK ENTRY CARD ENGINE & DYNAMIC ACCESSIBILITY AUTO-LINKER ===
 (function() {
   if (window.__ceosvgV974MobileA11yReady) return;
   window.__ceosvgV974MobileA11yReady = true;
@@ -66183,7 +66201,7 @@ label[for] { cursor: pointer; }
   let _a11ySeq = 1;
   let _enhanceTimer = null;
 
-  // v10.65 Fix: Keep primary toggle state in memory so Table/Card switch ALWAYS works even if localStorage is full!
+  // v10.66 Fix: Keep primary toggle state in memory so Table/Card switch ALWAYS works even if localStorage is full!
   let _mobileCardsOn = true;
   try {
     if (localStorage.getItem(MOBILE_MODE_KEY) === "0") _mobileCardsOn = false;
@@ -66220,7 +66238,7 @@ label[for] { cursor: pointer; }
         const tblWrapEl = tbl.closest(".table-responsive") || tbl.parentElement;
         if (tblWrapEl) {
           tblWrapEl.classList.add("ceosvg-mark-wrap-mobile");
-          // v10.65: Walk up ancestor wrappers up to #viewSchool to strip all 3 nested left/right frames on phones!
+          // v10.66: Walk up ancestor wrappers up to #viewSchool to strip all 3 nested left/right frames on phones!
           let anc = tblWrapEl.parentElement;
           let depth = 0;
           while (anc && anc !== document.body && depth < 8) {
@@ -66243,7 +66261,7 @@ label[for] { cursor: pointer; }
         }
         tbl.__v974Headers = headers;
 
-        // v10.65: Inject compact ICON-ONLY switcher (📱 / 📊) with no verbose text
+        // v10.66: Inject compact ICON-ONLY switcher (📱 / 📊) with no verbose text
         const wrap = tbl.parentElement;
         if (wrap && !wrap.previousElementSibling?.classList?.contains("ceosvg-mobile-mark-toggle-bar")) {
           const bar = document.createElement("div");
@@ -66358,7 +66376,7 @@ label[for] { cursor: pointer; }
 </script>
 
 <script>
-// === CEOSVG v10.65: SCHOOL UNLOCK REQUEST + ADMIN 3-YEAR PUBLIC EXAM PASS % (2023-24, 2024-25, 2025-26) ===
+// === CEOSVG v10.66: SCHOOL UNLOCK REQUEST + ADMIN 3-YEAR PUBLIC EXAM PASS % (2023-24, 2024-25, 2025-26) ===
 (function() {
   if (window.__ceosvgV986UnlockAndPub3YrReady) return;
   window.__ceosvgV986UnlockAndPub3YrReady = true;
@@ -66396,7 +66414,7 @@ label[for] { cursor: pointer; }
   };
 
   // 2) Admin 3-Year Public Exam Pass % Store Helpers
-  // v10.65: Normalize Excel percentage decimals (e.g. 1 -> 100, 0.96 -> 96, 0.9 -> 90) & format 100% without decimals
+  // v10.66: Normalize Excel percentage decimals (e.g. 1 -> 100, 0.96 -> 96, 0.9 -> 90) & format 100% without decimals
   function normalizePub3YrValV999(rawVal) {
     const s = String(rawVal == null ? "" : rawVal).trim().replace(/%$/g, "").trim();
     if (!s) return "";
@@ -66466,7 +66484,7 @@ label[for] { cursor: pointer; }
             autoHealPub3YrBucketV999(loc.std12);
             try { localStorage.setItem(PUB3YR_KEY, JSON.stringify(loc)); } catch (se) {}
             if (typeof _activeAdminMidTermSubView !== "undefined" && _activeAdminMidTermSubView === "PUB3YR") window.renderAdminPublicExam3YrPassPctPane(true);
-            // v10.65: Also refresh open Review Report pane immediately after D1 hydration
+            // v10.66: Also refresh open Review Report pane immediately after D1 hydration
             try {
               const revPane = document.getElementById("mtSubPaneReview");
               if (revPane && revPane.style.display !== "none" && typeof renderSchoolMidTermModule === "function") {
@@ -66479,7 +66497,7 @@ label[for] { cursor: pointer; }
     } catch (e) {}
   }
 
-  // v10.65: Global lookup for 10th & 12th Review Reports (R1 Inline + PDF)
+  // v10.66: Global lookup for 10th & 12th Review Reports (R1 Inline + PDF)
   window.getAdminPub3YrPassPctForSchoolV1002 = function(uNo, stdStr) {
     const u = String(uNo || "").trim();
     if (!u) return null;
@@ -66579,7 +66597,7 @@ label[for] { cursor: pointer; }
 
   function getPub3YrEligibleSchools(stdStr) {
     const base = (typeof masterSchools !== "undefined" && Array.isArray(masterSchools)) ? masterSchools.slice() : [];
-    // v10.65: Ensure U.No 268 (Sivagangai District Model School, Arasanur-Thirumanjolai) is ALWAYS included for 12th Std
+    // v10.66: Ensure U.No 268 (Sivagangai District Model School, Arasanur-Thirumanjolai) is ALWAYS included for 12th Std
     const has268 = base.some(s => s && String(s.uNo) === "268");
     if (!has268) {
       const init268 = (typeof INITIAL_MASTER_SCHOOLS !== "undefined" && Array.isArray(INITIAL_MASTER_SCHOOLS))
@@ -66720,7 +66738,7 @@ label[for] { cursor: pointer; }
 </script>
 
 <script>
-// === CEOSVG v10.65: DIRECT EXCEL (.xlsx) UPLOAD FOR ADMIN 3-YR PUBLIC EXAM % & 10th/12th MARK ENTRY ===
+// === CEOSVG v10.66: DIRECT EXCEL (.xlsx) UPLOAD FOR ADMIN 3-YR PUBLIC EXAM % & 10th/12th MARK ENTRY ===
 (function() {
   if (window.__ceosvgV988ExcelUploadReady) return;
   window.__ceosvgV988ExcelUploadReady = true;
@@ -66805,7 +66823,7 @@ label[for] { cursor: pointer; }
         showToast(`✅ ${updated} பள்ளிகளின் ${stdStr}-ஆம் வகுப்பு பொதுத்தேர்வு தேர்ச்சி % Excel-இலிருந்து பதிவேற்றப்பட்டு D1-இல் சேமிக்கப்பட்டது!`, "#16a34a", true);
       }
     } catch (err) {
-      console.error("[v10.65 Pub3Yr Excel Upload]", err);
+      console.error("[v10.66 Pub3Yr Excel Upload]", err);
       if (typeof showToast === "function") showToast("❌ Excel கோப்பைப் படிக்க முடியவில்லை.", "#dc2626", true);
     }
   };
@@ -66851,7 +66869,7 @@ label[for] { cursor: pointer; }
     return { uNo, stdStr, is12, termKey, rec, activeSec, students, subKeys };
   }
 
-  // v10.65 Helper: Build exact Excel columns per subject (Split Theory/Practical/Internal for non-MidTerm exams)
+  // v10.66 Helper: Build exact Excel columns per subject (Split Theory/Practical/Internal for non-MidTerm exams)
   function buildMarkExcelColumnsV1014(ctx) {
     const isSplit = (typeof isSplitMarkExamTerm === "function") ? isSplitMarkExamTerm(ctx.termKey) : false;
     const cols = [];
@@ -66965,7 +66983,7 @@ label[for] { cursor: pointer; }
         return;
       }
 
-      // v10.65: Direct EMIS 10th "Student Marks Register" Excel Auto-Detection & Section-Scoped Name Matching
+      // v10.66: Direct EMIS 10th "Student Marks Register" Excel Auto-Detection & Section-Scoped Name Matching
       let emisHdrRowIdx = -1;
       for (let ri = 0; ri < Math.min(rows.length, 16); ri++) {
         const rr = (rows[ri] || []).map(c => String(c || "").trim().toUpperCase());
@@ -67182,7 +67200,7 @@ label[for] { cursor: pointer; }
       const iNameEn = hdr.findIndex(h => h.includes("NAME_ENGLISH") || h.includes("ENGLISH_NAME") || h === "NAME");
       const iStatus = hdr.findIndex(h => h.includes("STATUS"));
 
-      // v10.65: Map BOTH split columns (SK_TH / SK_PR / SK_INT) AND legacy single-total columns cleanly
+      // v10.66: Map BOTH split columns (SK_TH / SK_PR / SK_INT) AND legacy single-total columns cleanly
       const subSplitMap = {}; // { sk: { th: colIdx, pr: colIdx, in: colIdx } }
       const subColMap = {};
       ctx.subKeys.forEach((sk, si) => {
@@ -67299,7 +67317,7 @@ label[for] { cursor: pointer; }
         showToast(`✅ ${matchedStudents} மாணவர்களின் மதிப்பெண்கள் Excel-இலிருந்து பதிவேற்றப்பட்டு D1-இல் சேமிக்கப்பட்டன!`, "#16a34a", true);
       }
     } catch (err) {
-      console.error("[v10.65 Mark Entry Excel Upload]", err);
+      console.error("[v10.66 Mark Entry Excel Upload]", err);
       if (typeof showToast === "function") showToast("❌ Excel கோப்பைப் படிக்க முடியவில்லை.", "#dc2626", true);
     }
   };
@@ -67307,7 +67325,7 @@ label[for] { cursor: pointer; }
 </script>
 
 <script>
-// === CEOSVG v10.65: SUPER ADMIN FULL RESET OF CLASS MASTER SECTIONS & STUDENTS (DIRECT D1 OVERWRITE) ===
+// === CEOSVG v10.66: SUPER ADMIN FULL RESET OF CLASS MASTER SECTIONS & STUDENTS (DIRECT D1 OVERWRITE) ===
 (function() {
   if (window.__ceosvgV989FullResetReady) return;
   window.__ceosvgV989FullResetReady = true;
@@ -67445,7 +67463,7 @@ label[for] { cursor: pointer; }
         showToast(`✅ [${uNo}] ${stdStr}-ஆம் வகுப்பு அனைத்துப் பிரிவுகளும் மாணவர் விவரங்களும் D1-இல் நிரந்தரமாக நீக்கப்பட்டன!`, "#16a34a", true);
       }
     } catch (err) {
-      console.error("[v10.65 Full Reset]", err);
+      console.error("[v10.66 Full Reset]", err);
       if (typeof showToast === "function") showToast("❌ D1 முழு மீட்டமைப்பில் பிழை: " + (err && err.message ? err.message : err), "#dc2626", true);
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = "🗑️ அனைத்துப் பிரிவு & மாணவர் நீக்கு (Full Reset)"; }
@@ -67456,7 +67474,7 @@ label[for] { cursor: pointer; }
 </script>
 
 <script>
-// v10.65: One-click Super Admin EBS 2026-27 Recovery from Cloudflare D1 (ceosvg_live/ebs_2026_27/* -> ceosvg_live/school_extra/* + optional Google Sheet sync)
+// v10.66: One-click Super Admin EBS 2026-27 Recovery from Cloudflare D1 (ceosvg_live/ebs_2026_27/* -> ceosvg_live/school_extra/* + optional Google Sheet sync)
 window.recoverEbsFromD1BackupNodeV993 = async function() {
   try {
     const rawInput = prompt(
@@ -67602,7 +67620,7 @@ window.recoverEbsFromD1BackupNodeV993 = async function() {
       }
     }
 
-    // v10.65: Properly invalidate Map-based D1 collection cache + rebuild school_summary_index in D1!
+    // v10.66: Properly invalidate Map-based D1 collection cache + rebuild school_summary_index in D1!
     if (window.__ceosvgD1CollCacheV982) {
       if (typeof window.__ceosvgD1CollCacheV982.delete === "function") {
         window.__ceosvgD1CollCacheV982.delete("ceosvg_live/school_extra");
@@ -67647,11 +67665,11 @@ window.recoverEbsFromD1BackupNodeV993 = async function() {
 
 
 <script>
-// v10.65: Copy drop-in Google Apps Script Code.gs patch (LockService + F4 45-col header fix + trim 11,118 blank rows)
+// v10.66: Copy drop-in Google Apps Script Code.gs patch (LockService + F4 45-col header fix + trim 11,118 blank rows)
 window.copyEbsLockServiceCodeGsPatchV994 = function() {
   const gsPatch = [
     "// ===========================================================================",
-    "// CEOSVG Portal v10.65 — EBS 2026-27 Google Sheet Sync Patch (Code.gs)",
+    "// CEOSVG Portal v10.66 — EBS 2026-27 Google Sheet Sync Patch (Code.gs)",
     "// Fixes: (1) LockService concurrency guard, (2) F4 45-column header shift,",
     "//        (3) Auto-delete 11,118+ trailing blank rows in F1/F2/F3/F4.",
     "// Call handleEbsSyncV994_(payload) inside doPost(e) when action is",
@@ -67724,7 +67742,7 @@ window.copyEbsLockServiceCodeGsPatchV994 = function() {
     "      if (Array.isArray(payload.f3Rows) && shF3) replaceSchoolRowsAtomicV994_(shF3, 1, uStr, payload.f3Rows, null);",
     "      if (Array.isArray(payload.f4Rows) && shF4) replaceSchoolRowsAtomicV994_(shF4, 0, uStr, payload.f4Rows, payload.f4Headers || null);",
     "      SpreadsheetApp.flush();",
-    "      return { ok: true, mode: 'v10.65_single', uNo: uStr };",
+    "      return { ok: true, mode: 'v10.66_single', uNo: uStr };",
     "    }",
     "    if (payload.action === 'sync_ebs_district_batch') {",
     "      var writeBatch = function(sh, rows, headers, resetFirst) {",
@@ -67751,7 +67769,7 @@ window.copyEbsLockServiceCodeGsPatchV994 = function() {
     "      writeBatch(shF3, payload.f3Rows || [], payload.f3Headers, Boolean(payload.isFirstBatch));",
     "      writeBatch(shF4, payload.f4Rows || [], payload.f4Headers, Boolean(payload.isFirstBatch));",
     "      SpreadsheetApp.flush();",
-    "      return { ok: true, mode: 'v10.65_batch', f3: (payload.f3Rows || []).length, f4: (payload.f4Rows || []).length };",
+    "      return { ok: true, mode: 'v10.66_batch', f3: (payload.f3Rows || []).length, f4: (payload.f4Rows || []).length };",
     "    }",
     "    return { ok: false, error: 'Unknown EBS action' };",
     "  } finally {",
@@ -67761,11 +67779,11 @@ window.copyEbsLockServiceCodeGsPatchV994 = function() {
   ].join("\n");
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(gsPatch).then(() => {
-      if (typeof showToast === "function") showToast("✅ v10.65 Code.gs EBS LockService + F4 Fix குறியீடு நகலெடுக்கப்பட்டது!", "#16a34a");
-      else alert("✅ v10.65 Code.gs குறியீடு நகலெடுக்கப்பட்டது!");
-    }).catch(() => prompt("கீழ்க்கண்ட v10.65 Code.gs குறியீட்டை நகலெடுக்கவும்:", gsPatch));
+      if (typeof showToast === "function") showToast("✅ v10.66 Code.gs EBS LockService + F4 Fix குறியீடு நகலெடுக்கப்பட்டது!", "#16a34a");
+      else alert("✅ v10.66 Code.gs குறியீடு நகலெடுக்கப்பட்டது!");
+    }).catch(() => prompt("கீழ்க்கண்ட v10.66 Code.gs குறியீட்டை நகலெடுக்கவும்:", gsPatch));
   } else {
-    prompt("கீழ்க்கண்ட v10.65 Code.gs குறியீட்டை நகலெடுக்கவும்:", gsPatch);
+    prompt("கீழ்க்கண்ட v10.66 Code.gs குறியீட்டை நகலெடுக்கவும்:", gsPatch);
   }
 };
 </script>
@@ -67880,7 +67898,7 @@ window.copyEbsLockServiceCodeGsPatchV994 = function() {
 
 
 <script>
-// v10.65: Guarantee U.No 268 (Sivagangai District Model HSS) in School Master + Full Seniority List for Exams Section Clerk (CLERK_EXAM)
+// v10.66: Guarantee U.No 268 (Sivagangai District Model HSS) in School Master + Full Seniority List for Exams Section Clerk (CLERK_EXAM)
 (function() {
   if (window.__ceosvgV998Applied) return;
   window.__ceosvgV998Applied = true;
@@ -68014,7 +68032,7 @@ window.copyEbsLockServiceCodeGsPatchV994 = function() {
 
 
 <script>
-// v10.65: Sync Result Analysis 12th Groups with HSS_GROUP_MASTER + Separate Electrical (2972), Electronics (2973) & Agri Practical (2980)
+// v10.66: Sync Result Analysis 12th Groups with HSS_GROUP_MASTER + Separate Electrical (2972), Electronics (2973) & Agri Practical (2980)
 (function() {
   if (window.__ceosvgV1000VocGroupsApplied) return;
   window.__ceosvgV1000VocGroupsApplied = true;
@@ -68166,7 +68184,7 @@ window.copyEbsLockServiceCodeGsPatchV994 = function() {
 
 
 <script>
-// v10.65: School-side Request Restore for Approved Deleted Staff -> Admin Approval -> Permanent D1 Restore
+// v10.66: School-side Request Restore for Approved Deleted Staff -> Admin Approval -> Permanent D1 Restore
 window.requestSchoolStaffRestoreV1004 = async function(uNo, emisId, reqId) {
   try {
     uNo = String(uNo || (typeof activeSchoolSession !== "undefined" && activeSchoolSession && activeSchoolSession.uNo) || "").trim();
@@ -68216,7 +68234,7 @@ window.requestSchoolStaffRestoreV1004 = async function(uNo, emisId, reqId) {
     }
     if (typeof renderSchoolEbs2026Module === "function") renderSchoolEbs2026Module();
   } catch (err) {
-    console.error("[v10.65 Request Staff Restore]", err);
+    console.error("[v10.66 Request Staff Restore]", err);
     if (typeof showToast === "function") showToast("❌ கோரிக்கை அனுப்புவதில் பிழை!", "#dc2626", true);
   }
 };
@@ -68224,7 +68242,7 @@ window.requestSchoolStaffRestoreV1004 = async function(uNo, emisId, reqId) {
 
 
 <script>
-// v10.65: Direct School-Side Restore from Permanent EMIS Staff Data + Auto-Unblock in Add Staff EMIS Search
+// v10.66: Direct School-Side Restore from Permanent EMIS Staff Data + Auto-Unblock in Add Staff EMIS Search
 window.schoolDirectRestoreFromEmisV1006 = async function(uNo, staffId) {
   try {
     uNo = String(uNo || (typeof activeSchoolSession !== "undefined" && activeSchoolSession && activeSchoolSession.uNo) || "").trim();
@@ -68289,7 +68307,7 @@ window.schoolDirectRestoreFromEmisV1006 = async function(uNo, staffId) {
       showToast(`✅ ஆசிரியர் (EMIS: ${staffId}) நிரந்தர EMIS தரவிலிருந்து இப்பள்ளியில் மீண்டும் இணைக்கப்பட்டார்!`, "#16a34a", true);
     }
   } catch (err) {
-    console.error("[v10.65 Direct School EMIS Restore]", err);
+    console.error("[v10.66 Direct School EMIS Restore]", err);
     if (typeof showToast === "function") showToast("❌ மீள்-இணைப்பில் பிழை: " + (err && err.message ? err.message : String(err)), "#dc2626", true);
   }
 };
@@ -68444,7 +68462,7 @@ window.adminForcePermanentDeleteRestoredStaffV1015 = async function(uNo, staffId
 };
 </script>
 
-<!-- v10.65 FLOATING CLASS TEACHER APP DOWNLOAD BUTTON (AUTO-HIDES AFTER 2 MINUTES) -->
+<!-- v10.66 FLOATING CLASS TEACHER APP DOWNLOAD BUTTON (AUTO-HIDES AFTER 2 MINUTES) -->
 <style id="ceosvgCtAppFloatStyleV1019">
 #ceosvgCtAppFloatWrapV1019 {
   position: fixed;
@@ -68538,7 +68556,7 @@ window.adminForcePermanentDeleteRestoredStaffV1015 = async function(uNo, staffId
 </script>
 
 <script>
-// === CEOSVG v10.65: School Login Multi-Tab Guard, Multi-PC Alert & Section Dirty Tracker ===
+// === CEOSVG v10.66: School Login Multi-Tab Guard, Multi-PC Alert & Section Dirty Tracker ===
 (function() {
   if (window.__ceosvgV1035MultiUserShieldApplied) return;
   window.__ceosvgV1035MultiUserShieldApplied = true;
@@ -68680,7 +68698,7 @@ window.adminForcePermanentDeleteRestoredStaffV1015 = async function(uNo, staffId
 </script>
 
 <script>
-// === CEOSVG v10.65: Refresh-Safe Page & Deep Sub-Tab Persistence (URL Hash + sessionStorage) ===
+// === CEOSVG v10.66: Refresh-Safe Page & Deep Sub-Tab Persistence (URL Hash + sessionStorage) ===
 (function() {
   if (window.__ceosvgV1036RefreshPersistApplied) return;
   window.__ceosvgV1036RefreshPersistApplied = true;
@@ -68829,7 +68847,7 @@ window.adminForcePermanentDeleteRestoredStaffV1015 = async function(uNo, staffId
 </script>
 
 <script>
-// === CEOSVG v10.65: Scroll Position Preservation Across Background Re-renders (Fixes Scroll Snap-Back) ===
+// === CEOSVG v10.66: Scroll Position Preservation Across Background Re-renders (Fixes Scroll Snap-Back) ===
 (function() {
   if (window.__ceosvgV1040ScrollPreserveApplied) return;
   window.__ceosvgV1040ScrollPreserveApplied = true;
@@ -68894,7 +68912,7 @@ window.adminForcePermanentDeleteRestoredStaffV1015 = async function(uNo, staffId
 </script>
 
 <script>
-// === CEOSVG v10.65: Mandatory 10-Digit EMIS ID + Tanglish-to-Tamil Student Entry + Safe HTML Escaping ===
+// === CEOSVG v10.66: Mandatory 10-Digit EMIS ID + Tanglish-to-Tamil Student Entry + Safe HTML Escaping ===
 (function() {
   if (window.__ceosvgV1044MandatoryEmisApplied) return;
   window.__ceosvgV1044MandatoryEmisApplied = true;
@@ -69176,7 +69194,7 @@ window.adminForcePermanentDeleteRestoredStaffV1015 = async function(uNo, staffId
         try { normalizeStudentNamesTaEn(newStu); } catch (e) {}
       }
       if (!Array.isArray(ctx.rec.students)) ctx.rec.students = [];
-      // v10.65: Clear any old deletedStudentKeys tombstone for this EMIS ID before adding
+      // v10.66: Clear any old deletedStudentKeys tombstone for this EMIS ID before adding
       const _newEmKey = "E_" + emisVal;
       if (Array.isArray(ctx.rec.deletedStudentKeys)) {
         ctx.rec.deletedStudentKeys = ctx.rec.deletedStudentKeys.filter(k => k !== _newEmKey);
@@ -69399,7 +69417,7 @@ window.adminForcePermanentDeleteRestoredStaffV1015 = async function(uNo, staffId
 </script>
 
 <script>
-// === CEOSVG v10.65: Admin EBS Drop-Down Viewer, Live Editor & D1 Sync ===
+// === CEOSVG v10.66: Admin EBS Drop-Down Viewer, Live Editor & D1 Sync ===
 (function() {
   if (window.__ceosvgV1052EbsDropdownMgrApplied) return;
   window.__ceosvgV1052EbsDropdownMgrApplied = true;
@@ -69687,7 +69705,7 @@ window.adminForcePermanentDeleteRestoredStaffV1015 = async function(uNo, staffId
 </script>
 
 <script>
-// === CEOSVG v10.65: Restore Type-to-Search Exam Centre Comboboxes in EBS Form-3 & Form-4 ===
+// === CEOSVG v10.66: Restore Type-to-Search Exam Centre Comboboxes in EBS Form-3 & Form-4 ===
 (function() {
   if (window.__ceosvgV1058SearchableCentreReattachApplied) return;
   window.__ceosvgV1058SearchableCentreReattachApplied = true;
@@ -69711,7 +69729,7 @@ window.adminForcePermanentDeleteRestoredStaffV1015 = async function(uNo, staffId
 </script>
 
 <script>
-// v10.65: 1-Click Sync/Restore Missing Students from Class Master & All Sibling Exams (clears tombstones for restored students & saves to D1)
+// v10.66: 1-Click Sync/Restore Missing Students from Class Master & All Sibling Exams (clears tombstones for restored students & saves to D1)
 window.syncMissingStudentsFromSiblingExamsV1063 = function() {
   try {
     if (typeof activeSchoolSession === "undefined" || !activeSchoolSession) return;
@@ -69883,10 +69901,465 @@ window.syncMissingStudentsFromSiblingExamsV1063 = function() {
       showToast(`✅ ${missing.length} விடுபட்ட மாணவர்கள் (${secSummary}) வெற்றிகரமாக இணைக்கப்பட்டு சேமிக்கப்பட்டனர்!`, "#15803d", true);
     }
   } catch (err) {
-    console.error("[v10.65 Sync Missing Students]", err);
+    console.error("[v10.66 Sync Missing Students]", err);
     if (typeof showToast === "function") showToast("❌ மாணவர்களை இணைப்பதில் பிழை ஏற்பட்டது.", "#dc2626", true);
   }
 };
+</script>
+
+
+<script>
+// === CEOSVG v10.66: DGE Nominal Roll PDF / Excel -> Student GR Number Importer (EMIS-matched) ===
+(function() {
+  if (window.__ceosvgGrNoImporterV1066Loaded) return;
+  window.__ceosvgGrNoImporterV1066Loaded = true;
+
+  function escG(s) {
+    if (typeof escapeHtmlAttr === "function") return escapeHtmlAttr(s);
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function loadTesseractLazyV1066() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    return new Promise((resolve, reject) => {
+      const sc = document.createElement("script");
+      sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+      sc.onload = () => window.Tesseract ? resolve(window.Tesseract) : reject(new Error("Tesseract failed to initialize"));
+      sc.onerror = () => reject(new Error("OCR நூலகத்தைப் பதிவிறக்க முடியவில்லை (இணைய இணைப்பைச் சரிபார்க்கவும்)."));
+      document.head.appendChild(sc);
+    });
+  }
+
+  // Extract all embedded JPEG page images (> 35 KB) directly from jsPDF-generated DGE Nominal Roll PDF bytes
+  function extractEmbeddedJpegsFromPdfBytesV1066(uint8) {
+    const jpegs = [];
+    const n = uint8.length;
+    let i = 0;
+    while (i < n - 4) {
+      if (uint8[i] === 0xFF && uint8[i + 1] === 0xD8 && uint8[i + 2] === 0xFF) {
+        let j = i + 3;
+        let endPos = -1;
+        while (j < n - 1) {
+          if (uint8[j] === 0xFF && uint8[j + 1] === 0xD9) {
+            endPos = j + 2;
+            // Continue if this was only an embedded EXIF thumbnail (< 25 KB) and next bytes are still inside same JPEG? Usually jsPDF JPEGs have no thumbnail.
+            if (endPos - i >= 35000) break;
+          }
+          j++;
+        }
+        if (endPos > i && (endPos - i) >= 35000) {
+          jpegs.push(new Blob([uint8.subarray(i, endPos)], { type: "image/jpeg" }));
+          i = endPos;
+          continue;
+        }
+      }
+      i++;
+    }
+    return jpegs;
+  }
+
+  function loadBlobAsImageV1066(blob) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+      img.src = url;
+    });
+  }
+
+  // Detect DGE Nominal Roll table grid & stitch a clean digit-only canvas containing ONLY [GRNo] [EMIS No] per row
+  function buildGrEmisStripCanvasFromPageImgV1066(img) {
+    const W = img.naturalWidth || img.width;
+    const H = img.naturalHeight || img.height;
+    const srcC = document.createElement("canvas");
+    srcC.width = W; srcC.height = H;
+    const sCtx = srcC.getContext("2d", { willReadFrequently: true });
+    sCtx.drawImage(img, 0, 0);
+    const imgData = sCtx.getImageData(0, 0, W, H).data;
+
+    // 1) Detect vertical dark border lines (table columns) in middle band y=25%..85%
+    const yStart = Math.floor(H * 0.25), yEnd = Math.floor(H * 0.85), ySpan = Math.max(1, yEnd - yStart);
+    const vRaw = [];
+    for (let x = 0; x < W; x++) {
+      let dark = 0;
+      for (let y = yStart; y < yEnd; y += 2) {
+        const idx = (y * W + x) * 4;
+        if (imgData[idx] < 90 && imgData[idx + 1] < 90 && imgData[idx + 2] < 90) dark++;
+      }
+      if (dark / (ySpan / 2) > 0.45) vRaw.push(x);
+    }
+    const xs = [];
+    vRaw.forEach(x => {
+      if (!xs.length || x > xs[xs.length - 1].end + 6) xs.push({ start: x, end: x });
+      else xs[xs.length - 1].end = x;
+    });
+    const vLines = xs.map(g => Math.round((g.start + g.end) / 2));
+
+    // Exact column boundaries (fallback to measured DGE Nominal Roll ratios if needed)
+    const grX1 = (vLines.length >= 5) ? vLines[1] + 4 : Math.round(W * 0.060);
+    const grX2 = (vLines.length >= 5) ? vLines[2] - 4 : Math.round(W * 0.100);
+    const emX1 = (vLines.length >= 5) ? vLines[3] + 4 : Math.round(W * 0.144);
+    const emX2 = (vLines.length >= 5) ? vLines[4] - 4 : Math.round(W * 0.215);
+    const tblLeft = (vLines.length >= 2) ? vLines[0] : Math.round(W * 0.025);
+    const tblRight = (vLines.length >= 2) ? vLines[vLines.length - 1] : Math.round(W * 0.974);
+    const tblW = Math.max(1, tblRight - tblLeft);
+
+    // 2) Detect horizontal dark border lines (table rows)
+    const hRaw = [];
+    for (let y = Math.floor(H * 0.15); y < Math.floor(H * 0.96); y++) {
+      let dark = 0;
+      for (let x = tblLeft; x < tblRight; x += 4) {
+        const idx = (y * W + x) * 4;
+        if (imgData[idx] < 90 && imgData[idx + 1] < 90 && imgData[idx + 2] < 90) dark++;
+      }
+      if (dark / (tblW / 4) > 0.55) hRaw.push(y);
+    }
+    const ysGrp = [];
+    hRaw.forEach(y => {
+      if (!ysGrp.length || y > ysGrp[ysGrp.length - 1].end + 6) ysGrp.push({ start: y, end: y });
+      else ysGrp[ysGrp.length - 1].end = y;
+    });
+    const hLines = ysGrp.map(g => Math.round((g.start + g.end) / 2));
+
+    // Data rows start after header row (hLines[1] .. hLines[last])
+    const rows = [];
+    if (hLines.length >= 3) {
+      for (let r = 1; r < hLines.length - 1; r++) {
+        const ry1 = hLines[r] + 3;
+        const ry2 = hLines[r + 1] - 3;
+        if (ry2 - ry1 >= 40) rows.push({ y1: ry1, y2: ry2 });
+      }
+    }
+    if (rows.length === 0) {
+      // Safe fallback: 8 evenly spaced rows from 27% to 92.5%
+      for (let r = 0; r < 8; r++) {
+        const ry1 = Math.round(H * (0.270 + r * 0.0818));
+        const ry2 = Math.round(H * (0.270 + (r + 1) * 0.0818));
+        rows.push({ y1: ry1, y2: ry2 });
+      }
+    }
+
+    // 3) Stitch clean high-contrast 1.6x strip canvas: each row = [GRNo]   [EMIS No (top 52% of EMIS/DOB cell)]
+    const scale = 1.6;
+    const grW = Math.max(20, grX2 - grX1);
+    const emW = Math.max(40, emX2 - emX1);
+    const rowOutH = 74;
+    const padX = 24;
+    const gapX = 54;
+    const outW = Math.round((grW + emW) * scale) + padX * 2 + gapX;
+    const outH = rows.length * rowOutH + 24;
+
+    const outC = document.createElement("canvas");
+    outC.width = outW; outC.height = outH;
+    const oCtx = outC.getContext("2d");
+    oCtx.fillStyle = "#ffffff";
+    oCtx.fillRect(0, 0, outW, outH);
+
+    rows.forEach((rw, idx) => {
+      const rh = rw.y2 - rw.y1;
+      const emH = Math.round(rh * 0.50); // Top half = EMIS No (skips DOB line completely!)
+      const dy = 12 + idx * rowOutH;
+      const grDrawH = Math.min(rowOutH - 12, Math.round(rh * scale * 0.55));
+      const emDrawH = Math.min(rowOutH - 12, Math.round(emH * scale));
+      // Copy GRNo cell (center band to skip empty top/bottom padding)
+      const grSrcY = rw.y1 + Math.round(rh * 0.22);
+      const grSrcH = Math.round(rh * 0.56);
+      oCtx.drawImage(srcC, grX1, grSrcY, grW, grSrcH, padX, dy + Math.round((rowOutH - grDrawH) / 2), Math.round(grW * scale), grDrawH);
+      // Copy EMIS No (top half of EMIS/DOB cell)
+      oCtx.drawImage(srcC, emX1, rw.y1 + 2, emW, emH, padX + Math.round(grW * scale) + gapX, dy + Math.round((rowOutH - emDrawH) / 2), Math.round(emW * scale), emDrawH);
+    });
+
+    // Crisp binarization for near-100% digit OCR accuracy
+    const oData = oCtx.getImageData(0, 0, outW, outH);
+    const d = oData.data;
+    for (let p = 0; p < d.length; p += 4) {
+      const lum = (d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114);
+      const v = lum < 168 ? 0 : 255;
+      d[p] = d[p + 1] = d[p + 2] = v;
+    }
+    oCtx.putImageData(oData, 0, 0);
+    return outC;
+  }
+
+  function showGrProgressModalV1066(title, subText, pct) {
+    let ov = document.getElementById("ceosvgGrNoProgressModalV1066");
+    if (!ov) {
+      ov = document.createElement("div");
+      ov.id = "ceosvgGrNoProgressModalV1066";
+      ov.style.cssText = "position:fixed;inset:0;z-index:100050;background:rgba(15,23,42,0.62);display:flex;align-items:center;justify-content:center;padding:16px;";
+      ov.innerHTML = `
+        <div style="background:#fff;border-radius:12px;max-width:440px;width:100%;padding:22px;box-shadow:0 24px 50px rgba(0,0,0,0.32);border-top:5px solid #d97706;text-align:center;">
+          <div id="v1066GrProgTitle" style="font-size:1.0rem;font-weight:900;color:#0f294a;margin-bottom:8px;"></div>
+          <div id="v1066GrProgSub" style="font-size:0.84rem;font-weight:700;color:#475569;margin-bottom:14px;"></div>
+          <div style="width:100%;height:12px;background:#e2e8f0;border-radius:999px;overflow:hidden;">
+            <div id="v1066GrProgBar" style="height:100%;width:0%;background:linear-gradient(90deg,#f59e0b,#d97706);transition:width 0.2s;"></div>
+          </div>
+        </div>`;
+      document.body.appendChild(ov);
+    }
+    const tEl = document.getElementById("v1066GrProgTitle");
+    const sEl = document.getElementById("v1066GrProgSub");
+    const bEl = document.getElementById("v1066GrProgBar");
+    if (tEl) tEl.textContent = title;
+    if (sEl) sEl.textContent = subText;
+    if (bEl) bEl.style.width = Math.max(4, Math.min(100, Math.round(pct || 0))) + "%";
+  }
+
+  function closeGrProgressModalV1066() {
+    const ov = document.getElementById("ceosvgGrNoProgressModalV1066");
+    if (ov) ov.remove();
+  }
+
+  function openGrNoPreviewModalV1066(extractedPairs, sourceName) {
+    if (typeof activeSchoolSession === "undefined" || !activeSchoolSession) return;
+    const uNo = String(activeSchoolSession.uNo || "").trim();
+    const is12 = (String(_activeResultAnalysisStd || "10") === "12");
+    const termKey = _activeMidTermTermKey || "2026_MIDTERM_2";
+    const rec = is12 ? getSchool12thExamRecord(uNo, termKey) : getSchoolMidTermRecord(uNo, termKey, "10");
+    if (!rec || !Array.isArray(rec.students)) return;
+
+    const stuByEmis = new Map();
+    rec.students.forEach((st, idx) => {
+      const em = String((st && st.emisId) || "").trim();
+      if (em) stuByEmis.set(em, { st, idx });
+    });
+
+    const matched = [];
+    const unmatched = [];
+    const seenEmis = new Set();
+    extractedPairs.forEach(p => {
+      const em = String(p.emisId || "").replace(/\D/g, "").trim();
+      const gr = String(p.grNo || "").replace(/\D/g, "").trim();
+      if (!em || !gr || seenEmis.has(em)) return;
+      seenEmis.add(em);
+      const hit = stuByEmis.get(em);
+      if (hit) {
+        matched.push({ emisId: em, grNo: gr, stu: hit.st, idx: hit.idx });
+      } else {
+        unmatched.push({ emisId: em, grNo: gr });
+      }
+    });
+
+    let ov = document.getElementById("ceosvgGrNoPreviewModalV1066");
+    if (ov) ov.remove();
+    ov = document.createElement("div");
+    ov.id = "ceosvgGrNoPreviewModalV1066";
+    ov.style.cssText = "position:fixed;inset:0;z-index:100055;background:rgba(15,23,42,0.62);display:flex;align-items:center;justify-content:center;padding:16px;";
+
+    const rowsHtml = matched.map((m, i) => `
+      <tr>
+        <td style="text-align:center;font-weight:800;padding:5px;border-bottom:1px solid #e2e8f0;">${i + 1}</td>
+        <td style="text-align:center;font-weight:800;padding:5px;border-bottom:1px solid #e2e8f0;">${escG(m.stu.section || "A")}</td>
+        <td style="font-weight:800;padding:5px;border-bottom:1px solid #e2e8f0;color:#0f294a;">${escG(m.stu.nameTa || m.stu.nameEn || m.stu.name || "-")}</td>
+        <td style="text-align:center;font-family:monospace;font-weight:800;padding:5px;border-bottom:1px solid #e2e8f0;color:#0f766e;">${escG(m.emisId)}</td>
+        <td style="text-align:center;padding:4px;border-bottom:1px solid #e2e8f0;">
+          <input type="text" class="form-control v1066-gr-edit" data-emis="${escG(m.emisId)}" value="${escG(m.grNo)}" style="width:110px;margin:0 auto;text-align:center;font-weight:900;color:#92400e;background:#fffbeb;border:1.5px solid #f59e0b;padding:3px 6px;height:30px;">
+        </td>
+      </tr>`).join("");
+
+    const unmHtml = unmatched.length > 0 ? `
+      <details style="margin-top:10px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:8px 10px;font-size:0.78rem;">
+        <summary style="cursor:pointer;font-weight:900;color:#b91c1c;">⚠️ இப்பள்ளிப் பட்டியலில் பொருந்தாத EMIS எண்கள் (${unmatched.length}) — காண கிளிக் செய்க</summary>
+        <div style="margin-top:6px;max-height:110px;overflow:auto;font-family:monospace;color:#7f1d1d;">
+          ${unmatched.map(u => `GR: ${escG(u.grNo)} | EMIS: ${escG(u.emisId)}`).join("<br>")}
+        </div>
+      </details>` : "";
+
+    ov.innerHTML = `
+      <div style="background:#fff;border-radius:12px;max-width:740px;width:100%;max-height:88vh;display:flex;flex-direction:column;padding:18px 20px;box-shadow:0 24px 55px rgba(0,0,0,0.34);border-top:5px solid #d97706;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div style="font-size:1.02rem;font-weight:900;color:#0f294a;">📄 GR எண் இணைப்புச் சரிபார்ப்பு (${is12 ? "12-ஆம் வகுப்பு" : "10-ஆம் வகுப்பு"})</div>
+          <button type="button" id="v1066GrCloseX" style="background:none;border:none;font-size:1.2rem;cursor:pointer;color:#64748b;font-weight:900;">✕</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:0.80rem;font-weight:900;">
+          <span style="background:#f1f5f9;color:#334155;padding:4px 10px;border-radius:999px;">📁 கோப்பு: ${escG(sourceName)}</span>
+          <span style="background:#eff6ff;color:#1d4ed8;padding:4px 10px;border-radius:999px;">🔎 கண்டறியப்பட்டவை: ${extractedPairs.length}</span>
+          <span style="background:#dcfce7;color:#15803d;padding:4px 10px;border-radius:999px;">✅ பொருந்தியவை: ${matched.length}</span>
+          ${unmatched.length > 0 ? `<span style="background:#fee2e2;color:#b91c1c;padding:4px 10px;border-radius:999px;">⚠️ பொருந்தாதவை: ${unmatched.length}</span>` : ""}
+        </div>
+        <div style="overflow:auto;flex:1;border:1px solid #cbd5e1;border-radius:8px;">
+          <table class="data-table" style="margin:0;width:100%;font-size:0.82rem;">
+            <thead>
+              <tr style="background:#92400e;color:#fff;position:sticky;top:0;">
+                <th style="text-align:center;width:44px;">வ.எண்</th>
+                <th style="text-align:center;width:54px;">பிரிவு</th>
+                <th style="text-align:left;">மாணவர் பெயர்</th>
+                <th style="text-align:center;width:120px;">EMIS ID</th>
+                <th style="text-align:center;width:130px;">GR No (திருத்தலாம்)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml || '<tr><td colspan="5" style="text-align:center;padding:22px;color:#b91c1c;font-weight:800;">⚠️ இப்பள்ளியின் EMIS எண்களுடன் பொருந்தும் மாணவர்கள் கிடைக்கவில்லை. முதலில் EMIS Student List பதிவேற்றப்பட்டுள்ளதா எனச் சரிபார்க்கவும்.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+        ${unmHtml}
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;">
+          <button type="button" id="v1066GrCancelBtn" class="btn btn-outline btn-sm" style="font-weight:800;">ரத்து செய்</button>
+          <button type="button" id="v1066GrApplyBtn" class="btn btn-primary btn-sm" ${matched.length === 0 ? "disabled" : ""} style="background:#d97706;border-color:#b45309;font-weight:900;">✅ ${matched.length} மாணவர்களுக்கு GR எண் இணைத்து சேமி</button>
+        </div>
+      </div>`;
+    document.body.appendChild(ov);
+
+    const closeM = () => { if (ov) ov.remove(); };
+    document.getElementById("v1066GrCloseX").onclick = closeM;
+    document.getElementById("v1066GrCancelBtn").onclick = closeM;
+    ov.onclick = (e) => { if (e.target === ov) closeM(); };
+
+    document.getElementById("v1066GrApplyBtn").onclick = function() {
+      const grMap = new Map();
+      ov.querySelectorAll(".v1066-gr-edit").forEach(inp => {
+        const em = String(inp.getAttribute("data-emis") || "").trim();
+        const gv = String(inp.value || "").trim();
+        if (em && gv) grMap.set(em, gv);
+      });
+      if (grMap.size === 0) { closeM(); return; }
+
+      const store = getExamResultAnalysisStore();
+      const cm = is12 ? getSchool12thClassMasterStore(uNo) : getSchoolClassMasterStore(uNo);
+      const applyToList = (arr) => {
+        if (!Array.isArray(arr)) return 0;
+        let cnt = 0;
+        arr.forEach(s => {
+          const em = String((s && s.emisId) || "").trim();
+          if (em && grMap.has(em)) { s.grNo = grMap.get(em); cnt++; }
+        });
+        return cnt;
+      };
+      const updatedCount = applyToList(rec.students);
+      if (cm) {
+        applyToList(cm.roster);
+        cm.updatedAt = new Date().toISOString();
+      }
+      rec.updatedAt = new Date().toISOString();
+      if (store && typeof store === "object") {
+        Object.keys(store).forEach(tk => {
+          if (tk.startsWith("_")) return;
+          const isTk12 = tk.endsWith("__STD12");
+          if ((is12 && !isTk12) || (!is12 && isTk12)) return;
+          const tRec = store[tk] && store[tk][uNo];
+          if (tRec && Array.isArray(tRec.students)) applyToList(tRec.students);
+        });
+      }
+      if (window._dirtyRaSectionsByUNo && window._dirtyRaSectionsByUNo[uNo]) window._dirtyRaSectionsByUNo[uNo].clear();
+      if (typeof window.clearMidTermCalcMemoV90 === "function") window.clearMidTermCalcMemoV90();
+      saveExamResultAnalysisStore(true);
+      if (typeof pushCloudUpdate === "function") {
+        pushCloudUpdate("examResultAnalysis2026", getExamResultAnalysisStore(), `School [${uNo}] imported ${updatedCount} ${is12 ? "12th" : "10th"} GR Numbers`, uNo);
+      }
+      closeM();
+      if (typeof renderSchoolMidTermModule === "function") renderSchoolMidTermModule();
+      if (typeof showToast === "function") {
+        showToast(`✅ ${updatedCount} மாணவர்களின் GR எண்கள் வெற்றிகரமாக இணைக்கப்பட்டு சேமிக்கப்பட்டன!`, "#15803d", true);
+      }
+    };
+  }
+
+  window.triggerRaGrNoUploadV1066 = function() {
+    const inp = document.getElementById("raGrNoFileInputV1066");
+    if (!inp) return;
+    inp.value = "";
+    inp.click();
+  };
+
+  window.handleRaGrNoFileSelectedV1066 = async function(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const fname = String(file.name || "");
+    const lower = fname.toLowerCase();
+
+    try {
+      // Case 1: Excel / CSV file (instant)
+      if (lower.endsWith(".xlsx") || lower.endsWith(".xls") || lower.endsWith(".csv")) {
+        if (typeof XLSX === "undefined") {
+          alert("XLSX நூலகம் கிடைக்கவில்லை. பக்கத்தைப் புதுப்பிக்கவும்.");
+          return;
+        }
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: "array" });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+        let hdrIdx = -1, grCol = -1, emisCol = -1;
+        for (let r = 0; r < Math.min(20, rows.length); r++) {
+          const row = rows[r] || [];
+          row.forEach((cell, c) => {
+            const txt = String(cell || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+            if (grCol === -1 && (txt === "grno" || txt === "grnumber" || txt === "gr" || txt.includes("grno"))) grCol = c;
+            if (emisCol === -1 && (txt === "emis" || txt === "emisno" || txt === "emisid" || txt.includes("emis"))) emisCol = c;
+          });
+          if (grCol !== -1 && emisCol !== -1) { hdrIdx = r; break; }
+          grCol = -1; emisCol = -1;
+        }
+        if (hdrIdx === -1) {
+          alert("⚠️ Excel கோப்பில் 'GR No' மற்றும் 'EMIS No' நெடுவரிசைகள் கண்டறியப்படவில்லை.");
+          return;
+        }
+        const pairs = [];
+        for (let r = hdrIdx + 1; r < rows.length; r++) {
+          const gr = String((rows[r] && rows[r][grCol]) || "").replace(/\D/g, "").trim();
+          const em = String((rows[r] && rows[r][emisCol]) || "").replace(/\D/g, "").trim();
+          if (gr.length >= 5 && em.length >= 10) pairs.push({ grNo: gr, emisId: em });
+        }
+        openGrNoPreviewModalV1066(pairs, fname);
+        return;
+      }
+
+      // Case 2: DGE Nominal Roll PDF (jsPDF embedded JPEG pages -> fast digit-only OCR)
+      if (lower.endsWith(".pdf")) {
+        showGrProgressModalV1066("📄 Nominal Roll PDF படிக்கப்படுகிறது...", "PDF பக்கங்கள் பிரித்தெடுக்கப்படுகின்றன...", 6);
+        const buf = await file.arrayBuffer();
+        const u8 = new Uint8Array(buf);
+        const jpegs = extractEmbeddedJpegsFromPdfBytesV1066(u8);
+        if (jpegs.length === 0) {
+          closeGrProgressModalV1066();
+          alert("⚠️ இந்த PDF கோப்பில் DGE Nominal Roll அட்டவணைப் படங்கள் கண்டறியப்படவில்லை. DGE தளத்திலிருந்து பதிவிறக்கிய அசல் Nominal Roll PDF அல்லது Excel (.xlsx) கோப்பைப் பதிவேற்றவும்.");
+          return;
+        }
+        showGrProgressModalV1066("🤖 எண்-வாசிப்பு (Digit OCR) தயாராகிறது...", `மொத்தம் ${jpegs.length} பக்கங்கள் கண்டறியப்பட்டன. OCR இயந்திரம் ஏற்றப்படுகிறது...`, 12);
+        const Tesseract = await loadTesseractLazyV1066();
+        const worker = await Tesseract.createWorker("eng");
+        await worker.setParameters({
+          tessedit_char_whitelist: "0123456789 ",
+          tessedit_pageseg_mode: "6"
+        });
+        const pairs = [];
+        for (let p = 0; p < jpegs.length; p++) {
+          const pct = 15 + Math.round(((p + 1) / jpegs.length) * 82);
+          showGrProgressModalV1066(
+            `📄 பக்கம் ${p + 1} / ${jpegs.length} படிக்கப்படுகிறது...`,
+            `இதுவரை கண்டறியப்பட்ட GR எண்கள்: ${pairs.length}`,
+            pct
+          );
+          const img = await loadBlobAsImageV1066(jpegs[p]);
+          const stripCanvas = buildGrEmisStripCanvasFromPageImgV1066(img);
+          const res = await worker.recognize(stripCanvas);
+          const txt = (res && res.data && res.data.text) ? res.data.text : "";
+          txt.split(/\r?\n/).forEach(line => {
+            const nums = (line.match(/\d{5,18}/g) || []);
+            if (nums.length >= 2) {
+              const gr = nums.find(n => n.length >= 6 && n.length <= 9);
+              const em = nums.find(n => n.length >= 10 && n.length <= 18);
+              if (gr && em) pairs.push({ grNo: gr, emisId: em });
+            }
+          });
+        }
+        await worker.terminate();
+        closeGrProgressModalV1066();
+        openGrNoPreviewModalV1066(pairs, fname);
+        return;
+      }
+
+      alert("⚠️ தயவுசெய்து PDF அல்லது Excel (.xlsx / .csv) கோப்பைத் தேர்ந்தெடுக்கவும்.");
+    } catch (err) {
+      closeGrProgressModalV1066();
+      console.error("[v10.66 GR No Import]", err);
+      alert("❌ கோப்பைப் படிப்பதில் பிழை: " + (err && err.message ? err.message : err));
+    } finally {
+      if (inputEl) inputEl.value = "";
+    }
+  };
+})();
 </script>
 
 </body>
