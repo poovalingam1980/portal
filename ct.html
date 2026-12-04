@@ -290,7 +290,10 @@
           <div id="hdrTeacher" class="hdr-sub">வகுப்பாசிரியர் / Class Teacher</div>
         </div>
       </div>
-      <button type="button" class="hdr-logout" onclick="ctLogout()">🚪 Logout</button>
+      <div style="display:inline-flex; align-items:center; gap:6px; flex-shrink:0;">
+        <button type="button" class="hdr-logout" onclick="ctHardRefreshAppV27()" style="background:rgba(255,255,255,0.18); border:1px solid rgba(255,255,255,0.38);" title="புதுப்பி (Refresh App &amp; Data)">🔄 Refresh</button>
+        <button type="button" class="hdr-logout" onclick="ctLogout()">🚪 Logout</button>
+      </div>
     </div>
     <div class="hdr-controls">
       <select id="selExam" class="hdr-select" onchange="onExamChange(this.value)">
@@ -607,7 +610,7 @@ function getActiveTermRecord() {
     rec.sections = toArr(rec.sections);
     if (rec.sections.length === 0 && cmSecs.length > 0) rec.sections = JSON.parse(JSON.stringify(cmSecs));
     rec.students = toArr(rec.students);
-    // v2.6 Auto-Reconcile: Merge missing students from Class Master & sibling terms, honoring restoredStudentKeys over stale deletedStudentKeys (parity with index.html v10.69)
+    // v2.7 Auto-Reconcile: Merge missing students from Class Master & sibling terms, honoring restoredStudentKeys over stale deletedStudentKeys (parity with index.html v10.69)
     const _is12Ct = String(asg.std) === "12";
     const _restoredSet = new Set([
       ...(Array.isArray(cm && cm.restoredStudentKeys) ? cm.restoredStudentKeys : []),
@@ -1600,7 +1603,7 @@ try {
   }
 } catch (e) {}
 
-// === CEOSVG ct.html v2.6: Parity Upgrade (Medium Edit, Click-to-Edit EMIS, Bulk Delete Dummy Rows, Unsaved Indicator) ===
+// === CEOSVG ct.html v2.7: Parity Upgrade (Medium Edit, Click-to-Edit EMIS, Bulk Delete Dummy Rows, Unsaved Indicator) ===
 function markCtDirtyV26(isDirty) {
   state.dirty = Boolean(isDirty);
   const btn = document.getElementById("btnSaveCloud");
@@ -1778,6 +1781,25 @@ window.addEventListener("beforeunload", function(e) {
     return e.returnValue;
   }
 });
+
+
+async function ctHardRefreshAppV27() {
+  if (state && state.dirty) {
+    if (!confirm("You have unsaved marks. Refresh anyway and discard unsaved edits?")) return;
+  }
+  try {
+    if (typeof showToast === "function") showToast("🔄 புதுப்பிக்கப்படுகிறது / Refreshing...", "#0284c7");
+    if ("caches" in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    }
+    if ("serviceWorker" in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r => r.update().catch(() => {})));
+    }
+  } catch (_e) {}
+  window.location.reload();
+}
 
 </script>
 </body>
