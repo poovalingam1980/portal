@@ -290,7 +290,7 @@
           <div id="hdrTeacher" class="hdr-sub">வகுப்பாசிரியர் / Class Teacher</div>
         </div>
       </div>
-      <button type="button" class="hdr-logout" onclick="ctLogout()">🚪 வெளியேறு / Logout</button>
+      <button type="button" class="hdr-logout" onclick="ctLogout()">🚪 Logout</button>
     </div>
     <div class="hdr-controls">
       <select id="selExam" class="hdr-select" onchange="onExamChange(this.value)">
@@ -335,9 +335,10 @@
         <button type="button" id="btnViewCard" class="vt-btn" onclick="setEntryViewMode('CARD')">📱 கார்டு / Card</button>
         <button type="button" id="btnViewTable" class="vt-btn" onclick="setEntryViewMode('TABLE')">📊 அட்டவணை / Table</button>
       </div>
-      <button id="btnAutoFill" type="button" class="chip-btn" onclick="autoFillIntPr()">⚡ Int/Pr நிரப்பு</button>
+      <button id="btnAutoFill" type="button" class="chip-btn" onclick="autoFillIntPr()">⚡ Auto-Fill Int/Pr</button>
       <button type="button" class="chip-btn danger" onclick="resetSectionMarks()">🔄 Reset</button>
     </div>
+    <div id="ctMissingEmisBannerHostV26"></div>
     <div id="markEntryHost"></div>
   </div>
 
@@ -351,7 +352,7 @@
   <div id="paneProgress" class="summary-box hidden"></div>
 
   <div class="bottom-bar">
-    <button id="btnSaveCloud" type="button" class="btn-save-cloud" onclick="saveToCloud(true)">💾 Cloud-இல் சேமி / Save Marks</button>
+    <button id="btnSaveCloud" type="button" class="btn-save-cloud" onclick="saveToCloud(true)">💾 Save Marks</button>
   </div>
 </div>
 
@@ -606,7 +607,7 @@ function getActiveTermRecord() {
     rec.sections = toArr(rec.sections);
     if (rec.sections.length === 0 && cmSecs.length > 0) rec.sections = JSON.parse(JSON.stringify(cmSecs));
     rec.students = toArr(rec.students);
-    // v2.5 Auto-Reconcile: Merge missing students from Class Master & sibling terms, honoring restoredStudentKeys over stale deletedStudentKeys (parity with index.html v10.69)
+    // v2.6 Auto-Reconcile: Merge missing students from Class Master & sibling terms, honoring restoredStudentKeys over stale deletedStudentKeys (parity with index.html v10.69)
     const _is12Ct = String(asg.std) === "12";
     const _restoredSet = new Set([
       ...(Array.isArray(cm && cm.restoredStudentKeys) ? cm.restoredStudentKeys : []),
@@ -794,6 +795,7 @@ function getFilteredSectionList() {
 }
 
 function renderMarkEntryView() {
+  try { if (typeof renderMissingEmisBannerV26 === "function") renderMissingEmisBannerV26(); } catch (e) {}
   document.getElementById("btnViewCard").classList.toggle("active", state.viewMode === "CARD");
   document.getElementById("btnViewTable").classList.toggle("active", state.viewMode === "TABLE");
   updateKpis();
@@ -879,9 +881,16 @@ function renderCards() {
 
     return `<div class="stu-card ${cardCls}" id="card_${origIdx}">
       <div class="stu-head">
-        <div>
+        <div style="min-width:0; flex:1;">
           <div class="stu-name">${idx + 1}. ${esc(stu.nameTa || stu.nameEn || stu.name || "-")}</div>
-          <div class="stu-meta">Roll: ${esc(stu.rollNo || "-")} • ${esc(stu.nameEn || "")}</div>
+          <div class="stu-meta" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:2px;">
+            <span>Roll: ${esc(stu.rollNo || "-")}</span>
+            <button type="button" onclick="onEditStudentEmisV26(${origIdx})" style="cursor:pointer; font-size:0.68rem; font-weight:900; padding:1px 6px; border-radius:5px; border:1px ${/^\d{10}$/.test(String(stu.emisId||"").trim()) ? "solid #5eead4; background:#f0fdfa; color:#0f766e;" : "dashed #dc2626; background:#fef2f2; color:#b91c1c;"}">${/^\d{10}$/.test(String(stu.emisId||"").trim()) ? "EMIS: " + esc(stu.emisId) : "✏️ Add EMIS"}</button>
+            <select aria-label="Medium" onchange="onStudentMediumChangeV26(${origIdx}, this.value)" style="font-size:0.68rem; font-weight:900; padding:1px 5px; border-radius:5px; border:1px solid #93c5fd; background:#eff6ff; color:#1e40af; cursor:pointer;">
+              <option value="TM" ${String(stu.medium||"").toUpperCase().startsWith("T") ? "selected" : ""}>TM</option>
+              <option value="EM" ${!String(stu.medium||"").toUpperCase().startsWith("T") ? "selected" : ""}>EM</option>
+            </select>
+          </div>
         </div>
         <select class="stu-status-sel" onchange="onStatusChange(${origIdx}, this.value)">
           <option value="PRESENT" ${ev.status === "PRESENT" ? "selected" : ""}>✅ Present</option>
@@ -964,10 +973,18 @@ function renderEditableTable() {
     return `<tr>
       <td style="text-align:center; font-weight:900;">${idx + 1}</td>
       <td style="text-align:center; font-weight:800;">${esc(stu.rollNo || "-")}</td>
-      <td style="text-align:center; font-weight:800; font-size:0.72rem; color:#0f766e;">${esc(stu.emisId || "-")}</td>
-      <td style="min-width:165px;">
+      <td style="text-align:center;">
+        <button type="button" onclick="onEditStudentEmisV26(${origIdx})" style="cursor:pointer; font-size:0.70rem; font-weight:900; padding:2px 6px; border-radius:5px; border:1px ${/^\d{10}$/.test(String(stu.emisId||"").trim()) ? "solid #5eead4; background:#f0fdfa; color:#0f766e;" : "dashed #dc2626; background:#fef2f2; color:#b91c1c;"}">${/^\d{10}$/.test(String(stu.emisId||"").trim()) ? esc(stu.emisId) : "✏️ Add EMIS"}</button>
+      </td>
+      <td style="min-width:175px;">
         <div style="font-weight:900; color:#0f294a; font-size:0.80rem;">${esc(stu.nameTa || stu.nameEn || "-")}</div>
-        <div style="font-size:0.68rem; color:#1d4ed8; font-weight:800;">${esc(stu.nameEn || "")}</div>
+        <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-top:2px;">
+          <span style="font-size:0.68rem; color:#1d4ed8; font-weight:800;">${esc(stu.nameEn || "")}</span>
+          <select aria-label="Medium" onchange="onStudentMediumChangeV26(${origIdx}, this.value)" style="font-size:0.66rem; font-weight:900; padding:1px 4px; border-radius:4px; border:1px solid #93c5fd; background:#eff6ff; color:#1e40af; cursor:pointer;">
+            <option value="TM" ${String(stu.medium||"").toUpperCase().startsWith("T") ? "selected" : ""}>TM</option>
+            <option value="EM" ${!String(stu.medium||"").toUpperCase().startsWith("T") ? "selected" : ""}>EM</option>
+          </select>
+        </div>
       </td>
       <td>
         <select class="stu-status-sel" style="height:28px; font-size:0.70rem;" onchange="onStatusChange(${origIdx}, this.value)">
@@ -1020,7 +1037,7 @@ function onSingleMark(origIdx, sk, inp) {
   if (inp.value !== v && v !== "AB" && v !== "EX" && v !== "") inp.value = v;
   if (!stu.marks) stu.marks = {};
   stu.marks[sk] = v;
-  state.dirty = true;
+  if (typeof markCtDirtyV26 === "function") markCtDirtyV26(true); else state.dirty = true;
   refreshRowOrCard(origIdx);
 }
 
@@ -1033,7 +1050,7 @@ function onSplitMark(origIdx, sk, part, max, inp) {
   if (!stu.markParts) stu.markParts = {};
   if (!stu.markParts[sk]) stu.markParts[sk] = { th: "", pr: "", in: "" };
   stu.markParts[sk][part] = v;
-  state.dirty = true;
+  if (typeof markCtDirtyV26 === "function") markCtDirtyV26(true); else state.dirty = true;
   refreshRowOrCard(origIdx, sk);
 }
 
@@ -1070,7 +1087,7 @@ function onStatusChange(origIdx, val) {
   const rec = getActiveTermRecord();
   if (!rec || !rec.students[origIdx]) return;
   rec.students[origIdx].status = val;
-  state.dirty = true;
+  if (typeof markCtDirtyV26 === "function") markCtDirtyV26(true); else state.dirty = true;
   renderMarkEntryView();
 }
 
@@ -1123,7 +1140,7 @@ async function saveToCloud(notify) {
     return;
   }
   const btn = document.getElementById("btnSaveCloud");
-  btn.disabled = true; btn.textContent = "⏳ சேமிக்கப்படுகிறது / Saving...";
+  btn.disabled = true; btn.textContent = "⏳ Saving...";
   try {
     const tk = getTermStoreKey(asg.std, state.termKey);
     const nowIso = new Date().toISOString();
@@ -1158,7 +1175,7 @@ async function saveToCloud(notify) {
         const mj = await mergeRes.json().catch(() => null);
         if (mj && mj.ok) {
           rec.updatedAt = nowIso;
-          state.dirty = false;
+          if (typeof markCtDirtyV26 === "function") markCtDirtyV26(false); else state.dirty = false;
           if (notify) showToast(`✅ பிரிவு ${mySec} மட்டும் பாதுகாப்பாக D1-இல் சேமிக்கப்பட்டது!`, "#15803d");
           return;
         }
@@ -1222,7 +1239,7 @@ async function saveToCloud(notify) {
       state.raPkt = latestPkt;
       const ok = await d1UpsertNode(nodeKey, latestPkt);
       if (ok) {
-        state.dirty = false;
+        if (typeof markCtDirtyV26 === "function") markCtDirtyV26(false); else state.dirty = false;
         if (notify) showToast(`✅ பிரிவு ${mySec} Cloud D1-இல் சேமிக்கப்பட்டது!`, "#15803d");
       } else {
         showToast("⚠️ சேமிப்பில் பிழை / Save Failed!", "#dc2626");
@@ -1231,7 +1248,7 @@ async function saveToCloud(notify) {
   } catch (e) {
     showToast("❌ இணைப்புப் பிழை / Network Error!", "#dc2626");
   } finally {
-    btn.disabled = false; btn.textContent = "💾 Cloud-இல் சேமி / Save Marks";
+    btn.disabled = false; if (typeof markCtDirtyV26 === "function") markCtDirtyV26(state.dirty); else btn.textContent = "💾 Save Marks";
   }
 }
 
@@ -1582,6 +1599,186 @@ try {
     openAppView();
   }
 } catch (e) {}
+
+// === CEOSVG ct.html v2.6: Parity Upgrade (Medium Edit, Click-to-Edit EMIS, Bulk Delete Dummy Rows, Unsaved Indicator) ===
+function markCtDirtyV26(isDirty) {
+  state.dirty = Boolean(isDirty);
+  const btn = document.getElementById("btnSaveCloud");
+  if (!btn) return;
+  if (state.dirty) {
+    btn.style.background = "linear-gradient(135deg, #d97706, #b45309)";
+    btn.style.boxShadow = "0 0 0 3px rgba(245,158,11,0.38)";
+    btn.textContent = "🟠 Save Marks (Unsaved)";
+  } else {
+    btn.style.background = "";
+    btn.style.boxShadow = "";
+    btn.textContent = "💾 Save Marks";
+  }
+}
+
+function onStudentMediumChangeV26(origIdx, val) {
+  const rec = getActiveTermRecord();
+  const stu = rec && rec.students && rec.students[origIdx];
+  if (!stu) return;
+  const norm = String(val || "EM").toUpperCase().startsWith("T") ? "TM" : "EM";
+  stu.medium = norm;
+  markCtDirtyV26(true);
+  showToast(`✅ Medium updated to ${norm} — click "Save Marks" to sync D1.`, "#1d4ed8");
+}
+
+function onEditStudentEmisV26(origIdx) {
+  const rec = getActiveTermRecord();
+  const stu = rec && rec.students && rec.students[origIdx];
+  if (!stu) return;
+  const cur = String(stu.emisId || "").trim();
+  const nm = stu.nameEn || stu.nameTa || stu.name || "Student";
+  const entered = prompt(`Enter 10-digit EMIS ID for ${nm} (Roll: ${stu.rollNo || "-"}):`, cur);
+  if (entered === null) return;
+  const clean = String(entered).replace(/\D/g, "").trim();
+  if (clean && !/^\d{10}$/.test(clean)) {
+    showToast("⚠️ EMIS ID must be exactly 10 digits!", "#dc2626");
+    return;
+  }
+  stu.emisId = clean;
+  markCtDirtyV26(true);
+  renderMarkEntryView();
+  showToast(clean ? `✅ EMIS ID (${clean}) updated — click "Save Marks" to sync D1.` : "⚠️ EMIS ID cleared.", "#0f766e");
+}
+
+function _ctHasAnyMarksV26(stu) {
+  if (!stu) return false;
+  if (stu.marks && typeof stu.marks === "object") {
+    for (const v of Object.values(stu.marks)) {
+      if (String(v ?? "").trim() !== "") return true;
+    }
+  }
+  if (stu.markParts && typeof stu.markParts === "object") {
+    for (const p of Object.values(stu.markParts)) {
+      if (p && (String(p.th ?? "").trim() !== "" || String(p.pr ?? "").trim() !== "" || String(p.in ?? "").trim() !== "")) return true;
+    }
+  }
+  return false;
+}
+
+function renderMissingEmisBannerV26() {
+  const host = document.getElementById("ctMissingEmisBannerHostV26");
+  if (!host) return;
+  const secList = getSectionStudents();
+  const missing = secList.filter(({ stu }) => !/^\d{10}$/.test(String((stu && stu.emisId) || "").trim()));
+  if (missing.length === 0) {
+    host.innerHTML = "";
+    return;
+  }
+  const zeroMarkCnt = missing.filter(({ stu }) => !_ctHasAnyMarksV26(stu)).length;
+  host.innerHTML = `<div style="margin:6px 10px 8px; padding:8px 12px; background:#fffbeb; border:1.5px solid #f59e0b; border-radius:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+    <div style="font-size:0.76rem; font-weight:800; color:#92400e;">
+      ⚠️ <strong>${missing.length}</strong> students missing 10-digit EMIS ID (${zeroMarkCnt} zero-mark rows). Tap <strong>Add EMIS</strong> or delete dummy rows.
+    </div>
+    <button type="button" onclick="openCtBulkDeleteDummyModalV26()" style="cursor:pointer; background:#dc2626; color:#fff; border:none; border-radius:7px; padding:5px 10px; font-size:0.74rem; font-weight:900; white-space:nowrap;">
+      🧹 Delete Dummy Rows (${missing.length})
+    </button>
+  </div>`;
+}
+
+function openCtBulkDeleteDummyModalV26() {
+  const rec = getActiveTermRecord();
+  const asg = getCurrentAssign();
+  if (!rec || !asg) return;
+  const secList = getSectionStudents();
+  const missing = secList.filter(({ stu }) => !/^\d{10}$/.test(String((stu && stu.emisId) || "").trim()));
+  if (missing.length === 0) {
+    showToast("✅ No missing-EMIS / dummy rows found!", "#15803d");
+    return;
+  }
+  const old = document.getElementById("ctDummyDelModalV26");
+  if (old) old.remove();
+
+  const rowsHtml = missing.map(({ stu, origIdx }, i) => {
+    const hasM = _ctHasAnyMarksV26(stu);
+    return `<tr style="${hasM ? "background:#fffbeb;" : ""}">
+      <td style="text-align:center; padding:6px;"><input type="checkbox" class="ct-v26-dummy-chk" data-orig-idx="${origIdx}" ${hasM ? "" : "checked"} style="width:16px;height:16px;cursor:pointer;"></td>
+      <td style="text-align:center; padding:6px; font-weight:800;">${i + 1}</td>
+      <td style="text-align:center; padding:6px; font-weight:800;">${esc(stu.rollNo || "-")}</td>
+      <td style="padding:6px; font-weight:800; color:#0f294a;">${esc(stu.nameTa || stu.nameEn || "-")} <span style="font-size:0.72rem; color:#475569;">${esc(stu.nameEn || "")}</span></td>
+      <td style="text-align:center; padding:6px;">${hasM ? '<span style="background:#fef3c7;color:#92400e;padding:2px 6px;border-radius:99px;font-size:0.68rem;font-weight:900;">Has Marks</span>' : '<span style="background:#fee2e2;color:#b91c1c;padding:2px 6px;border-radius:99px;font-size:0.68rem;font-weight:900;">0 Marks (Dummy)</span>'}</td>
+    </tr>`;
+  }).join("");
+
+  const ov = document.createElement("div");
+  ov.id = "ctDummyDelModalV26";
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.72);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;";
+  ov.innerHTML = `<div style="background:#fff;border-radius:12px;max-width:640px;width:100%;max-height:85vh;display:flex;flex-direction:column;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,0.35);border-top:4px solid #dc2626;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <div style="font-size:0.96rem;font-weight:900;color:#991b1b;">🧹 Delete Dummy / Missing-EMIS Rows (Sec ${esc(asg.secId)})</div>
+      <button type="button" id="ctV26CloseX" style="background:none;border:none;font-size:1.2rem;cursor:pointer;color:#64748b;font-weight:900;">✕</button>
+    </div>
+    <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:7px 10px;margin-bottom:10px;font-size:0.74rem;color:#7f1d1d;font-weight:700;">
+      🛡️ Safety: Only 0-mark rows are auto-checked. Uncheck any real student before deleting.
+    </div>
+    <div style="overflow:auto;flex:1;border:1px solid #cbd5e1;border-radius:8px;">
+      <table style="width:100%;border-collapse:collapse;font-size:0.78rem;">
+        <thead>
+          <tr style="background:#7f1d1d;color:#fff;position:sticky;top:0;">
+            <th style="padding:6px;width:36px;"><input type="checkbox" id="ctV26SelAll" checked style="width:15px;height:15px;"></th>
+            <th style="padding:6px;width:36px;">#</th>
+            <th style="padding:6px;width:62px;">Roll</th>
+            <th style="padding:6px;text-align:left;">Student Name</th>
+            <th style="padding:6px;width:96px;">Status</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+      <button type="button" id="ctV26CancelBtn" style="cursor:pointer;background:#fff;color:#334155;border:1.5px solid #cbd5e1;border-radius:8px;padding:7px 14px;font-size:0.78rem;font-weight:800;">Close</button>
+      <button type="button" id="ctV26DelBtn" style="cursor:pointer;background:#dc2626;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:0.78rem;font-weight:900;">🗑️ Delete Selected &amp; Save</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+
+  const closeM = () => ov.remove();
+  document.getElementById("ctV26CloseX").onclick = closeM;
+  document.getElementById("ctV26CancelBtn").onclick = closeM;
+  ov.onclick = (e) => { if (e.target === ov) closeM(); };
+  document.getElementById("ctV26SelAll").onchange = function() {
+    ov.querySelectorAll(".ct-v26-dummy-chk").forEach(ch => { ch.checked = this.checked; });
+  };
+  document.getElementById("ctV26DelBtn").onclick = async function() {
+    const idxs = Array.from(ov.querySelectorAll(".ct-v26-dummy-chk:checked"))
+      .map(ch => Number(ch.getAttribute("data-orig-idx")))
+      .filter(n => !isNaN(n) && n >= 0 && n < rec.students.length)
+      .sort((a, b) => b - a);
+    if (idxs.length === 0) {
+      showToast("⚠️ Select at least one row to delete.", "#d97706");
+      return;
+    }
+    if (!confirm(`Delete ${idxs.length} selected dummy row(s) from this exam and save to Cloudflare D1?`)) return;
+    if (!Array.isArray(rec.deletedStudentKeys)) rec.deletedStudentKeys = [];
+    idxs.forEach(i => {
+      const st = rec.students[i];
+      if (st) {
+        const k = String(st.emisId || "").replace(/\D/g, "").trim()
+          ? "EMIS:" + String(st.emisId).replace(/\D/g, "").trim()
+          : ("NM:" + String(st.section || "").trim().toUpperCase() + "|" + String(st.nameEn || st.nameTa || st.name || "").trim().toUpperCase());
+        if (k && !rec.deletedStudentKeys.includes(k)) rec.deletedStudentKeys.push(k);
+        rec.students.splice(i, 1);
+      }
+    });
+    closeM();
+    markCtDirtyV26(true);
+    renderMarkEntryView();
+    await saveToCloud(true);
+  };
+}
+
+window.addEventListener("beforeunload", function(e) {
+  if (state && state.dirty) {
+    e.preventDefault();
+    e.returnValue = "You have unsaved marks. Click 'Save Marks' before leaving.";
+    return e.returnValue;
+  }
+});
+
 </script>
 </body>
 </html>
