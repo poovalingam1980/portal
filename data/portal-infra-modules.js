@@ -6054,3 +6054,61 @@
     }, delay);
   });
 })();
+
+
+/* ============================================================================
+ * CEOSVG v11.27: CLEAN FOCUSED HEADER MODE ON #admin/centres (MOD 13)
+ * - Hides bulky Master Control Panel, Maintenance Bar, Role Strip, and
+ *   Single-Window button ONLY when Exam Centres (#admPaneCentres) is active
+ * - Shows only Back/Home + Title + Logout right under the main blue banner
+ * - Restores all Admin chrome cleanly when returning to Dashboard or other tabs
+ * ============================================================================ */
+(function initCeosvgCentresCleanHeaderV1127() {
+  window.applyCentresCleanHeaderModeV1127 = function(activeTab) {
+    try {
+      const pane = document.getElementById("admPaneCentres");
+      const isCentres = (activeTab === "centres") || Boolean(pane && pane.style.display !== "none");
+      const hideIds = ["admSuperAdminMasterHeaderBox", "admMaintenanceMasterBoxV1032", "admActiveOfficerRoleBanner"];
+      hideIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (isCentres) {
+          if (el.dataset.v1127OrigDisplay === undefined) el.dataset.v1127OrigDisplay = el.style.display || "";
+          el.style.display = "none";
+        } else if (el.dataset.v1127OrigDisplay !== undefined) {
+          el.style.display = el.dataset.v1127OrigDisplay;
+          delete el.dataset.v1127OrigDisplay;
+        }
+      });
+      const swBtn = document.getElementById("admBreadcrumbSingleWinBtnV1127");
+      const homeBtn = document.getElementById("admCentresQuickHomeBtnV1127");
+      const logoutBtn = document.getElementById("admCentresQuickLogoutBtnV1127");
+      if (swBtn) swBtn.style.display = isCentres ? "none" : "";
+      if (homeBtn) homeBtn.style.display = isCentres ? "inline-flex" : "none";
+      if (logoutBtn) logoutBtn.style.display = isCentres ? "inline-flex" : "none";
+    } catch (e) {}
+  };
+
+  if (typeof window.switchAdminTab === "function" && !window._ceosvgSwitchAdminTabWrappedV1127) {
+    window._ceosvgSwitchAdminTabWrappedV1127 = true;
+    const _origSwitchTab27 = window.switchAdminTab;
+    window.switchAdminTab = function(tab) {
+      const res = _origSwitchTab27.apply(this, arguments);
+      window.applyCentresCleanHeaderModeV1127(tab);
+      return res;
+    };
+  }
+
+  if (typeof window.returnToAdminDashboard === "function" && !window._ceosvgRetDashWrappedV1127) {
+    window._ceosvgRetDashWrappedV1127 = true;
+    const _origRet27 = window.returnToAdminDashboard;
+    window.returnToAdminDashboard = function() {
+      const res = _origRet27.apply(this, arguments);
+      window.applyCentresCleanHeaderModeV1127("home");
+      return res;
+    };
+  }
+
+  window.addEventListener("hashchange", () => setTimeout(() => window.applyCentresCleanHeaderModeV1127(), 80));
+  [300, 1200, 2600].forEach(ms => setTimeout(() => window.applyCentresCleanHeaderModeV1127(), ms));
+})();
