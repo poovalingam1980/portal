@@ -50,7 +50,7 @@ function compactSchoolExtraForLocalStorage(rawStore) {
     const ext = rawStore[uKey];
     if (!ext || typeof ext !== "object") return;
     const c = {};
-    ["uNo", "pincode", "address", "nameEn", "nameTa", "hmName", "hmTa", "mobile", "email", "estDate", "hssUpgradedDate", "hssGoDetails", "centre10", "centre12", "isExamCentre", "needs", "maintenanceNeeds", "altClassroomForm2026", "ebs2026", "userEditedStudentsV40", "userEditedHssGroupsV39", "studentsEmisV38", "hssGroupsV34", "hssGroupsV38", "updatedAt"].forEach(k => {
+    ["uNo", "pincode", "address", "nameEn", "nameTa", "hmName", "hmTa", "mobile", "email", "estDate", "hssUpgradedDate", "hssGoDetails", "centre10", "centre12", "isExamCentre", "needs", "maintenanceNeeds", "altClassroomForm2026", "ebs2026", "userEditedStudentsV40", "userEditedHssGroupsV39", "studentsEmisV38", "emisStudentLastUpdated", "hssGroupsV34", "hssGroupsV38", "updatedAt"].forEach(k => {
       if (ext[k] !== undefined) c[k] = ext[k];
     });
     if (ext.userEditedStudentsV40 && ext.students) c.students = ext.students;
@@ -5152,9 +5152,10 @@ function renderSchoolStudentDashboardTables(s) {
     if (syncEl) {
       const rawDt = (extra && (extra.emisStudentLastUpdated || extra.studentStrengthUpdatedAt))
         || (liveSch && liveSch.emisStudentLastUpdated)
+        || (typeof localStorage !== "undefined" && localStorage.getItem("CEOSVG_LAST_EMIS_STUDENT_SYNC_V1"))
         || "03-12-2026";
       let fmtDt = String(rawDt || "03-12-2026").trim();
-      if (!/^\d{2}-\d{2}-\d{4}$/.test(fmtDt)) {
+      if (!/^\d{2}-\d{2}-\d{4}/.test(fmtDt)) {
         const dObj = /^\d{10,15}$/.test(fmtDt)
           ? new Date(fmtDt.length === 10 ? Number(fmtDt) * 1000 : Number(fmtDt))
           : new Date(fmtDt);
@@ -5162,10 +5163,11 @@ function renderSchoolStudentDashboardTables(s) {
           const dd = String(dObj.getDate()).padStart(2, "0");
           const mm = String(dObj.getMonth() + 1).padStart(2, "0");
           const yyyy = dObj.getFullYear();
-          fmtDt = `${dd}-${mm}-${yyyy}`;
+          const timeStr = dObj.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+          fmtDt = `${dd}-${mm}-${yyyy}, ${timeStr}`;
         }
       }
-      syncEl.textContent = `📅 EMIS புதுப்பிப்பு தேதி (Last EMIS Sync): ${fmtDt}`;
+      syncEl.textContent = `📅 EMIS புதுப்பிப்பு தேதி & நேரம் (Last EMIS Sync): ${fmtDt}`;
     }
   } catch (_eSync) {}
 
@@ -16242,7 +16244,7 @@ sch.totalEM = rec.em;
 sch.totalStudents = rec.total;
 if (typeof schoolExtraDataStore !== "undefined" && schoolExtraDataStore[String(rec.uNo)]) {
 schoolExtraDataStore[String(rec.uNo)].students = JSON.parse(JSON.stringify(sch.classes));
-schoolExtraDataStore[String(rec.uNo)].studentsEmisV38 = true;
+schoolExtraDataStore[String(rec.uNo)].studentsEmisV38 = true; schoolExtraDataStore[String(rec.uNo)].emisStudentLastUpdated = new Date().toISOString(); try { localStorage.setItem("CEOSVG_LAST_EMIS_STUDENT_SYNC_V1", new Date().toISOString()); } catch(_e) {}
 }
 });
 safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore);
@@ -18692,62 +18694,119 @@ function toSortableIsoDate(dateStr) {
   return s;
 }
 function getSchoolFixedPortal10And12Strength(uNo) {
-uNo = String(uNo || "").trim();
-const sch = masterSchools.find(m => String(m.uNo) === uNo) || { uNo, level: "HS" };
-const extra = getSchoolExtra(uNo);
-const emisSch = (typeof EMIS_STUDENT_DATA !== "undefined" && EMIS_STUDENT_DATA.schoolEnrollments)
-? EMIS_STUDENT_DATA.schoolEnrollments[uNo]
-: null;
-const isHSS = isHigherSecondarySchool(sch);
-let s10_tm_b = 0, s10_tm_g = 0, s10_em_b = 0, s10_em_g = 0;
-const sslcOv = (extra && extra.ebs2026 && extra.ebs2026.f1 && extra.ebs2026.f1.sslcEdited)
-? extra.ebs2026.f1.sslcEdited
-: null;
-if (sslcOv && typeof sslcOv === "object") {
-s10_tm_b = Math.max(0, Number(sslcOv.tm_b || 0));
-s10_tm_g = Math.max(0, Number(sslcOv.tm_g || 0));
-s10_em_b = Math.max(0, Number(sslcOv.em_b || 0));
-s10_em_g = Math.max(0, Number(sslcOv.em_g || 0));
-} else {
-let c10 = (extra && extra.students && extra.students["10"]) ? extra.students["10"] : ((emisSch && emisSch.classes && emisSch.classes["10"]) ? emisSch.classes["10"] : {});
-if (emisSch && emisSch.classes && emisSch.classes["10"] && (Number(c10.boys || 0) + Number(c10.girls || 0) === 0)) {
-c10 = emisSch.classes["10"];
-}
-s10_tm_b = Number(c10.tm_b !== undefined ? c10.tm_b : (c10.tm ? Math.round(Number(c10.boys || 0) * (Number(c10.tm || 0) / Math.max(1, Number(c10.boys || 0) + Number(c10.girls || 0)))) : 0));
-s10_tm_g = Number(c10.tm_g !== undefined ? c10.tm_g : Math.max(0, Number(c10.tm || 0) - s10_tm_b));
-s10_em_b = Number(c10.em_b !== undefined ? c10.em_b : Math.max(0, Number(c10.boys || 0) - s10_tm_b));
-s10_em_g = Number(c10.em_g !== undefined ? c10.em_g : Math.max(0, Number(c10.girls || 0) - s10_tm_g));
-}
-let s12_tm_b = 0, s12_tm_g = 0, s12_em_b = 0, s12_em_g = 0;
-if (isHSS) {
-const hssGroups = getSchoolActiveHssGroups(emisSch || sch, extra);
-if (hssGroups && Array.isArray(hssGroups["12"]) && hssGroups["12"].length > 0) {
-hssGroups["12"].forEach(gr => {
-s12_tm_b += Number(gr.tm_b || 0);
-s12_tm_g += Number(gr.tm_g || 0);
-s12_em_b += Number(gr.em_b || 0);
-s12_em_g += Number(gr.em_g || 0);
-});
-} else {
-const c12 = (extra && extra.students && extra.students["12"]) ? extra.students["12"] : ((emisSch && emisSch.classes && emisSch.classes["12"]) ? emisSch.classes["12"] : {});
-s12_tm_b = Number(c12.tm_b || 0);
-s12_tm_g = Number(c12.tm_g || 0);
-s12_em_b = Number(c12.em_b || 0);
-s12_em_g = Number(c12.em_g || 0);
-}
-}
-return {
-sslc: {
-tm_b: s10_tm_b, tm_g: s10_tm_g, tm_tot: s10_tm_b + s10_tm_g,
-em_b: s10_em_b, em_g: s10_em_g, em_tot: s10_em_b + s10_em_g,
-tot_b: s10_tm_b + s10_em_b, tot_g: s10_tm_g + s10_em_g, grand: s10_tm_b + s10_tm_g + s10_em_b + s10_em_g
-},
-hsc2: {
-tm_b: s12_tm_b, tm_g: s12_tm_g, tm_tot: s12_tm_b + s12_tm_g,
-em_b: s12_em_b, em_g: s12_em_g, em_tot: s12_em_b + s12_em_g,
-tot_b: s12_tm_b + s12_em_b, tot_g: s12_tm_g + s12_em_g, grand: s12_tm_b + s12_tm_g + s12_em_b + s12_em_g
-}
-};
+  uNo = String(uNo || "").trim();
+  const sch = masterSchools.find(m => String(m.uNo) === uNo) || { uNo, level: "HS" };
+  const extra = getSchoolExtra(uNo);
+  const emisSch = (typeof EMIS_STUDENT_DATA !== "undefined" && EMIS_STUDENT_DATA.schoolEnrollments)
+    ? EMIS_STUDENT_DATA.schoolEnrollments[uNo]
+    : null;
+  let liveSch = null;
+  try {
+    if (typeof getDistrictAllSchoolsEnrollmentList === "function") {
+      if (!window._ebsLiveEnrollMapCacheV1118 || (Date.now() - (window._ebsLiveEnrollMapTsV1118 || 0)) > 2500) {
+        const list = getDistrictAllSchoolsEnrollmentList() || [];
+        const mp = {};
+        list.forEach(item => { if (item && item.uNo != null) mp[String(item.uNo).trim()] = item; });
+        window._ebsLiveEnrollMapCacheV1118 = mp;
+        window._ebsLiveEnrollMapTsV1118 = Date.now();
+      }
+      liveSch = window._ebsLiveEnrollMapCacheV1118[uNo] || null;
+    }
+  } catch (_eL) {}
+  const isHSS = isHigherSecondarySchool(sch);
+
+  function extractMediumSplit(cObj) {
+    if (!cObj || typeof cObj !== "object") return { tm_b: 0, tm_g: 0, em_b: 0, em_g: 0, total: 0 };
+    const boys = Number(cObj.boys || 0);
+    const girls = Number(cObj.girls || 0);
+    const hasExplicitSplit = (cObj.tm_b !== undefined || cObj.tm_g !== undefined || cObj.em_b !== undefined || cObj.em_g !== undefined);
+    let tm_b = 0, tm_g = 0, em_b = 0, em_g = 0;
+    if (hasExplicitSplit) {
+      tm_b = Math.max(0, Number(cObj.tm_b || 0));
+      tm_g = Math.max(0, Number(cObj.tm_g || 0));
+      em_b = Math.max(0, Number(cObj.em_b || 0));
+      em_g = Math.max(0, Number(cObj.em_g || 0));
+    } else if (boys + girls > 0) {
+      const tmTot = Number(cObj.tm || 0);
+      const emTot = Number(cObj.em || 0);
+      if (tmTot + emTot > 0) {
+        tm_b = Math.round(boys * (tmTot / Math.max(1, boys + girls)));
+        tm_g = Math.max(0, tmTot - tm_b);
+        em_b = Math.max(0, boys - tm_b);
+        em_g = Math.max(0, girls - tm_g);
+      } else {
+        tm_b = boys; tm_g = girls; em_b = 0; em_g = 0;
+      }
+    }
+    return { tm_b, tm_g, em_b, em_g, total: tm_b + tm_g + em_b + em_g };
+  }
+
+  let s10_tm_b = 0, s10_tm_g = 0, s10_em_b = 0, s10_em_g = 0;
+  const sslcOv = (extra && extra.ebs2026 && extra.ebs2026.f1 && extra.ebs2026.f1.sslcEdited)
+    ? extra.ebs2026.f1.sslcEdited
+    : null;
+  if (sslcOv && typeof sslcOv === "object" && (Number(sslcOv.tm_b||0)+Number(sslcOv.tm_g||0)+Number(sslcOv.em_b||0)+Number(sslcOv.em_g||0)) > 0) {
+    s10_tm_b = Math.max(0, Number(sslcOv.tm_b || 0));
+    s10_tm_g = Math.max(0, Number(sslcOv.tm_g || 0));
+    s10_em_b = Math.max(0, Number(sslcOv.em_b || 0));
+    s10_em_g = Math.max(0, Number(sslcOv.em_g || 0));
+  } else {
+    const candidates10 = [
+      extra && extra.students && extra.students["10"],
+      liveSch && liveSch.classes && liveSch.classes["10"],
+      emisSch && emisSch.classes && emisSch.classes["10"]
+    ];
+    for (const cObj of candidates10) {
+      const sp = extractMediumSplit(cObj);
+      if (sp.total > 0) {
+        s10_tm_b = sp.tm_b; s10_tm_g = sp.tm_g; s10_em_b = sp.em_b; s10_em_g = sp.em_g;
+        break;
+      }
+    }
+  }
+
+  let s12_tm_b = 0, s12_tm_g = 0, s12_em_b = 0, s12_em_g = 0;
+  if (isHSS) {
+    const realGroups12 = (extra && extra.hssGroups && Array.isArray(extra.hssGroups["12"]) && extra.hssGroups["12"].length > 0)
+      ? extra.hssGroups["12"]
+      : ((liveSch && liveSch.hssGroups && Array.isArray(liveSch.hssGroups["12"]) && liveSch.hssGroups["12"].length > 0)
+          ? liveSch.hssGroups["12"]
+          : ((emisSch && emisSch.hssGroups && Array.isArray(emisSch.hssGroups["12"]) && emisSch.hssGroups["12"].length > 0) ? emisSch.hssGroups["12"] : null));
+    if (realGroups12) {
+      realGroups12.forEach(gr => {
+        s12_tm_b += Number(gr.tm_b || 0);
+        s12_tm_g += Number(gr.tm_g || 0);
+        s12_em_b += Number(gr.em_b || 0);
+        s12_em_g += Number(gr.em_g || 0);
+      });
+    }
+    if ((s12_tm_b + s12_tm_g + s12_em_b + s12_em_g) === 0) {
+      const candidates12 = [
+        extra && extra.students && extra.students["12"],
+        liveSch && liveSch.classes && liveSch.classes["12"],
+        emisSch && emisSch.classes && emisSch.classes["12"]
+      ];
+      for (const cObj of candidates12) {
+        const sp = extractMediumSplit(cObj);
+        if (sp.total > 0) {
+          s12_tm_b = sp.tm_b; s12_tm_g = sp.tm_g; s12_em_b = sp.em_b; s12_em_g = sp.em_g;
+          break;
+        }
+      }
+    }
+  }
+  return {
+    sslc: {
+      tm_b: s10_tm_b, tm_g: s10_tm_g, tm_tot: s10_tm_b + s10_tm_g,
+      em_b: s10_em_b, em_g: s10_em_g, em_tot: s10_em_b + s10_em_g,
+      tot_b: s10_tm_b + s10_em_b, tot_g: s10_tm_g + s10_em_g, grand: s10_tm_b + s10_tm_g + s10_em_b + s10_em_g
+    },
+    hsc2: {
+      tm_b: s12_tm_b, tm_g: s12_tm_g, tm_tot: s12_tm_b + s12_tm_g,
+      em_b: s12_em_b, em_g: s12_em_g, em_tot: s12_em_b + s12_em_g,
+      tot_b: s12_tm_b + s12_em_b, tot_g: s12_tm_g + s12_em_g, grand: s12_tm_b + s12_tm_g + s12_em_b + s12_em_g
+    }
+  };
 }
 function deriveSchoolEbsF2SubjectsFromPortal(uNo, f1Obj, prevF2Obj) {
 uNo = String(uNo || "").trim();
@@ -20209,7 +20268,7 @@ function renderSchoolEbsF3Table(ctx, teachList) {
             ${cRes.isComplete
               ? `<span style="display:inline-flex; align-items:center; gap:5px; background:#dcfce7; color:#15803d; border:1.5px solid #22c55e; padding:3px 14px; border-radius:999px; font-size:0.80rem; font-weight:900;">✅ Complete</span>`
               : `<div style="background:#fffbeb; border:1px solid #f59e0b; border-radius:6px; padding:4px 7px; text-align:left; font-size:0.70rem; line-height:1.35;">
-                   <div style="font-weight:900; color:#b45309; margin-bottom:2px;">⏳ பூர்த்தி செய்யாத புலங்கள் (${cRes.missing.length}):</div>
+                   <div style="font-weight:900; color:#b45309; margin-bottom:2px;">⏳ பூர்த்தி செய்யப்படாத விவரங்கள் / Incomplete Details (${cRes.missing.length}):</div>
                    <div style="color:#92400e; font-weight:700;">${escapeHtmlAttr(cRes.missing.join(", "))}</div>
                  </div>`
             }
@@ -20251,7 +20310,7 @@ function renderSchoolEbsF3Table(ctx, teachList) {
             <th style="width:19%; max-width:210px; white-space:normal !important; line-height:1.35; vertical-align:middle; padding:8px 8px;">ஆசிரியர் பெயர், கல்வித்தகுதி,<br>பதவி (பாடம்) &amp; EMIS No</th>
             <th style="width:21%; max-width:225px; white-space:normal !important; line-height:1.35; vertical-align:middle; padding:8px 8px;">Gender, பிறந்த தேதி,<br>தற்போதைய பதவியில் சேர்ந்த நாள்,<br>ஓய்வு நாள் &amp; IFHRMS No</th>
             <th style="width:31%; min-width:305px; text-align:center; white-space:normal !important; line-height:1.35; vertical-align:middle; padding:8px 8px;">WhatsApp No &amp; மின்னஞ்சல் முகவரி<br>(OTP சரிபார்ப்பு)</th>
-            <th style="width:25%; min-width:235px; text-align:center; white-space:normal !important; line-height:1.35; vertical-align:middle; padding:8px 8px;">பூர்த்தி செய்யாத புலங்கள் /<br>நிலை &amp; நடவடிக்கை</th>
+            <th style="width:25%; min-width:235px; text-align:center; white-space:normal !important; line-height:1.35; vertical-align:middle; padding:8px 8px;">பூர்த்தி செய்யப்படாத விவரங்கள் (Incomplete Details) /<br>நிலை &amp; நடவடிக்கை</th>
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
@@ -20299,7 +20358,7 @@ function renderSchoolEbsF4Table(ctx, nonTeachList) {
             ${cRes.isComplete
               ? `<span style="display:inline-flex; align-items:center; gap:5px; background:#dcfce7; color:#15803d; border:1.5px solid #22c55e; padding:3px 14px; border-radius:999px; font-size:0.80rem; font-weight:900;">✅ Complete</span>`
               : `<div style="background:#fffbeb; border:1px solid #f59e0b; border-radius:6px; padding:4px 7px; text-align:left; font-size:0.70rem; line-height:1.35;">
-                   <div style="font-weight:900; color:#b45309; margin-bottom:2px;">⏳ பூர்த்தி செய்யாத புலங்கள் (${cRes.missing.length}):</div>
+                   <div style="font-weight:900; color:#b45309; margin-bottom:2px;">⏳ பூர்த்தி செய்யப்படாத விவரங்கள் / Incomplete Details (${cRes.missing.length}):</div>
                    <div style="color:#92400e; font-weight:700;">${escapeHtmlAttr(cRes.missing.join(", "))}</div>
                  </div>`
             }
@@ -20341,7 +20400,7 @@ function renderSchoolEbsF4Table(ctx, nonTeachList) {
             <th style="width:19%; max-width:210px; white-space:normal !important; line-height:1.35; vertical-align:middle; padding:8px 8px;">பணியாளர் பெயர், கல்வித்தகுதி,<br>பதவி &amp; EMIS No</th>
             <th style="width:21%; max-width:225px; white-space:normal !important; line-height:1.35; vertical-align:middle; padding:8px 8px;">Gender, பிறந்த தேதி,<br>தற்போதைய பதவியில் சேர்ந்த நாள்,<br>ஓய்வு நாள் &amp; IFHRMS No</th>
             <th style="width:31%; min-width:305px; text-align:center; white-space:normal !important; line-height:1.35; vertical-align:middle; padding:8px 8px;">WhatsApp No &amp; மின்னஞ்சல் முகவரி<br>(OTP சரிபார்ப்பு)</th>
-            <th style="width:25%; min-width:235px; text-align:center; white-space:normal !important; line-height:1.35; vertical-align:middle; padding:8px 8px;">பூர்த்தி செய்யாத புலங்கள் /<br>நிலை &amp; நடவடிக்கை</th>
+            <th style="width:25%; min-width:235px; text-align:center; white-space:normal !important; line-height:1.35; vertical-align:middle; padding:8px 8px;">பூர்த்தி செய்யப்படாத விவரங்கள் (Incomplete Details) /<br>நிலை &amp; நடவடிக்கை</th>
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
