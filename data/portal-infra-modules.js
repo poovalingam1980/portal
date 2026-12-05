@@ -4127,3 +4127,927 @@
 
   setTimeout(() => { window.loadAdmin12thDcsMappingFromD1V1122(false); }, 2100);
 })();
+
+
+/* ============================================================================
+ * CEOSVG v11.24: 12th (+2) PRACTICAL EXAM CENTRES & ATTACHED SCHOOLS MANAGER
+ * - Reads 12_Practical_Centre_Master.xlsx (merged CENTRE NO => 1st row = Host,
+ *   subsequent merged/blank rows = Attached Schools)
+ * - Supports Zone (Z1/Z2), Live Portal +2 Strength, Duplicate U.No warning,
+ *   Add Centre / Edit / Add Attached School / Move School / Remove,
+ *   D1 Sync, CSV Export, A4 Print, and School Portal Practical Centre Banner
+ * ============================================================================ */
+(function initCeosvg12thPracticalCentresV1124() {
+  const PRAC12_CLOUD_PATH = "ceosvg_live/stores/CEOSVG_PRACTICAL_12TH_MAPPING_V1";
+  const PRAC12_LIST_KEY = "CEOSVG_PRACTICAL_CENTRES_12";
+  const PRAC12_LOCAL_KEY = "CEOSVG_PRACTICAL_12TH_MAPPING_V1";
+  window._ceosvgPrac12LiveDataV1124 = window._ceosvgPrac12LiveDataV1124 || null;
+  window._ceosvgPrac12DraftV1124 = null;
+
+  function esc24(v) {
+    return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function getMasterSchools24() {
+    if (typeof masterSchools !== "undefined" && Array.isArray(masterSchools) && masterSchools.length) return masterSchools;
+    if (typeof INITIAL_MASTER_SCHOOLS !== "undefined" && Array.isArray(INITIAL_MASTER_SCHOOLS)) return INITIAL_MASTER_SCHOOLS;
+    return [];
+  }
+
+  function getLive12thCountV1124(uNo, fallbackCount) {
+    const u = String(uNo || "").trim();
+    if (!u) return Number(fallbackCount || 0);
+    try {
+      if (typeof getDistrictAllSchoolsEnrollmentList === "function") {
+        const all = getDistrictAllSchoolsEnrollmentList() || [];
+        const row = all.find(r => String(r.uNo || "").trim() === u);
+        if (row && Number(row.c12Total || 0) > 0) return Number(row.c12Total);
+      }
+    } catch (e) {}
+    try {
+      if (typeof getSchoolFixedPortal10And12Strength === "function") {
+        const st = getSchoolFixedPortal10And12Strength(u);
+        if (st && Number(st.c12 || 0) > 0) return Number(st.c12);
+      }
+    } catch (e) {}
+    return Number(fallbackCount || 0);
+  }
+
+  function recomputePrac12TotalsV1124(data) {
+    if (!data || !Array.isArray(data.centres)) return data;
+    const msList = getMasterSchools24();
+    const byUNo = {};
+    msList.forEach(s => { if (s && s.uNo != null) byUNo[String(s.uNo).trim()] = s; });
+
+    let totalSchools = 0, totalAttached = 0, mergedCentres = 0, matchedSchools = 0, totalCandidates = 0;
+    const zoneCounts = {};
+    data.centres.forEach(c => {
+      c.zone = String(c.zone || "").trim().toUpperCase() || "Z1";
+      zoneCounts[c.zone] = (zoneCounts[c.zone] || 0) + 1;
+      const hostM = byUNo[String(c.hostUNo || "").trim()] || null;
+      if (hostM) {
+        c.hostNameTa = hostM.nameTa || hostM.nameEn || c.hostName;
+        c.hostNameEn = hostM.nameEn || c.hostName;
+        c.hostDge = hostM.dgeNo || "";
+        c.block = hostM.block || c.block || "";
+      }
+      if (!Array.isArray(c.schools)) c.schools = [];
+      let cTotal = 0;
+      c.schools.forEach((s, idx) => {
+        const m = byUNo[String(s.uNo || "").trim()] || null;
+        if (m) {
+          s.matched = true;
+          s.nameTa = m.nameTa || m.nameEn || s.schoolName;
+          s.nameEn = m.nameEn || s.schoolName;
+          s.dgeCode = m.dgeNo || s.dgeCode || "";
+          s.block = m.block || "";
+          matchedSchools++;
+        } else {
+          s.matched = false;
+        }
+        s.isHost = (idx === 0 || String(s.uNo || "").trim() === String(c.hostUNo || "").trim());
+        s.liveCount = getLive12thCountV1124(s.uNo, s.count || 0);
+        cTotal += Number(s.liveCount || 0);
+        totalSchools++;
+        if (!s.isHost) totalAttached++;
+      });
+      if (c.schools.length > 1) mergedCentres++;
+      c.totalCandidates = cTotal;
+      totalCandidates += cTotal;
+    });
+    data.summary = {
+      totalCentres: data.centres.length,
+      mergedCentres,
+      standaloneCentres: Math.max(0, data.centres.length - mergedCentres),
+      totalSchools,
+      totalAttached,
+      matchedSchools,
+      unmatchedSchools: Math.max(0, totalSchools - matchedSchools),
+      totalCandidates,
+      zoneCounts
+    };
+    return data;
+  }
+
+  // Upgrade 3-tab switcher (10th DCS | 12th DCS | 12th Practical Centres)
+  const _origSwitchDcsTab = window.switchAdminDcsTabV1122;
+  window.switchAdminDcsTabV1122 = function(tab) {
+    const p10 = document.getElementById("admDcs10PaneWrapV1122");
+    const p12 = document.getElementById("admDcs12PaneWrapV1122");
+    const pPrac = document.getElementById("admDcs12PracPaneWrapV1124");
+    const b10 = document.getElementById("admDcsTabBtn10V1122");
+    const b12 = document.getElementById("admDcsTabBtn12V1122");
+    const bPrac = document.getElementById("admDcsTabBtn12PracV1124");
+    const mode = (tab === "12prac") ? "12prac" : (tab === "12" ? "12" : "10");
+
+    if (p10) p10.style.display = mode === "10" ? "block" : "none";
+    if (p12) p12.style.display = mode === "12" ? "block" : "none";
+    if (pPrac) pPrac.style.display = mode === "12prac" ? "block" : "none";
+
+    if (b10) {
+      b10.style.background = mode === "10" ? "linear-gradient(135deg,#ea580c,#c2410c)" : "#fff";
+      b10.style.color = mode === "10" ? "#fff" : "#9a3412";
+      b10.style.borderColor = mode === "10" ? "#ea580c" : "#cbd5e1";
+    }
+    if (b12) {
+      b12.style.background = mode === "12" ? "linear-gradient(135deg,#6d28d9,#7c3aed)" : "#fff";
+      b12.style.color = mode === "12" ? "#fff" : "#4c1d95";
+      b12.style.borderColor = mode === "12" ? "#7c3aed" : "#cbd5e1";
+    }
+    if (bPrac) {
+      bPrac.style.background = mode === "12prac" ? "linear-gradient(135deg,#0f766e,#0891b2)" : "#fff";
+      bPrac.style.color = mode === "12prac" ? "#fff" : "#0f766e";
+      bPrac.style.borderColor = mode === "12prac" ? "#0891b2" : "#cbd5e1";
+    }
+
+    if (mode === "12prac") {
+      window.renderAdmin12thPracPanelV1124();
+    } else if (mode === "12") {
+      if (typeof window.renderAdmin12thDcsMappingPanelV1122 === "function") window.renderAdmin12thDcsMappingPanelV1122();
+    } else {
+      if (typeof window.renderAdmin10thDcsMappingPanelV1119 === "function") window.renderAdmin10thDcsMappingPanelV1119();
+    }
+  };
+
+  async function persistPrac12DataAndSchoolsV1124(affectedUNos) {
+    const data = window._ceosvgPrac12LiveDataV1124;
+    if (!data || !Array.isArray(data.centres)) return false;
+    recomputePrac12TotalsV1124(data);
+    data.updatedAt = new Date().toISOString();
+
+    try { localStorage.setItem(PRAC12_LOCAL_KEY, JSON.stringify(data)); } catch (e) {}
+
+    let ok = false;
+    try {
+      if (typeof buildFirebaseEndpoint === "function") {
+        const r = await fetch(buildFirebaseEndpoint(PRAC12_CLOUD_PATH), {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+        });
+        ok = Boolean(r && r.ok);
+      }
+    } catch (e) {}
+
+    const list12Prac = data.centres.map((c, idx) => ({
+      sn: idx + 1,
+      zone: c.zone || "Z1",
+      centreNo: c.centreCode,
+      uNo: c.hostUNo || "",
+      block: c.block || "-",
+      centreName: c.hostNameEn || c.centreName,
+      nameTa: c.hostNameTa || c.centreName,
+      attachedCount: Math.max(0, (c.schools || []).length - 1),
+      totalSchools: (c.schools || []).length,
+      totalCandidates: c.totalCandidates || 0
+    }));
+    if (typeof safeSetStorage === "function") safeSetStorage(PRAC12_LIST_KEY, list12Prac, true);
+    try {
+      if (typeof buildFirebaseEndpoint === "function") {
+        await fetch(buildFirebaseEndpoint("ceosvg_live/stores/" + PRAC12_LIST_KEY), {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(list12Prac)
+        });
+      }
+    } catch (e) {}
+
+    // Update schoolExtraDataStore[uNo].prac12Link for affected schools
+    const uNoSet = new Set((affectedUNos || []).map(x => String(x || "").trim()).filter(Boolean));
+    if (uNoSet.size > 0) {
+      const linkByUNo = {};
+      data.centres.forEach(c => {
+        (c.schools || []).forEach((s, idx) => {
+          const u = String(s.uNo || "").trim();
+          if (u && uNoSet.has(u)) {
+            linkByUNo[u] = {
+              centreNo: c.centreCode,
+              zone: c.zone || "Z1",
+              hostUNo: c.hostUNo || "",
+              hostNameTa: c.hostNameTa || c.centreName,
+              hostNameEn: c.hostNameEn || c.centreName,
+              is12thPracHost: (idx === 0 || u === String(c.hostUNo || "").trim()),
+              attachedSchoolsCount: Math.max(0, (c.schools || []).length - 1),
+              updatedAt: data.updatedAt
+            };
+          }
+        });
+      });
+      const listU = Array.from(uNoSet);
+      for (let i = 0; i < listU.length; i += 10) {
+        const chunk = listU.slice(i, i + 10);
+        await Promise.all(chunk.map(async (uNo) => {
+          const newLink = linkByUNo[uNo] || null;
+          const ext = typeof getSchoolExtra === "function" ? getSchoolExtra(uNo) : (schoolExtraDataStore[uNo] = schoolExtraDataStore[uNo] || {});
+          if (newLink) ext.prac12Link = newLink;
+          else delete ext.prac12Link;
+          try {
+            if (typeof buildFirebaseEndpoint === "function") {
+              await fetch(buildFirebaseEndpoint(`ceosvg_live/school_extra/${uNo}/prac12Link`), {
+                method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newLink)
+              });
+            }
+          } catch (e) {}
+        }));
+      }
+    }
+    return ok;
+  }
+
+  // Parse 12th Practical Centre Excel (handles merged CENTRE NO + blank carry-forward)
+  function parse12thPracExcelWorkbookV1124(wb, fileName) {
+    const msList = getMasterSchools24();
+    const byUNo = {}, byDge = {}, byName = {};
+    msList.forEach(s => {
+      if (!s) return;
+      if (s.uNo != null) byUNo[String(s.uNo).trim()] = s;
+      if (s.dgeNo) byDge[String(s.dgeNo).toUpperCase().replace(/[^A-Z0-9]/g, "")] = s;
+      if (s.nameEn) byName[String(s.nameEn).toUpperCase().replace(/[^A-Z0-9]/g, "")] = s;
+    });
+
+    const sheetName = wb.SheetNames[0];
+    const ws = wb.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+    const merges = ws["!merges"] || [];
+
+    // Build merge lookup: map (r, c) -> { sRow, eRow, topVal }
+    const mergeMap = {};
+    merges.forEach(mg => {
+      const topCellRef = XLSX.utils.encode_cell({ r: mg.s.r, c: mg.s.c });
+      const topVal = ws[topCellRef] ? ws[topCellRef].v : "";
+      for (let rr = mg.s.r; rr <= mg.e.r; rr++) {
+        for (let cc = mg.s.c; cc <= mg.e.c; cc++) {
+          mergeMap[`${rr}:${cc}`] = { sRow: mg.s.r, eRow: mg.e.r, topVal };
+        }
+      }
+    });
+
+    // Find header row
+    let headerIdx = 0;
+    let colZone = -1, colCentre = -1, colUNo = -1, colName = -1, colDge = -1;
+    for (let i = 0; i < Math.min(12, rows.length); i++) {
+      const r = rows[i].map(x => String(x || "").replace(/\s+/g, " ").trim().toUpperCase());
+      const cCen = r.findIndex(h => h.includes("CENTRE NO") || h.includes("CENTER NO") || h === "CENTRE");
+      const cU = r.findIndex(h => h === "U.NO" || h === "U.N0" || h === "UNO" || h === "UN.NO" || h === "UN NO" || h.includes("U.N"));
+      const cNm = r.findIndex(h => h.includes("CENTRE NAME") || h.includes("SCHOOL NAME") || h === "SCHOOL");
+      if (cCen >= 0 && (cU >= 0 || cNm >= 0)) {
+        headerIdx = i;
+        colCentre = cCen;
+        colUNo = cU;
+        colName = cNm;
+        colZone = r.findIndex(h => h.includes("ZONE"));
+        colDge = r.findIndex(h => h.includes("DGE"));
+        break;
+      }
+    }
+    if (colCentre < 0) {
+      // Fallback to standard 5-column layout: [S.NO, ZONE, CENTRE NO, U.N0, CENTRE NAME]
+      colZone = 1; colCentre = 2; colUNo = 3; colName = 4;
+    }
+
+    const centres = [];
+    let curCentre = null;
+    const seenUNo = {};
+    const duplicateWarnings = [];
+
+    for (let rIdx = headerIdx + 1; rIdx < rows.length; rIdx++) {
+      const row = rows[rIdx] || [];
+      const rawZone = colZone >= 0 ? String(row[colZone] || "").trim().toUpperCase() : "";
+      const rawCentre = colCentre >= 0 ? String(row[colCentre] || "").trim() : "";
+      const rawUNo = colUNo >= 0 ? String(row[colUNo] || "").trim() : "";
+      const rawName = colName >= 0 ? String(row[colName] || "").trim() : "";
+      const rawDge = colDge >= 0 ? String(row[colDge] || "").trim().toUpperCase() : "";
+
+      if (!rawCentre && !rawUNo && !rawName) continue;
+      if (/^TOTAL/i.test(rawName) || /^GRAND TOTAL/i.test(rawZone)) continue;
+
+      const mgInfo = mergeMap[`${rIdx}:${colCentre}`];
+      let isHostRow = false;
+      let effectiveCentreNo = rawCentre;
+
+      if (mgInfo) {
+        effectiveCentreNo = String(mgInfo.topVal != null ? mgInfo.topVal : rawCentre).trim();
+        isHostRow = (rIdx === mgInfo.sRow);
+      } else if (rawCentre) {
+        isHostRow = true;
+      } else {
+        // Blank cell under previous centre -> attached school
+        isHostRow = false;
+        effectiveCentreNo = curCentre ? curCentre.centreCode : "";
+      }
+
+      const cleanUNo = rawUNo.replace(/[^0-9]/g, "");
+      const m = (cleanUNo && byUNo[cleanUNo])
+        || (rawDge && byDge[rawDge.replace(/[^A-Z0-9]/g, "")])
+        || (rawName && byName[rawName.toUpperCase().replace(/[^A-Z0-9]/g, "")])
+        || null;
+
+      const resolvedUNo = m ? String(m.uNo) : cleanUNo;
+      if (resolvedUNo) {
+        if (seenUNo[resolvedUNo]) {
+          duplicateWarnings.push({
+            uNo: resolvedUNo,
+            firstCentre: seenUNo[resolvedUNo].centreCode,
+            firstName: seenUNo[resolvedUNo].rawName,
+            secondCentre: effectiveCentreNo,
+            secondName: rawName,
+            rowNum: rIdx + 1
+          });
+        } else {
+          seenUNo[resolvedUNo] = { centreCode: effectiveCentreNo, rawName, rowNum: rIdx + 1 };
+        }
+      }
+
+      const schoolObj = {
+        uNo: resolvedUNo,
+        dgeCode: m ? (m.dgeNo || "") : rawDge,
+        schoolName: rawName || (m ? m.nameEn : ""),
+        nameEn: m ? m.nameEn : rawName,
+        nameTa: m ? (m.nameTa || m.nameEn) : rawName,
+        block: m ? (m.block || "") : "",
+        zone: rawZone || (curCentre ? curCentre.zone : "Z1"),
+        matched: Boolean(m),
+        isHost: isHostRow,
+        liveCount: getLive12thCountV1124(resolvedUNo, 0)
+      };
+
+      if (isHostRow || !curCentre) {
+        curCentre = {
+          centreCode: effectiveCentreNo || ("PRAC-" + (centres.length + 1)),
+          zone: rawZone || "Z1",
+          centreName: schoolObj.nameEn || schoolObj.schoolName,
+          hostUNo: schoolObj.uNo,
+          hostNameEn: schoolObj.nameEn,
+          hostNameTa: schoolObj.nameTa,
+          hostDge: schoolObj.dgeCode,
+          block: schoolObj.block,
+          schools: [schoolObj]
+        };
+        centres.push(curCentre);
+      } else {
+        curCentre.schools.push(schoolObj);
+      }
+    }
+
+    const parsed = {
+      sourceFile: fileName || "12_Practical_Centre_Master.xlsx",
+      uploadedAt: new Date().toISOString(),
+      duplicateWarnings,
+      centres
+    };
+    return recomputePrac12TotalsV1124(parsed);
+  }
+
+  // Modal: Upload 12th Practical Centres Excel
+  window.openAdmin12thPracUploadModalV1124 = function() {
+    let modal = document.getElementById("admPrac12UploadModalV1124");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "admPrac12UploadModalV1124";
+      modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.74);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;";
+      modal.innerHTML = `
+        <div style="background:#fff;width:100%;max-width:980px;max-height:92vh;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.4);">
+          <div style="background:linear-gradient(135deg,#0f766e,#0891b2);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-size:1.02rem;font-weight:900;">🔬 12-ஆம் வகுப்பு செய்முறைத் தேர்வு மையங்கள் Excel பதிவேற்றம் (Practical Centres)</div>
+              <div style="font-size:0.75rem;opacity:0.93;">CENTRE NO Merge செய்யப்பட்டிருப்பின் முதல் வரிசை = செய்முறைத் தேர்வு மையம் (Host), கீழுள்ள வரிசைகள் = இணைப்புப் பள்ளிகள் (Attached) எனத் தானாகப் பிரிக்கப்படும்.</div>
+            </div>
+            <button type="button" onclick="document.getElementById('admPrac12UploadModalV1124').style.display='none'" style="background:rgba(255,255,255,0.22);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-weight:900;cursor:pointer;">✕ Close</button>
+          </div>
+          <div style="padding:14px 16px;overflow-y:auto;flex:1;">
+            <div style="border:2px dashed #0891b2;background:#ecfeff;border-radius:12px;padding:14px;text-align:center;">
+              <div style="font-weight:900;color:#155e75;margin-bottom:6px;">📂 12th Practical Centre Excel (.xlsx / .xls / .csv) கோப்பைத் தேர்ந்தெடுக்கவும்</div>
+              <div style="font-size:0.76rem;color:#0e7490;margin-bottom:8px;">எ.கா: <code>12_Practical_Centre_Master.xlsx</code> (Columns: S.NO, ZONE, CENTRE NO, U.NO, CENTRE NAME)</div>
+              <input type="file" id="admPrac12FileInputV1124" accept=".xlsx,.xls,.csv" onchange="window.handleAdmin12thPracFileSelectV1124(this)" style="font-size:0.84rem;font-weight:700;padding:6px;background:#fff;border:1px solid #67e8f9;border-radius:8px;">
+            </div>
+            <div id="admPrac12PreviewAreaV1124" style="margin-top:12px;"></div>
+          </div>
+          <div style="padding:10px 16px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div id="admPrac12StatusMsgV1124" style="font-size:0.78rem;font-weight:800;color:#0f766e;">தயார் நிலை</div>
+            <div style="display:flex;gap:8px;">
+              <button type="button" onclick="document.getElementById('admPrac12UploadModalV1124').style.display='none'" class="btn btn-outline btn-sm" style="font-weight:800;">✕ Close</button>
+              <button type="button" id="admPrac12SaveBtnV1124" disabled onclick="window.saveAdmin12thPracDraftToD1V1124()" class="btn btn-primary btn-sm" style="font-weight:900;background:#0f766e;border-color:#0f766e;">💾 Save &amp; Sync to D1</button>
+            </div>
+          </div>
+        </div>`;
+      document.body.appendChild(modal);
+    }
+    window._ceosvgPrac12DraftV1124 = null;
+    const inp = document.getElementById("admPrac12FileInputV1124"); if (inp) inp.value = "";
+    const prev = document.getElementById("admPrac12PreviewAreaV1124"); if (prev) prev.innerHTML = "";
+    const btn = document.getElementById("admPrac12SaveBtnV1124"); if (btn) btn.disabled = true;
+    const st = document.getElementById("admPrac12StatusMsgV1124"); if (st) st.textContent = "தயார் நிலை — Excel கோப்பைத் தேர்ந்தெடுக்கவும்";
+    modal.style.display = "flex";
+  };
+
+  window.handleAdmin12thPracFileSelectV1124 = async function(input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    const prev = document.getElementById("admPrac12PreviewAreaV1124");
+    const st = document.getElementById("admPrac12StatusMsgV1124");
+    const btn = document.getElementById("admPrac12SaveBtnV1124");
+    if (st) st.textContent = "⏳ Excel கோப்பு படிக்கப்படுகிறது...";
+    try {
+      if (typeof XLSX === "undefined") throw new Error("XLSX நூலகம் கிடைக்கவில்லை.");
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: "array" });
+      const parsed = parse12thPracExcelWorkbookV1124(wb, file.name);
+      if (!parsed.centres.length) throw new Error("செய்முறைத் தேர்வு மையத் தரவு கண்டறியப்படவில்லை.");
+      window._ceosvgPrac12DraftV1124 = parsed;
+      const sm = parsed.summary;
+
+      let dupHtml = "";
+      if (parsed.duplicateWarnings && parsed.duplicateWarnings.length) {
+        dupHtml = `<div style="background:#fef3c7;border:1.5px solid #f59e0b;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:0.78rem;color:#92400e;">
+          <strong>⚠️ நகல் U.No எச்சரிக்கை (${parsed.duplicateWarnings.length}):</strong>
+          ${parsed.duplicateWarnings.map(d => `<div style="margin-top:3px;">• வரிசை #${d.rowNum}: <strong>U.No ${esc24(d.uNo)}</strong> ஏற்கனவே மையம் <strong>${esc24(d.firstCentre)}</strong> (${esc24(d.firstName)})-இல் உள்ளது; மீண்டும் மையம் <strong>${esc24(d.secondCentre)}</strong> (${esc24(d.secondName)})-இல் வந்துள்ளது. (சேமித்த பிறகு எளிதாகத் திருத்தலாம்)</div>`).join("")}
+        </div>`;
+      }
+
+      const zStr = Object.entries(sm.zoneCounts || {}).map(([z, n]) => `${z}: ${n}`).join(" | ");
+      const sampleRows = parsed.centres.slice(0, 25).map((c, i) => {
+        const att = (c.schools || []).slice(1);
+        const attHtml = att.length
+          ? att.map(a => `<div style="font-size:0.72rem;color:#0f766e;">↳ <strong>[U.${esc24(a.uNo)}]</strong> ${esc24(a.nameTa || a.schoolName)} (${a.liveCount || 0})</div>`).join("")
+          : `<span style="font-size:0.72rem;color:#94a3b8;">தனி மையம் (இணைப்புப் பள்ளி இல்லை)</span>`;
+        return `<tr>
+          <td style="text-align:center;">${i + 1}</td>
+          <td style="text-align:center;font-weight:900;color:#0369a1;">${esc24(c.zone)}</td>
+          <td style="text-align:center;font-weight:900;color:#0f766e;">${esc24(c.centreCode)}</td>
+          <td><strong>[U.${esc24(c.hostUNo)}] ${esc24(c.hostNameTa || c.centreName)}</strong></td>
+          <td>${attHtml}</td>
+          <td style="text-align:center;font-weight:900;">${c.totalCandidates || 0}</td>
+        </tr>`;
+      }).join("");
+
+      if (prev) {
+        prev.innerHTML = `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:10px;">
+            <div style="background:#f0fdfa;border:1.5px solid #14b8a6;border-radius:10px;padding:8px;text-align:center;"><div style="font-size:0.72rem;font-weight:800;color:#0f766e;">மொத்த செய்முறை மையங்கள்</div><div style="font-size:1.3rem;font-weight:900;color:#115e59;">${sm.totalCentres}</div><div style="font-size:0.68rem;color:#0f766e;font-weight:700;">${esc24(zStr)}</div></div>
+            <div style="background:#eff6ff;border:1.5px solid #3b82f6;border-radius:10px;padding:8px;text-align:center;"><div style="font-size:0.72rem;font-weight:800;color:#1d4ed8;">இணைப்புள்ள மையங்கள் (Merged)</div><div style="font-size:1.3rem;font-weight:900;color:#1e3a8a;">${sm.mergedCentres}</div><div style="font-size:0.68rem;color:#1d4ed8;font-weight:700;">இணைப்புப் பள்ளிகள்: ${sm.totalAttached}</div></div>
+            <div style="background:#f0fdf4;border:1.5px solid #22c55e;border-radius:10px;padding:8px;text-align:center;"><div style="font-size:0.72rem;font-weight:800;color:#15803d;">போர்டல் பொருத்தம் (U.No)</div><div style="font-size:1.3rem;font-weight:900;color:#14532d;">${sm.matchedSchools} / ${sm.totalSchools}</div></div>
+            <div style="background:#faf5ff;border:1.5px solid #a855f7;border-radius:10px;padding:8px;text-align:center;"><div style="font-size:0.72rem;font-weight:800;color:#6b21a8;">மொத்த +2 மாணவர் (Live)</div><div style="font-size:1.3rem;font-weight:900;color:#4c1d95;">${(sm.totalCandidates || 0).toLocaleString("en-IN")}</div></div>
+          </div>
+          ${dupHtml}
+          <div style="max-height:300px;overflow:auto;border:1px solid #cbd5e1;border-radius:8px;">
+            <table style="width:100%;border-collapse:collapse;font-size:0.76rem;">
+              <thead style="position:sticky;top:0;background:#0f766e;color:#fff;">
+                <tr><th style="padding:6px;">#</th><th style="padding:6px;">Zone</th><th style="padding:6px;">மைய எண்</th><th style="padding:6px;text-align:left;">செய்முறைத் தேர்வு மையம் (Host School)</th><th style="padding:6px;text-align:left;">இணைப்புப் பள்ளிகள் (Attached)</th><th style="padding:6px;">+2 மாணவர்</th></tr>
+              </thead>
+              <tbody>${sampleRows}</tbody>
+            </table>
+          </div>
+          ${parsed.centres.length > 25 ? `<div style="font-size:0.72rem;color:#64748b;margin-top:4px;text-align:right;">முதல் 25 மையங்கள் காட்டப்பட்டுள்ளன (மொத்தம் ${parsed.centres.length} மையங்கள்).</div>` : ""}`;
+      }
+      if (btn) btn.disabled = false;
+      if (st) st.textContent = `✅ ${sm.totalCentres} செய்முறை மையங்கள் (${sm.totalSchools} பள்ளிகள்) படிக்கப்பட்டன. Save & Sync கிளிக் செய்யவும்.`;
+    } catch (err) {
+      if (prev) prev.innerHTML = `<div style="background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;padding:10px;border-radius:8px;font-weight:800;">⚠️ பிழை: ${esc24(err.message || err)}</div>`;
+      if (st) st.textContent = "❌ கோப்பைப் படிப்பதில் பிழை";
+    }
+  };
+
+  window.saveAdmin12thPracDraftToD1V1124 = async function() {
+    const draft = window._ceosvgPrac12DraftV1124;
+    if (!draft) return;
+    const btn = document.getElementById("admPrac12SaveBtnV1124");
+    const st = document.getElementById("admPrac12StatusMsgV1124");
+    if (btn) btn.disabled = true;
+    if (st) st.textContent = "☁️ Cloudflare D1-இல் சேமிக்கப்படுகிறது...";
+    window._ceosvgPrac12LiveDataV1124 = draft;
+    const allUNos = [];
+    draft.centres.forEach(c => (c.schools || []).forEach(s => { if (s.uNo) allUNos.push(s.uNo); }));
+    const ok = await persistPrac12DataAndSchoolsV1124(allUNos);
+    if (st) st.textContent = ok ? "✅ வெற்றிகரமாக D1-இல் சேமிக்கப்பட்டது!" : "⚠️ உலாவியில் சேமிக்கப்பட்டது (D1 இணைப்பைச் சரிபார்க்கவும்)";
+    if (typeof showToast === "function") showToast(`✅ ${draft.centres.length} 12th செய்முறைத் தேர்வு மையங்கள் D1-இல் சேமிக்கப்பட்டன!`, "#0f766e");
+    window.switchAdminDcsTabV1122("12prac");
+    setTimeout(() => {
+      const m = document.getElementById("admPrac12UploadModalV1124");
+      if (m) m.style.display = "none";
+      if (btn) btn.disabled = false;
+    }, 600);
+  };
+
+  window.loadAdmin12thPracFromD1V1124 = async function(showMsg) {
+    let loaded = null;
+    try {
+      if (typeof buildFirebaseEndpoint === "function") {
+        const r = await fetch(buildFirebaseEndpoint(PRAC12_CLOUD_PATH));
+        if (r && r.ok) {
+          const j = await r.json();
+          if (j && Array.isArray(j.centres) && j.centres.length) loaded = j;
+        }
+      }
+    } catch (e) {}
+    if (!loaded) {
+      try {
+        const raw = localStorage.getItem(PRAC12_LOCAL_KEY);
+        if (raw) {
+          const j = JSON.parse(raw);
+          if (j && Array.isArray(j.centres) && j.centres.length) loaded = j;
+        }
+      } catch (e) {}
+    }
+    if (loaded) {
+      window._ceosvgPrac12LiveDataV1124 = recomputePrac12TotalsV1124(loaded);
+      if (showMsg && typeof showToast === "function") showToast(`✅ ${loaded.centres.length} 12th செய்முறை மையங்கள் D1-இலிருந்து புதுப்பிக்கப்பட்டன.`, "#0f766e");
+    } else if (showMsg && typeof showToast === "function") {
+      showToast("ℹ️ 12th செய்முறை மையத் தரவு இன்னும் பதிவேற்றப்படவில்லை.", "#d97706");
+    }
+    window.renderAdmin12thPracPanelV1124();
+    if (typeof window.renderSchool10thExamCentreBannerV1121 === "function") window.renderSchool10thExamCentreBannerV1121();
+  };
+
+  window.renderAdmin12thPracPanelV1124 = function() {
+    const body = document.getElementById("admDcs12PracBodyV1124");
+    const meta = document.getElementById("admDcs12PracSummaryMetaV1124");
+    if (!body) return;
+    const data = window._ceosvgPrac12LiveDataV1124;
+    if (!data || !Array.isArray(data.centres) || !data.centres.length) {
+      body.innerHTML = `<div style="padding:18px;background:#f0fdfa;border:1.5px dashed #14b8a6;border-radius:10px;color:#115e59;font-weight:700;">
+        🔬 12-ஆம் வகுப்பு செய்முறைத் தேர்வு மையங்கள் இன்னும் பதிவேற்றப்படவில்லை.<br>
+        மேலுள்ள <strong>🔬 12th செய்முறை Excel பதிவேற்று</strong> பொத்தானைக் கிளிக் செய்து <code>12_Practical_Centre_Master.xlsx</code> கோப்பைப் பதிவேற்றவும்.
+      </div>`;
+      return;
+    }
+
+    recomputePrac12TotalsV1124(data);
+    const sm = data.summary;
+    const zStr = Object.entries(sm.zoneCounts || {}).map(([z, n]) => `${z}: ${n}`).join(" • ");
+    if (meta) {
+      meta.innerHTML = `மொத்த செய்முறை மையங்கள்: <strong style="color:#0f766e;">${sm.totalCentres}</strong> (${esc24(zStr)}) &nbsp;|&nbsp; இணைப்புப் பள்ளிகள் உள்ள மையங்கள்: <strong style="color:#1d4ed8;">${sm.mergedCentres}</strong> (${sm.totalAttached} இணைப்புப் பள்ளிகள்) &nbsp;|&nbsp; மொத்தப் பள்ளிகள்: <strong>${sm.totalSchools}</strong> &nbsp;|&nbsp; +2 மாணவர்கள் (Live): <strong style="color:#6d28d9;">${(sm.totalCandidates || 0).toLocaleString("en-IN")}</strong>`;
+    }
+
+    const q = (document.getElementById("admPrac12SearchV1124")?.value || "").trim().toLowerCase();
+    const fMode = document.getElementById("admPrac12FilterV1124")?.value || "ALL";
+
+    const filtered = data.centres.filter(c => {
+      if (fMode === "Z1" && c.zone !== "Z1") return false;
+      if (fMode === "Z2" && c.zone !== "Z2") return false;
+      if (fMode === "MERGED" && (c.schools || []).length <= 1) return false;
+      if (fMode === "SINGLE" && (c.schools || []).length > 1) return false;
+      if (!q) return true;
+      const blob = [c.zone, c.centreCode, c.hostUNo, c.hostNameTa, c.hostNameEn, c.block,
+        ...(c.schools || []).map(s => `${s.uNo} ${s.nameTa} ${s.nameEn} ${s.schoolName}`)
+      ].join(" ").toLowerCase();
+      return blob.includes(q);
+    });
+
+    const rowsHtml = filtered.map((c, idx) => {
+      const host = (c.schools && c.schools[0]) ? c.schools[0] : { uNo: c.hostUNo, nameTa: c.hostNameTa, liveCount: 0 };
+      const attached = (c.schools || []).slice(1);
+      const attHtml = attached.length
+        ? attached.map(a => `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 6px;margin-top:4px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:6px;">
+            <div style="font-size:0.75rem;color:#115e59;">
+              <span style="background:#0f766e;color:#fff;font-size:0.66rem;font-weight:900;padding:1px 5px;border-radius:4px;">U.${esc24(a.uNo)}</span>
+              <strong>${esc24(a.nameTa || a.nameEn || a.schoolName)}</strong>
+              <span style="color:#0369a1;font-weight:800;">(${a.liveCount || 0})</span>
+            </div>
+            <div style="display:flex;gap:4px;flex-shrink:0;">
+              <button type="button" onclick="window.openMove12thPracSchoolModalV1124('${esc24(c.centreCode)}','${esc24(a.uNo)}')" title="வேறொரு மையத்திற்கு மாற்று" style="border:1px solid #0284c7;background:#e0f2fe;color:#0369a1;border-radius:5px;padding:1px 6px;font-size:0.69rem;font-weight:900;cursor:pointer;">⇄ Move</button>
+              <button type="button" onclick="window.remove12thPracSchoolV1124('${esc24(c.centreCode)}','${esc24(a.uNo)}')" title="இணைப்பை நீக்கு" style="border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;border-radius:5px;padding:1px 6px;font-size:0.69rem;font-weight:900;cursor:pointer;">✕</button>
+            </div>
+          </div>`).join("")
+        : `<span style="font-size:0.74rem;color:#94a3b8;font-style:italic;">இணைப்புப் பள்ளிகள் இல்லை (தனி மையம்)</span>`;
+
+      return `<tr style="border-bottom:1px solid #e2e8f0;background:${attached.length ? "#ffffff" : "#f8fafc"};">
+        <td style="padding:7px 6px;text-align:center;font-weight:800;color:#64748b;">${idx + 1}</td>
+        <td style="padding:7px 6px;text-align:center;"><span style="background:${c.zone === "Z1" ? "#dbeafe" : "#fae8ff"};color:${c.zone === "Z1" ? "#1d4ed8" : "#7e22ce"};font-weight:900;font-size:0.74rem;padding:2px 8px;border-radius:999px;">${esc24(c.zone)}</span></td>
+        <td style="padding:7px 6px;text-align:center;font-weight:900;font-size:0.9rem;color:#0f766e;">${esc24(c.centreCode)}</td>
+        <td style="padding:7px 8px;">
+          <div style="font-weight:900;color:#0f294a;font-size:0.8rem;">
+            <span style="background:#fef08a;color:#0f294a;padding:1px 6px;border-radius:4px;font-size:0.71rem;margin-right:4px;">U.${esc24(host.uNo || c.hostUNo)}</span>
+            ${esc24(c.hostNameTa || c.hostNameEn || c.centreName)}
+          </div>
+          <div style="font-size:0.71rem;color:#475569;margin-top:2px;">${esc24(c.block || "")} &nbsp;•&nbsp; மையப் பள்ளி +2: <strong>${host.liveCount || 0}</strong></div>
+        </td>
+        <td style="padding:7px 8px;">${attHtml}</td>
+        <td style="padding:7px 6px;text-align:center;font-weight:900;color:#4c1d95;">${c.totalCandidates || 0}</td>
+        <td style="padding:7px 6px;text-align:center;white-space:nowrap;">
+          <button type="button" onclick="window.openEdit12thPracCentreModalV1124('${esc24(c.centreCode)}')" style="border:1px solid #0891b2;background:#ecfeff;color:#155e75;border-radius:6px;padding:3px 7px;font-size:0.71rem;font-weight:900;cursor:pointer;margin-right:3px;">✏️ Edit</button>
+          <button type="button" onclick="window.openAddAttached12thPracSchoolModalV1124('${esc24(c.centreCode)}')" style="border:1px solid #16a34a;background:#f0fdf4;color:#15803d;border-radius:6px;padding:3px 7px;font-size:0.71rem;font-weight:900;cursor:pointer;margin-right:3px;">➕ பள்ளி</button>
+          <button type="button" onclick="window.delete12thPracCentreV1124('${esc24(c.centreCode)}')" style="border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;border-radius:6px;padding:3px 7px;font-size:0.71rem;font-weight:900;cursor:pointer;">🗑️</button>
+        </td>
+      </tr>`;
+    }).join("");
+
+    const ctrlBar = document.getElementById("admPrac12ControlsV1124");
+    if (!ctrlBar) {
+      body.innerHTML = `
+        <div id="admPrac12ControlsV1124" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;text-align:left;">
+          <input type="text" id="admPrac12SearchV1124" placeholder="🔍 மைய எண், Zone, U.No அல்லது பள்ளிப் பெயர் தேடு..." oninput="window.renderAdmin12thPracPanelV1124()" style="flex:1;min-width:220px;padding:7px 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.82rem;font-weight:700;">
+          <select id="admPrac12FilterV1124" onchange="window.renderAdmin12thPracPanelV1124()" style="padding:7px 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.82rem;font-weight:800;color:#0f294a;">
+            <option value="ALL">அனைத்து மையங்கள் (${sm.totalCentres})</option>
+            <option value="Z1">Zone Z1 மட்டும் (${(sm.zoneCounts && sm.zoneCounts.Z1) || 0})</option>
+            <option value="Z2">Zone Z2 மட்டும் (${(sm.zoneCounts && sm.zoneCounts.Z2) || 0})</option>
+            <option value="MERGED">இணைப்புப் பள்ளிகள் உள்ளவை (${sm.mergedCentres})</option>
+            <option value="SINGLE">தனி மையங்கள் மட்டும் (${sm.standaloneCentres})</option>
+          </select>
+        </div>
+        <div id="admPrac12TableWrapV1124" style="max-height:540px;overflow:auto;border:1.5px solid #99f6e4;border-radius:10px;text-align:left;"></div>`;
+    }
+    const tw = document.getElementById("admPrac12TableWrapV1124");
+    if (tw) {
+      tw.innerHTML = `
+        <table style="width:100%;border-collapse:collapse;font-size:0.79rem;">
+          <thead style="position:sticky;top:0;z-index:2;background:linear-gradient(135deg,#0f766e,#0891b2);color:#fff;">
+            <tr>
+              <th style="padding:8px 6px;width:40px;">#</th>
+              <th style="padding:8px 6px;width:64px;">Zone</th>
+              <th style="padding:8px 6px;width:84px;">மைய எண்</th>
+              <th style="padding:8px 8px;text-align:left;">செய்முறைத் தேர்வு மையம் (Host School)</th>
+              <th style="padding:8px 8px;text-align:left;">இணைப்புப் பள்ளிகள் (Attached Schools)</th>
+              <th style="padding:8px 6px;width:85px;">+2 மாணவர்</th>
+              <th style="padding:8px 6px;width:155px;">செயல்கள்</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml || `<tr><td colspan="7" style="padding:18px;text-align:center;color:#64748b;">பொருந்தும் மையங்கள் இல்லை.</td></tr>`}</tbody>
+        </table>`;
+    }
+  };
+
+  function getHssOptionsHtmlV1124(selectedUNo) {
+    const ms = getMasterSchools24().filter(s => String(s.level || "").toUpperCase() === "HSS" || String(s.uNo) === String(selectedUNo));
+    return ms.sort((a, b) => Number(a.uNo) - Number(b.uNo)).map(s =>
+      `<option value="${esc24(s.uNo)}" ${String(s.uNo) === String(selectedUNo) ? "selected" : ""}>U.${esc24(s.uNo)} — ${esc24(s.nameTa || s.nameEn)} (${esc24(s.block || "")})</option>`
+    ).join("");
+  }
+
+  window.openAddNew12thPracCentreModalV1124 = function() {
+    const html = `
+      <div id="admPrac12CrudModalV1124" style="position:fixed;inset:0;background:rgba(15,23,42,0.7);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;">
+        <div style="background:#fff;width:100%;max-width:520px;border-radius:14px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.35);">
+          <div style="background:#0f766e;color:#fff;padding:12px 16px;font-weight:900;display:flex;justify-content:space-between;align-items:center;">
+            <span>➕ புதிய 12th செய்முறைத் தேர்வு மையம் சேர்</span>
+            <button type="button" onclick="document.getElementById('admPrac12CrudModalV1124').remove()" style="background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:6px;padding:4px 10px;cursor:pointer;font-weight:900;">✕ Close</button>
+          </div>
+          <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;gap:10px;">
+              <div style="flex:1;"><label style="font-size:0.78rem;font-weight:800;">Zone *</label><select id="prac12AddZoneV1124" style="width:100%;padding:7px;border:1.5px solid #cbd5e1;border-radius:8px;font-weight:800;"><option value="Z1">Z1</option><option value="Z2">Z2</option></select></div>
+              <div style="flex:1;"><label style="font-size:0.78rem;font-weight:800;">செய்முறை மைய எண் (Centre No) *</label><input id="prac12AddCodeV1124" placeholder="எ.கா: 267" style="width:100%;padding:7px;border:1.5px solid #cbd5e1;border-radius:8px;font-weight:800;"></div>
+            </div>
+            <div><label style="font-size:0.78rem;font-weight:800;">செய்முறைத் தேர்வு மையப் பள்ளி (Host School) *</label><select id="prac12AddHostV1124" style="width:100%;padding:7px;border:1.5px solid #cbd5e1;border-radius:8px;font-weight:700;">${getHssOptionsHtmlV1124("")}</select></div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+              <button type="button" onclick="document.getElementById('admPrac12CrudModalV1124').remove()" class="btn btn-outline btn-sm">✕ Close</button>
+              <button type="button" onclick="window.submitAddNew12thPracCentreV1124()" class="btn btn-primary btn-sm" style="background:#0f766e;border-color:#0f766e;font-weight:900;">💾 Save</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    const old = document.getElementById("admPrac12CrudModalV1124"); if (old) old.remove();
+    document.body.insertAdjacentHTML("beforeend", html);
+  };
+
+  window.submitAddNew12thPracCentreV1124 = async function() {
+    const zone = document.getElementById("prac12AddZoneV1124").value;
+    const code = (document.getElementById("prac12AddCodeV1124").value || "").trim();
+    const hostUNo = document.getElementById("prac12AddHostV1124").value;
+    if (!code || !hostUNo) return alert("மைய எண் மற்றும் பள்ளியைத் தேர்ந்தெடுக்கவும்.");
+    if (!window._ceosvgPrac12LiveDataV1124) window._ceosvgPrac12LiveDataV1124 = { sourceFile: "Manual", centres: [] };
+    const data = window._ceosvgPrac12LiveDataV1124;
+    if (data.centres.some(c => String(c.centreCode) === code)) return alert("இந்த மைய எண் ஏற்கனவே உள்ளது!");
+    const m = getMasterSchools24().find(s => String(s.uNo) === String(hostUNo));
+    data.centres.push({
+      centreCode: code, zone, hostUNo,
+      centreName: m ? m.nameEn : hostUNo,
+      hostNameEn: m ? m.nameEn : hostUNo,
+      hostNameTa: m ? (m.nameTa || m.nameEn) : hostUNo,
+      block: m ? m.block : "",
+      schools: [{ uNo: hostUNo, schoolName: m ? m.nameEn : hostUNo, nameEn: m ? m.nameEn : hostUNo, nameTa: m ? (m.nameTa || m.nameEn) : hostUNo, isHost: true, matched: Boolean(m) }]
+    });
+    const mod = document.getElementById("admPrac12CrudModalV1124"); if (mod) mod.remove();
+    await persistPrac12DataAndSchoolsV1124([hostUNo]);
+    window.renderAdmin12thPracPanelV1124();
+    if (typeof showToast === "function") showToast(`✅ செய்முறை மையம் ${code} சேர்க்கப்பட்டது.`, "#0f766e");
+  };
+
+  window.openEdit12thPracCentreModalV1124 = function(code) {
+    const data = window._ceosvgPrac12LiveDataV1124;
+    const c = data && data.centres.find(x => String(x.centreCode) === String(code));
+    if (!c) return;
+    const html = `
+      <div id="admPrac12CrudModalV1124" style="position:fixed;inset:0;background:rgba(15,23,42,0.7);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;">
+        <div style="background:#fff;width:100%;max-width:520px;border-radius:14px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.35);">
+          <div style="background:#0891b2;color:#fff;padding:12px 16px;font-weight:900;display:flex;justify-content:space-between;align-items:center;">
+            <span>✏️ செய்முறை மையம் திருத்தம் (${esc24(code)})</span>
+            <button type="button" onclick="document.getElementById('admPrac12CrudModalV1124').remove()" style="background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:6px;padding:4px 10px;cursor:pointer;font-weight:900;">✕ Close</button>
+          </div>
+          <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;gap:10px;">
+              <div style="flex:1;"><label style="font-size:0.78rem;font-weight:800;">Zone</label><select id="prac12EditZoneV1124" style="width:100%;padding:7px;border:1.5px solid #cbd5e1;border-radius:8px;font-weight:800;"><option value="Z1" ${c.zone==="Z1"?"selected":""}>Z1</option><option value="Z2" ${c.zone==="Z2"?"selected":""}>Z2</option></select></div>
+              <div style="flex:1;"><label style="font-size:0.78rem;font-weight:800;">மைய எண்</label><input id="prac12EditCodeV1124" value="${esc24(c.centreCode)}" style="width:100%;padding:7px;border:1.5px solid #cbd5e1;border-radius:8px;font-weight:800;"></div>
+            </div>
+            <div><label style="font-size:0.78rem;font-weight:800;">செய்முறைத் தேர்வு மையப் பள்ளி (Host School)</label><select id="prac12EditHostV1124" style="width:100%;padding:7px;border:1.5px solid #cbd5e1;border-radius:8px;font-weight:700;">${getHssOptionsHtmlV1124(c.hostUNo)}</select></div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+              <button type="button" onclick="document.getElementById('admPrac12CrudModalV1124').remove()" class="btn btn-outline btn-sm">✕ Close</button>
+              <button type="button" onclick="window.submitEdit12thPracCentreV1124('${esc24(code)}')" class="btn btn-primary btn-sm" style="background:#0891b2;border-color:#0891b2;font-weight:900;">💾 Save</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    const old = document.getElementById("admPrac12CrudModalV1124"); if (old) old.remove();
+    document.body.insertAdjacentHTML("beforeend", html);
+  };
+
+  window.submitEdit12thPracCentreV1124 = async function(oldCode) {
+    const data = window._ceosvgPrac12LiveDataV1124;
+    const c = data && data.centres.find(x => String(x.centreCode) === String(oldCode));
+    if (!c) return;
+    const oldHost = c.hostUNo;
+    const newZone = document.getElementById("prac12EditZoneV1124").value;
+    const newCode = (document.getElementById("prac12EditCodeV1124").value || "").trim();
+    const newHost = document.getElementById("prac12EditHostV1124").value;
+    if (!newCode || !newHost) return;
+    const m = getMasterSchools24().find(s => String(s.uNo) === String(newHost));
+    c.zone = newZone;
+    c.centreCode = newCode;
+    c.hostUNo = newHost;
+    if (m) { c.centreName = m.nameEn; c.hostNameEn = m.nameEn; c.hostNameTa = m.nameTa || m.nameEn; c.block = m.block || ""; }
+    if (Array.isArray(c.schools) && c.schools.length) {
+      c.schools[0] = Object.assign({}, c.schools[0], { uNo: newHost, schoolName: m ? m.nameEn : newHost, nameEn: m ? m.nameEn : newHost, nameTa: m ? (m.nameTa || m.nameEn) : newHost, isHost: true });
+    }
+    const mod = document.getElementById("admPrac12CrudModalV1124"); if (mod) mod.remove();
+    const affected = [oldHost, newHost, ...(c.schools || []).map(s => s.uNo)];
+    await persistPrac12DataAndSchoolsV1124(affected);
+    window.renderAdmin12thPracPanelV1124();
+    if (typeof showToast === "function") showToast(`✅ மையம் ${newCode} புதுப்பிக்கப்பட்டது.`, "#0f766e");
+  };
+
+  window.openAddAttached12thPracSchoolModalV1124 = function(code) {
+    const html = `
+      <div id="admPrac12CrudModalV1124" style="position:fixed;inset:0;background:rgba(15,23,42,0.7);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;">
+        <div style="background:#fff;width:100%;max-width:520px;border-radius:14px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.35);">
+          <div style="background:#15803d;color:#fff;padding:12px 16px;font-weight:900;display:flex;justify-content:space-between;align-items:center;">
+            <span>➕ இணைப்புப் பள்ளி சேர் (மையம்: ${esc24(code)})</span>
+            <button type="button" onclick="document.getElementById('admPrac12CrudModalV1124').remove()" style="background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:6px;padding:4px 10px;cursor:pointer;font-weight:900;">✕ Close</button>
+          </div>
+          <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
+            <div><label style="font-size:0.78rem;font-weight:800;">இணைக்க வேண்டிய மேல்நிலைப்பள்ளி</label><select id="prac12AttSchoolV1124" style="width:100%;padding:7px;border:1.5px solid #cbd5e1;border-radius:8px;font-weight:700;">${getHssOptionsHtmlV1124("")}</select></div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+              <button type="button" onclick="document.getElementById('admPrac12CrudModalV1124').remove()" class="btn btn-outline btn-sm">✕ Close</button>
+              <button type="button" onclick="window.submitAddAttached12thPracSchoolV1124('${esc24(code)}')" class="btn btn-primary btn-sm" style="background:#15803d;border-color:#15803d;font-weight:900;">💾 Save</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    const old = document.getElementById("admPrac12CrudModalV1124"); if (old) old.remove();
+    document.body.insertAdjacentHTML("beforeend", html);
+  };
+
+  window.submitAddAttached12thPracSchoolV1124 = async function(code) {
+    const data = window._ceosvgPrac12LiveDataV1124;
+    const c = data && data.centres.find(x => String(x.centreCode) === String(code));
+    const uNo = document.getElementById("prac12AttSchoolV1124").value;
+    if (!c || !uNo) return;
+    if ((c.schools || []).some(s => String(s.uNo) === String(uNo))) return alert("இப்பள்ளி ஏற்கனவே இம்மையத்தில் உள்ளது.");
+    const m = getMasterSchools24().find(s => String(s.uNo) === String(uNo));
+    c.schools.push({ uNo, schoolName: m ? m.nameEn : uNo, nameEn: m ? m.nameEn : uNo, nameTa: m ? (m.nameTa || m.nameEn) : uNo, isHost: false, matched: Boolean(m) });
+    const mod = document.getElementById("admPrac12CrudModalV1124"); if (mod) mod.remove();
+    await persistPrac12DataAndSchoolsV1124([uNo]);
+    window.renderAdmin12thPracPanelV1124();
+    if (typeof showToast === "function") showToast(`✅ U.${uNo} இணைப்புப் பள்ளியாகச் சேர்க்கப்பட்டது.`, "#15803d");
+  };
+
+  window.openMove12thPracSchoolModalV1124 = function(fromCode, uNo) {
+    const data = window._ceosvgPrac12LiveDataV1124;
+    if (!data) return;
+    const opts = data.centres.filter(c => String(c.centreCode) !== String(fromCode)).map(c =>
+      `<option value="${esc24(c.centreCode)}">${esc24(c.zone)} • மையம் ${esc24(c.centreCode)} — ${esc24(c.hostNameTa || c.centreName)}</option>`
+    ).join("");
+    const html = `
+      <div id="admPrac12CrudModalV1124" style="position:fixed;inset:0;background:rgba(15,23,42,0.7);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;">
+        <div style="background:#fff;width:100%;max-width:520px;border-radius:14px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.35);">
+          <div style="background:#0284c7;color:#fff;padding:12px 16px;font-weight:900;display:flex;justify-content:space-between;align-items:center;">
+            <span>⇄ பள்ளியை வேறொரு செய்முறை மையத்திற்கு மாற்று (U.${esc24(uNo)})</span>
+            <button type="button" onclick="document.getElementById('admPrac12CrudModalV1124').remove()" style="background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:6px;padding:4px 10px;cursor:pointer;font-weight:900;">✕ Close</button>
+          </div>
+          <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
+            <div style="font-size:0.8rem;color:#334155;">தற்போதைய மையம்: <strong>${esc24(fromCode)}</strong></div>
+            <div><label style="font-size:0.78rem;font-weight:800;">புதிய செய்முறைத் தேர்வு மையம்</label><select id="prac12MoveTargetV1124" style="width:100%;padding:7px;border:1.5px solid #cbd5e1;border-radius:8px;font-weight:700;">${opts}</select></div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+              <button type="button" onclick="document.getElementById('admPrac12CrudModalV1124').remove()" class="btn btn-outline btn-sm">✕ Close</button>
+              <button type="button" onclick="window.submitMove12thPracSchoolV1124('${esc24(fromCode)}','${esc24(uNo)}')" class="btn btn-primary btn-sm" style="background:#0284c7;border-color:#0284c7;font-weight:900;">⇄ Move &amp; Save</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    const old = document.getElementById("admPrac12CrudModalV1124"); if (old) old.remove();
+    document.body.insertAdjacentHTML("beforeend", html);
+  };
+
+  window.submitMove12thPracSchoolV1124 = async function(fromCode, uNo) {
+    const data = window._ceosvgPrac12LiveDataV1124;
+    const toCode = document.getElementById("prac12MoveTargetV1124").value;
+    const src = data && data.centres.find(c => String(c.centreCode) === String(fromCode));
+    const dst = data && data.centres.find(c => String(c.centreCode) === String(toCode));
+    if (!src || !dst) return;
+    const idx = (src.schools || []).findIndex((s, i) => i > 0 && String(s.uNo) === String(uNo));
+    if (idx < 0) return;
+    const [moved] = src.schools.splice(idx, 1);
+    moved.isHost = false;
+    dst.schools.push(moved);
+    const mod = document.getElementById("admPrac12CrudModalV1124"); if (mod) mod.remove();
+    await persistPrac12DataAndSchoolsV1124([uNo]);
+    window.renderAdmin12thPracPanelV1124();
+    if (typeof showToast === "function") showToast(`✅ U.${uNo} மையம் ${toCode}-க்கு மாற்றப்பட்டது.`, "#0284c7");
+  };
+
+  window.remove12thPracSchoolV1124 = async function(code, uNo) {
+    if (!confirm(`U.${uNo} பள்ளியை மையம் ${code}-இலிருந்து நீக்கவா?`)) return;
+    const data = window._ceosvgPrac12LiveDataV1124;
+    const c = data && data.centres.find(x => String(x.centreCode) === String(code));
+    if (!c) return;
+    c.schools = (c.schools || []).filter((s, i) => i === 0 || String(s.uNo) !== String(uNo));
+    await persistPrac12DataAndSchoolsV1124([uNo]);
+    window.renderAdmin12thPracPanelV1124();
+    if (typeof showToast === "function") showToast(`✅ U.${uNo} இணைப்பு நீக்கப்பட்டது.`, "#d97706");
+  };
+
+  window.delete12thPracCentreV1124 = async function(code) {
+    if (!confirm(`செய்முறை மையம் ${code}-ஐ முழுமையாக நீக்கவா?`)) return;
+    const data = window._ceosvgPrac12LiveDataV1124;
+    const c = data && data.centres.find(x => String(x.centreCode) === String(code));
+    if (!c) return;
+    const affected = (c.schools || []).map(s => s.uNo);
+    data.centres = data.centres.filter(x => String(x.centreCode) !== String(code));
+    await persistPrac12DataAndSchoolsV1124(affected);
+    window.renderAdmin12thPracPanelV1124();
+    if (typeof showToast === "function") showToast(`✅ செய்முறை மையம் ${code} நீக்கப்பட்டது.`, "#b91c1c");
+  };
+
+  window.exportAdmin12thPracCsvV1124 = function() {
+    const data = window._ceosvgPrac12LiveDataV1124;
+    if (!data || !data.centres || !data.centres.length) return alert("தரவு இல்லை.");
+    recomputePrac12TotalsV1124(data);
+    const lines = [["S.No", "Zone", "Centre No", "Role", "U.No", "School Name", "Block", "Live +2 Students"]];
+    let sn = 1;
+    data.centres.forEach(c => {
+      (c.schools || []).forEach((s, idx) => {
+        lines.push([sn++, c.zone, c.centreCode, idx === 0 ? "Practical Centre (Host)" : "Attached School", s.uNo, s.nameEn || s.schoolName, s.block || "", s.liveCount || 0]);
+      });
+    });
+    const csv = "\uFEFF" + lines.map(r => r.map(v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+    a.download = "SIVAGANGAI_12th_Practical_Centres.csv";
+    a.click();
+  };
+
+  window.printAdmin12thPracReportV1124 = function() {
+    const data = window._ceosvgPrac12LiveDataV1124;
+    if (!data || !data.centres || !data.centres.length) return alert("தரவு இல்லை.");
+    recomputePrac12TotalsV1124(data);
+    const area = document.getElementById("printArea");
+    if (!area) return;
+    const rowsHtml = data.centres.map((c, i) => {
+      const att = (c.schools || []).slice(1).map(s => `[U.${esc24(s.uNo)}] ${esc24(s.nameTa || s.schoolName)} (${s.liveCount || 0})`).join("<br>");
+      return `<tr><td style="text-align:center;">${i + 1}</td><td style="text-align:center;font-weight:700;">${esc24(c.zone)}</td><td style="text-align:center;font-weight:900;">${esc24(c.centreCode)}</td><td><strong>[U.${esc24(c.hostUNo)}] ${esc24(c.hostNameTa || c.centreName)}</strong></td><td>${att || "-"}</td><td style="text-align:center;font-weight:800;">${c.totalCandidates || 0}</td></tr>`;
+    }).join("");
+    area.innerHTML = `<div style="font-family:sans-serif;padding:12px;">
+      <div style="text-align:center;margin-bottom:10px;">
+        <div style="font-size:1.05rem;font-weight:900;">முதன்மைக் கல்வி அலுவலகம், சிவகங்கை மாவட்டம்</div>
+        <div style="font-size:0.9rem;font-weight:800;color:#0f766e;">12-ஆம் வகுப்பு செய்முறைத் தேர்வு மையங்கள் &amp; இணைப்புப் பள்ளிகள் பட்டியல்</div>
+        <div style="font-size:0.75rem;color:#475569;">மொத்த மையங்கள்: ${data.summary.totalCentres} | இணைப்புள்ள மையங்கள்: ${data.summary.mergedCentres} | மொத்தப் பள்ளிகள்: ${data.summary.totalSchools} | +2 மாணவர்: ${(data.summary.totalCandidates||0).toLocaleString("en-IN")}</div>
+      </div>
+      <table border="1" cellpadding="4" style="width:100%;border-collapse:collapse;font-size:0.74rem;">
+        <thead><tr style="background:#e2e8f0;"><th>வ.எண்</th><th>Zone</th><th>மைய எண்</th><th>செய்முறைத் தேர்வு மையம் (Host)</th><th>இணைப்புப் பள்ளிகள் (Attached)</th><th>+2 மாணவர்</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>`;
+    window.print();
+  };
+
+  // Enhance School Portal Banner to also show 12th Practical Exam Centre card!
+  const origSchBanner24 = window.renderSchool10thExamCentreBannerV1121;
+  window.renderSchool10thExamCentreBannerV1121 = function() {
+    if (typeof origSchBanner24 === "function") origSchBanner24();
+    const box = document.getElementById("sch10thExamCentreBannerV1121");
+    const s = (typeof activeSchoolSession !== "undefined" && activeSchoolSession) ? activeSchoolSession : null;
+    if (!box || !s || !s.uNo) return;
+    const uNo = String(s.uNo).trim();
+    const dataP = window._ceosvgPrac12LiveDataV1124;
+    let cp = null, isHostP = false;
+    if (dataP && Array.isArray(dataP.centres)) {
+      recomputePrac12TotalsV1124(dataP);
+      cp = dataP.centres.find(c => String(c.hostUNo) === uNo);
+      if (cp) isHostP = true;
+      else cp = dataP.centres.find(c => (c.schools || []).some(x => String(x.uNo) === uNo));
+    }
+    if (!cp) {
+      const ext = typeof getSchoolExtra === "function" ? getSchoolExtra(uNo) : (schoolExtraDataStore[uNo] || {});
+      if (ext && ext.prac12Link && ext.prac12Link.centreNo) {
+        isHostP = Boolean(ext.prac12Link.is12thPracHost);
+        cp = { centreCode: ext.prac12Link.centreNo, zone: ext.prac12Link.zone, hostNameTa: ext.prac12Link.hostNameTa, schools: [] };
+      }
+    }
+    if (!cp) return;
+    box.style.display = "block";
+    const attSchools = (cp.schools || []).slice(1);
+    const attListHtml = attSchools.length
+      ? `<div style="margin-top:5px;font-size:0.74rem;color:#115e59;"><strong>இணைப்புப் பள்ளிகள் (${attSchools.length}):</strong> ${attSchools.map(a => `<span style="display:inline-block;background:#fff;border:1px solid #5eead4;border-radius:6px;padding:1px 7px;margin:2px 4px 0 0;font-weight:800;">U.${esc24(a.uNo)} ${esc24(a.nameTa || a.schoolName)}</span>`).join("")}</div>`
+      : "";
+    const cardPrac = isHostP
+      ? `<div style="margin-top:8px;background:linear-gradient(135deg,#f0fdfa 0%,#ccfbf1 100%);border:2px solid #0d9488;border-left:6px solid #0f766e;border-radius:12px;padding:11px 16px;"><span style="background:#0f766e;color:#fff;font-size:0.72rem;font-weight:900;padding:2px 9px;border-radius:999px;">🔬 12-ஆம் வகுப்பு செய்முறைத் தேர்வு மையம் (Practical Centre Host)</span><div style="font-size:0.94rem;font-weight:900;color:#115e59;margin-top:5px;">Zone: <span style="background:#dbeafe;color:#1d4ed8;padding:1px 7px;border-radius:6px;">${esc24(cp.zone || "Z1")}</span> &nbsp;•&nbsp; செய்முறை மைய எண்: <span style="background:#fef08a;color:#0f294a;padding:1px 8px;border-radius:6px;">${esc24(cp.centreCode)}</span> &nbsp;•&nbsp; இணைப்புப் பள்ளிகள்: <strong>${attSchools.length}</strong></div>${attListHtml}</div>`
+      : `<div style="margin-top:8px;background:linear-gradient(135deg,#ecfeff 0%,#cffafe 100%);border:2px solid #0891b2;border-left:6px solid #0e7490;border-radius:12px;padding:11px 16px;"><span style="background:#0e7490;color:#fff;font-size:0.72rem;font-weight:900;padding:2px 9px;border-radius:999px;">🔬 12-ஆம் வகுப்பு இணைக்கப்பட்ட செய்முறைத் தேர்வு மையம்</span><div style="font-size:0.93rem;font-weight:900;color:#155e75;margin-top:5px;">Zone: <span style="background:#dbeafe;color:#1d4ed8;padding:1px 7px;border-radius:6px;">${esc24(cp.zone || "Z1")}</span> &nbsp;•&nbsp; மைய எண்: <span style="background:#fef08a;color:#0f294a;padding:1px 8px;border-radius:6px;">${esc24(cp.centreCode)}</span> &nbsp;—&nbsp; ${esc24(cp.hostNameTa || cp.centreName)}</div></div>`;
+    box.insertAdjacentHTML("beforeend", cardPrac);
+  };
+
+  setTimeout(() => { window.loadAdmin12thPracFromD1V1124(false); }, 2300);
+})();
