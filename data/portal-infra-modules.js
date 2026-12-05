@@ -2298,3 +2298,58 @@
     }
   };
 })();
+
+// ============================================================================
+// v11.17: 1-CLICK LIVE CLOUDFLARE D1 REFRESH FOR INFRA & MAINTENANCE NEEDS
+// ============================================================================
+(function() {
+  window.refreshInfraAndMaintFromD1V1117 = async function(btnEl) {
+    const btns = [
+      document.getElementById("admInfraRefreshD1BtnV1117"),
+      document.getElementById("admMaintRefreshD1BtnV1117")
+    ].filter(Boolean);
+    if (btnEl && !btns.includes(btnEl)) btns.push(btnEl);
+
+    btns.forEach(b => { b.disabled = true; b.textContent = "⏳ D1 Sync..."; });
+
+    let updatedSchools = 0;
+    try {
+      if (typeof buildFirebaseEndpoint === "function") {
+        const res = await fetch(buildFirebaseEndpoint("ceosvg_live/school_extra"), { method: "GET", cache: "no-store" });
+        if (res && res.ok) {
+          const allCloud = await res.json().catch(() => null);
+          if (allCloud && typeof allCloud === "object" && typeof schoolExtraDataStore === "object") {
+            Object.keys(allCloud).forEach(uNo => {
+              const remoteEx = allCloud[uNo];
+              if (!remoteEx || typeof remoteEx !== "object") return;
+              const localEx = schoolExtraDataStore[uNo] || {};
+              schoolExtraDataStore[uNo] = Object.assign({}, localEx, remoteEx);
+              updatedSchools++;
+            });
+            if (typeof safeSetStorage === "function") {
+              safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore, true);
+            }
+          }
+        }
+      }
+    } catch (e) {}
+
+    btns.forEach(b => { b.disabled = false; b.textContent = "🔄 Refresh D1"; });
+
+    if (typeof renderAdminInfraNeedsDashboard === "function") {
+      try { renderAdminInfraNeedsDashboard(); } catch (e) {}
+    }
+    if (typeof window.renderAdminMaintenanceDashboardV1112 === "function") {
+      try { window.renderAdminMaintenanceDashboardV1112(); } catch (e) {}
+    }
+
+    if (typeof showToast === "function") {
+      showToast(
+        updatedSchools > 0
+          ? `✅ ${updatedSchools} பள்ளிகளின் அடிப்படை & பராமரிப்புத் தேவைகள் Cloudflare D1-இலிருந்து புதுப்பிக்கப்பட்டன!`
+          : "⚠️ Cloudflare D1-இலிருந்து புதிய தரவு ஏதும் கிடைக்கவில்லை (இணைய இணைப்பைச் சரிபார்க்கவும்).",
+        updatedSchools > 0 ? "#15803d" : "#d97706"
+      );
+    }
+  };
+})();
