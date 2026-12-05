@@ -4155,21 +4155,16 @@
   }
 
   function getLive12thCountV1124(uNo, fallbackCount) {
+    if (typeof window.getPortalLiveExamStrengthV1126 === "function") {
+      return window.getPortalLiveExamStrengthV1126(uNo, "12", fallbackCount);
+    }
     const u = String(uNo || "").trim();
-    if (!u) return Number(fallbackCount || 0);
-    try {
-      if (typeof getDistrictAllSchoolsEnrollmentList === "function") {
-        const all = getDistrictAllSchoolsEnrollmentList() || [];
-        const row = all.find(r => String(r.uNo || "").trim() === u);
-        if (row && Number(row.c12Total || 0) > 0) return Number(row.c12Total);
-      }
-    } catch (e) {}
-    try {
-      if (typeof getSchoolFixedPortal10And12Strength === "function") {
+    if (u && typeof getSchoolFixedPortal10And12Strength === "function") {
+      try {
         const st = getSchoolFixedPortal10And12Strength(u);
-        if (st && Number(st.c12 || 0) > 0) return Number(st.c12);
-      }
-    } catch (e) {}
+        if (st && st.hsc2 && Number(st.hsc2.grand || 0) > 0) return Number(st.hsc2.grand);
+      } catch (e) {}
+    }
     return Number(fallbackCount || 0);
   }
 
@@ -5079,21 +5074,16 @@
   }
 
   function getLive10thCountV1125(uNo, fallbackCount) {
+    if (typeof window.getPortalLiveExamStrengthV1126 === "function") {
+      return window.getPortalLiveExamStrengthV1126(uNo, "10", fallbackCount);
+    }
     const u = String(uNo || "").trim();
-    if (!u) return Number(fallbackCount || 0);
-    try {
-      if (typeof getDistrictAllSchoolsEnrollmentList === "function") {
-        const all = getDistrictAllSchoolsEnrollmentList() || [];
-        const row = all.find(r => String(r.uNo || "").trim() === u);
-        if (row && Number(row.c10Total || 0) > 0) return Number(row.c10Total);
-      }
-    } catch (e) {}
-    try {
-      if (typeof getSchoolFixedPortal10And12Strength === "function") {
+    if (u && typeof getSchoolFixedPortal10And12Strength === "function") {
+      try {
         const st = getSchoolFixedPortal10And12Strength(u);
-        if (st && Number(st.c10 || 0) > 0) return Number(st.c10);
-      }
-    } catch (e) {}
+        if (st && st.sslc && Number(st.sslc.grand || 0) > 0) return Number(st.sslc.grand);
+      } catch (e) {}
+    }
     return Number(fallbackCount || 0);
   }
 
@@ -5914,4 +5904,153 @@
   };
 
   setTimeout(() => { window.loadAdmin10thPracFromD1V1125(false); }, 2500);
+})();
+
+
+/* ============================================================================
+ * CEOSVG v11.26: UNIFIED LIVE PORTAL STRENGTH (ALL 4 CENTRE TABS) +
+ * DIRECT LIVE SYNC OF ALL 4 CENTRE LISTS INTO EBS FORM 3 & FORM 4 DROPDOWNS
+ * ============================================================================ */
+(function initCeosvgCentresLiveStrengthAndEbsDropdownSyncV1126() {
+  // 1. Authoritative Live Portal 10th / 12th Student Strength Lookup
+  window.getPortalLiveExamStrengthV1126 = function(uNo, classLevel, fallbackCount) {
+    const u = String(uNo || "").trim();
+    const is12 = String(classLevel) === "12";
+    if (!u) return Number(fallbackCount || 0);
+    try {
+      if (typeof getSchoolFixedPortal10And12Strength === "function") {
+        const st = getSchoolFixedPortal10And12Strength(u);
+        if (st) {
+          const val = is12 ? Number(st.hsc2 && st.hsc2.grand || 0) : Number(st.sslc && st.sslc.grand || 0);
+          if (val > 0) return val;
+        }
+      }
+    } catch (e) {}
+    // Direct fallback to schoolExtraDataStore[uNo] live classes / hssGroups
+    try {
+      const ext = (typeof schoolExtraDataStore !== "undefined" && schoolExtraDataStore) ? schoolExtraDataStore[u] : null;
+      if (ext) {
+        if (is12 && ext.hssGroups && Array.isArray(ext.hssGroups["12"]) && ext.hssGroups["12"].length) {
+          let sum12 = 0;
+          ext.hssGroups["12"].forEach(gr => {
+            sum12 += Number(gr.tm_b || 0) + Number(gr.tm_g || 0) + Number(gr.em_b || 0) + Number(gr.em_g || 0);
+          });
+          if (sum12 > 0) return sum12;
+        }
+        const cls = ext.students && ext.students[is12 ? "12" : "10"];
+        if (cls && typeof cls === "object") {
+          const tot = Number(cls.tm_b || 0) + Number(cls.tm_g || 0) + Number(cls.em_b || 0) + Number(cls.em_g || 0);
+          if (tot > 0) return tot;
+          const bg = Number(cls.boys || 0) + Number(cls.girls || 0);
+          if (bg > 0) return bg;
+          if (Number(cls.total || 0) > 0) return Number(cls.total);
+        }
+      }
+    } catch (e) {}
+    return Number(fallbackCount || 0);
+  };
+
+  // 2. Sync ALL 4 Live Uploaded Exam Centre Lists directly into EBS Form 3 & Form 4 Dropdowns
+  function formatCentreOptionV1126(c, includeZone) {
+    if (!c) return "";
+    const code = String(c.centreCode || c.centreNo || "").trim();
+    const zone = (includeZone && c.zone) ? (String(c.zone).trim().toUpperCase() + "-") : "";
+    const name = String(c.hostNameEn || c.centreName || c.hostNameTa || "").trim();
+    const uNo = String(c.hostUNo || c.uNo || "").trim();
+    if (!code && !name) return "";
+    return `${zone}${code}${code && name ? " - " : ""}${name}${uNo ? " (U.NO:" + uNo + ")" : ""}`.trim();
+  }
+
+  window.syncAll4LiveCentresToEbsDropdownsV1126 = function() {
+    try {
+      const dd = (typeof EBS_DROPDOWN_DATA === "object" && EBS_DROPDOWN_DATA) ? EBS_DROPDOWN_DATA : null;
+
+      // (A) 10th Public Exam Centres -> EBS_DROPDOWN_DATA.sslcExamCentres
+      const d10 = window._ceosvgDcs10LiveDataV1119;
+      if (d10 && Array.isArray(d10.centres) && d10.centres.length > 0 && dd) {
+        const list10 = Array.from(new Set(d10.centres.map(c => formatCentreOptionV1126(c, false)).filter(Boolean)));
+        if (list10.length) dd.sslcExamCentres = list10;
+      }
+
+      // (B) 12th Public Exam Centres -> EBS_DROPDOWN_DATA.hseExamCentres
+      const d12 = window._ceosvgDcs12LiveDataV1122;
+      if (d12 && Array.isArray(d12.centres) && d12.centres.length > 0 && dd) {
+        const list12 = Array.from(new Set(d12.centres.map(c => formatCentreOptionV1126(c, false)).filter(Boolean)));
+        if (list12.length) dd.hseExamCentres = list12;
+      }
+
+      // (C) 10th Science Practical Centres -> EBS_DROPDOWN_DATA.practicalCentres10 + CEOSVG_PRACTICAL_CENTRES_10_V1
+      const p10 = window._ceosvgPrac10LiveDataV1125;
+      if (p10 && Array.isArray(p10.centres) && p10.centres.length > 0) {
+        const listP10 = Array.from(new Set(p10.centres.map(c => formatCentreOptionV1126(c, false)).filter(Boolean)));
+        if (listP10.length) {
+          if (dd) dd.practicalCentres10 = listP10;
+          if (typeof safeSetStorage === "function") safeSetStorage("CEOSVG_PRACTICAL_CENTRES_10_V1", listP10, true);
+        }
+      }
+
+      // (D) 12th Practical Centres -> EBS_DROPDOWN_DATA.practicalCentres12 + CEOSVG_PRACTICAL_CENTRES_12_V1
+      const p12 = window._ceosvgPrac12LiveDataV1124;
+      if (p12 && Array.isArray(p12.centres) && p12.centres.length > 0) {
+        const listP12 = Array.from(new Set(p12.centres.map(c => formatCentreOptionV1126(c, true)).filter(Boolean)));
+        if (listP12.length) {
+          if (dd) dd.practicalCentres12 = listP12;
+          if (typeof safeSetStorage === "function") safeSetStorage("CEOSVG_PRACTICAL_CENTRES_12_V1", listP12, true);
+        }
+      }
+
+      if (dd && typeof safeSetStorage === "function") {
+        safeSetStorage("CEOSVG_EBS_DROPDOWN_LIVE_V5", dd, true);
+      }
+    } catch (e) {}
+  };
+
+  // Override practical centre dropdown getters so EBS Form 3 & 4 ALWAYS read the live uploaded lists first!
+  window.getUpdatedPracticalCentres10List = function() {
+    const p10 = window._ceosvgPrac10LiveDataV1125;
+    if (p10 && Array.isArray(p10.centres) && p10.centres.length > 0) {
+      return Array.from(new Set(p10.centres.map(c => formatCentreOptionV1126(c, false)).filter(Boolean)));
+    }
+    const saved = (typeof safeGetStorage === "function") ? safeGetStorage("CEOSVG_PRACTICAL_CENTRES_10_V1", null) : null;
+    if (Array.isArray(saved) && saved.length > 0) return saved.slice();
+    return (typeof EBS_DROPDOWN_DATA === "object" && Array.isArray(EBS_DROPDOWN_DATA.practicalCentres10)) ? EBS_DROPDOWN_DATA.practicalCentres10.slice() : [];
+  };
+
+  window.getUpdatedPracticalCentres12List = function() {
+    const p12 = window._ceosvgPrac12LiveDataV1124;
+    if (p12 && Array.isArray(p12.centres) && p12.centres.length > 0) {
+      return Array.from(new Set(p12.centres.map(c => formatCentreOptionV1126(c, true)).filter(Boolean)));
+    }
+    const saved = (typeof safeGetStorage === "function") ? safeGetStorage("CEOSVG_PRACTICAL_CENTRES_12_V1", null) : null;
+    if (Array.isArray(saved) && saved.length > 0) return saved.slice();
+    return (typeof EBS_DROPDOWN_DATA === "object" && Array.isArray(EBS_DROPDOWN_DATA.practicalCentres12)) ? EBS_DROPDOWN_DATA.practicalCentres12.slice() : [];
+  };
+
+  // Also ensure legacy syncAllPortalCentreDropdownsFromManagers delegates to our 4-list sync
+  window.syncAllPortalCentreDropdownsFromManagers = function() {
+    window.syncAll4LiveCentresToEbsDropdownsV1126();
+  };
+
+  // Wrap tab switcher to always invalidate enrollment cache & refresh live Portal strength + EBS dropdowns
+  const _origTab26 = window.switchAdminDcsTabV1122;
+  window.switchAdminDcsTabV1122 = function(tab) {
+    window._ebsLiveEnrollMapCacheV1118 = null;
+    window.syncAll4LiveCentresToEbsDropdownsV1126();
+    if (typeof _origTab26 === "function") _origTab26(tab);
+  };
+
+  // Re-sync EBS dropdowns & refresh active centre tab after D1 finishes hydrating live student counts
+  [3200, 6500, 11000].forEach(delay => {
+    setTimeout(() => {
+      window._ebsLiveEnrollMapCacheV1118 = null;
+      window.syncAll4LiveCentresToEbsDropdownsV1126();
+      const pane = document.getElementById("admPaneCentres");
+      if (pane && pane.style.display !== "none") {
+        if (document.getElementById("admDcs10PaneWrapV1122")?.style.display !== "none" && typeof window.renderAdmin10thDcsMappingPanelV1119 === "function") window.renderAdmin10thDcsMappingPanelV1119();
+        if (document.getElementById("admDcs12PaneWrapV1122")?.style.display !== "none" && typeof window.renderAdmin12thDcsMappingPanelV1122 === "function") window.renderAdmin12thDcsMappingPanelV1122();
+        if (document.getElementById("admDcs10PracPaneWrapV1125")?.style.display !== "none" && typeof window.renderAdmin10thPracPanelV1125 === "function") window.renderAdmin10thPracPanelV1125();
+        if (document.getElementById("admDcs12PracPaneWrapV1124")?.style.display !== "none" && typeof window.renderAdmin12thPracPanelV1124 === "function") window.renderAdmin12thPracPanelV1124();
+      }
+    }, delay);
+  });
 })();
