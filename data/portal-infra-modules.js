@@ -2300,7 +2300,7 @@
 })();
 
 // ============================================================================
-// v11.19: 1-CLICK LIVE CLOUDFLARE D1 REFRESH FOR INFRA & MAINTENANCE NEEDS
+// v11.20: 1-CLICK LIVE CLOUDFLARE D1 REFRESH FOR INFRA & MAINTENANCE NEEDS
 // ============================================================================
 (function() {
   window.refreshInfraAndMaintFromD1V1117 = async function(btnEl) {
@@ -2355,7 +2355,7 @@
 })();
 
 // ============================================================================
-// v11.19: 10th SSLC DCS PDF (TEXT + AUTO-OCR) & EXCEL UPLOAD + SCHOOL LINKING
+// v11.20: 10th SSLC DCS PDF (TEXT + AUTO-OCR) & EXCEL UPLOAD + SCHOOL LINKING
 // ============================================================================
 (function() {
   const DCS10_CLOUD_PATH = "ceosvg_live/stores/CEOSVG_DCS_10TH_MAPPING_V1";
@@ -2635,10 +2635,37 @@
         const buf = await file.arrayBuffer();
         const wb = XLSX.read(new Uint8Array(buf), { type: "array" });
         const mat = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
-        // Support tabular DCS Excel (Centre Code, Centre Name, DGE School Code, School Name, Count)
+        // Support clean tabular DCS Excel (Centre Code, Centre Name, DGE School Code, School Name, Count)
         const cMap = {};
         let curCode = "", curName = "";
-        mat.forEach(row => {
+        let hdrRow = -1, iCC = -1, iCN = -1, iDGE = -1, iSN = -1, iCnt = -1;
+        for (let r = 0; r < Math.min(mat.length, 10); r++) {
+          const low = (mat[r] || []).map(x => String(x || "").trim().toLowerCase());
+          if (low.some(x => x.includes("dge") || x.includes("school code")) && low.some(x => x.includes("centre"))) {
+            hdrRow = r;
+            iCC = low.findIndex(x => x.includes("centre") && x.includes("code"));
+            iCN = low.findIndex(x => x.includes("centre") && x.includes("name"));
+            iDGE = low.findIndex(x => x.includes("dge") || x.includes("school code"));
+            iSN = low.findIndex(x => x.includes("school") && x.includes("name"));
+            iCnt = low.findIndex(x => x.includes("count") || x.includes("மாணவர்"));
+            break;
+          }
+        }
+        mat.forEach((row, rIdx) => {
+          if (hdrRow !== -1 && rIdx <= hdrRow) return;
+          if (hdrRow !== -1 && iCC !== -1 && iDGE !== -1) {
+            const c6 = String(row[iCC] || "").trim().replace(/[^0-9]/g, "");
+            const cname = iCN !== -1 ? String(row[iCN] || "").trim() : ("Centre " + c6);
+            const dge = String(row[iDGE] || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+            const sname = iSN !== -1 ? String(row[iSN] || "").trim() : "";
+            const cnt = iCnt !== -1 ? (parseInt(String(row[iCnt] || "0"), 10) || 0) : 0;
+            if (!c6 || !dge) return;
+            if (!cMap[c6]) cMap[c6] = { centreCode: c6, centreName: cname || ("Centre " + c6), schools: [] };
+            if (!cMap[c6].schools.some(s => s.dgeCode === dge)) {
+              cMap[c6].schools.push({ dgeCode: dge, schoolName: sname, count: cnt });
+            }
+            return;
+          }
           const joined = row.map(x => String(x || "").trim()).join(" ");
           const mC = joined.match(/Centre\s*Code\s*[:\-]?\s*(\d{6})\s*Centre\s*Name\s*[:\-]?\s*(.+)/i);
           if (mC) { curCode = mC[1]; curName = mC[2].trim(); if (!cMap[curCode]) cMap[curCode] = { centreCode: curCode, centreName: curName, schools: [] }; return; }
@@ -2651,7 +2678,7 @@
             const cnt = nums.length ? nums[nums.length - 1] : 0;
             const dge = mD[1].toUpperCase();
             if (!cMap[c6].schools.some(s => s.dgeCode === dge)) {
-              cMap[c6].schools.push({ dgeCode: dge, schoolName: String(row[2] || row[3] || "").trim(), count: cnt });
+              cMap[c6].schools.push({ dgeCode: dge, schoolName: String(row[4] || row[3] || row[2] || "").trim(), count: cnt });
             }
           }
         });
@@ -2693,7 +2720,12 @@
         // Scanned / Image-based PDF -> Automatic high-DPI OCR using Tesseract.js!
         setSt(`🔍 Scanned PDF (${numPages} பக்கங்கள்) கண்டறியப்பட்டது — OCR இயந்திரம் ஏற்றப்படுகிறது...`);
         await loadExtScriptOnceV1119("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js", () => typeof window.Tesseract !== "undefined");
-        const worker = await window.Tesseract.createWorker("eng");
+        const worker = await window.Tesseract.createWorker("eng", 1, {
+          workerPath: "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js",
+          corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@5/tesseract-core.wasm.js",
+          langPath: "https://tessdata.projectnaptha.com/4.0.0",
+          workerBlobURL: true
+        });
         combinedText = "";
         for (let p = 1; p <= numPages; p++) {
           setSt(`🔍 OCR பக்கம் ${p} / ${numPages} படிக்கப்படுகிறது... (தயவுசெய்து காத்திருக்கவும்)`);
@@ -2715,7 +2747,7 @@
       setSt(`✅ ${numPages} பக்கங்களும் படிக்கப்பட்டன — ${enriched.stats.totalCentres} தேர்வு மையங்கள், ${enriched.stats.matchedAttached}/${enriched.stats.totalAttached} இணைப்புப் பள்ளிகள் கண்டறியப்பட்டன!`);
       renderDcs10DraftPreviewV1119(enriched);
     } catch (err) {
-      if (prev) prev.innerHTML = `<div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:12px;border-radius:8px;font-weight:800;">⚠️ கோப்பைப் படிப்பதில் பிழை: ${escD(err && err.message || err)}</div>`;
+      if (prev) prev.innerHTML = `<div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:12px;border-radius:8px;font-weight:800;">⚠️ கோப்பைப் படிப்பதில் பிழை: ${escD((err && err.message) ? err.message : (typeof err === "string" ? err : "உலாவி OCR Worker தடைசெய்யப்பட்டுள்ளது — தயவுசெய்து Excel (.xlsx) கோப்பைப் பதிவேற்றவும்."))}</div>`;
     }
   };
 
