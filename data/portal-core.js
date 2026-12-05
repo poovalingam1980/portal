@@ -1,10 +1,10 @@
 // ============================================================================
-// CEOSVG PORTAL CORE ENGINE (v11.14)
+// CEOSVG PORTAL CORE ENGINE (v11.15)
 // ============================================================================
 
 
 // --- [Extracted Script Block #8] ---
-// v11.14: DEFAULT_DIVISIONS moved to data/portal-assets.js
+// v11.15: DEFAULT_DIVISIONS moved to data/portal-assets.js
 const DEFAULT_CIRCULARS = [];
 const LEGACY_REMOVED_CIRCULAR_IDS = new Set(["CIR-1", "CIR-2", "CIR-3", "CIR-4"]);
 let masterSchools = (typeof INITIAL_MASTER_SCHOOLS !== "undefined" && Array.isArray(INITIAL_MASTER_SCHOOLS))
@@ -400,7 +400,7 @@ function deepMergeSchoolExtraPreserveOtp(existingExt, incomingExt, uNo) {
       });
       merged.ebs2026.f1 = mergedF1;
     }
-    // v11.14: Deep-merge staffProfiles per EMIS ID so richer/edited teacher profiles are never wiped
+    // v11.15: Deep-merge staffProfiles per EMIS ID so richer/edited teacher profiles are never wiped
     if (exEbs.staffProfiles || incEbs.staffProfiles) {
       const exSp = (exEbs.staffProfiles && typeof exEbs.staffProfiles === "object") ? exEbs.staffProfiles : {};
       const incSp = (incEbs.staffProfiles && typeof incEbs.staffProfiles === "object") ? incEbs.staffProfiles : {};
@@ -421,7 +421,7 @@ function deepMergeSchoolExtraPreserveOtp(existingExt, incomingExt, uNo) {
       });
       merged.ebs2026.staffProfiles = mergedSp;
     }
-    // v11.14: Union addedStaff arrays by staffId/emisId so newly added teachers are never lost
+    // v11.15: Union addedStaff arrays by staffId/emisId so newly added teachers are never lost
     if (Array.isArray(exEbs.addedStaff) || Array.isArray(incEbs.addedStaff)) {
       const byId = new Map();
       (Array.isArray(exEbs.addedStaff) ? exEbs.addedStaff : []).forEach(s => {
@@ -451,7 +451,7 @@ function deepMergeSchoolExtraPreserveOtp(existingExt, incomingExt, uNo) {
     }
     const exProfiles = (exEbs.staffProfiles && typeof exEbs.staffProfiles === "object") ? exEbs.staffProfiles : {};
     const incProfiles = (incEbs.staffProfiles && typeof incEbs.staffProfiles === "object") ? incEbs.staffProfiles : {};
-    // v11.14 Fix: Timestamp-ordered deletedAtMap vs restoredAtMap so re-deleting a previously restored duplicate staff ALWAYS wins!
+    // v11.15 Fix: Timestamp-ordered deletedAtMap vs restoredAtMap so re-deleting a previously restored duplicate staff ALWAYS wins!
     const delAtMerged = Object.assign({}, (exEbs.deletedAtMap && typeof exEbs.deletedAtMap === "object") ? exEbs.deletedAtMap : {});
     if (incEbs.deletedAtMap && typeof incEbs.deletedAtMap === "object") {
       Object.entries(incEbs.deletedAtMap).forEach(([k, v]) => {
@@ -728,7 +728,7 @@ function isUserActivelyEnteringOtpOrEditing() {
     if (ebsModal && ebsModal.classList.contains("active")) return true;
     const schOtpBox = document.getElementById("schProfileContactOtpBox");
     if (schOtpBox && schOtpBox.style.display && schOtpBox.style.display !== "none") return true;
-    // v11.14 Fix: Never interrupt user while actively typing/selecting in ANY School or Admin form input (fixes U.No 268 Model School form refresh!)
+    // v11.15 Fix: Never interrupt user while actively typing/selecting in ANY School or Admin form input (fixes U.No 268 Model School form refresh!)
     const _aeV1031 = document.activeElement;
     if (_aeV1031 && _aeV1031.tagName) {
       const _tagV1031 = _aeV1031.tagName.toUpperCase();
@@ -1397,7 +1397,7 @@ const savedSchools = safeGetStorage("CEOSVG_MASTER_SCHOOLS", null);
 if (Array.isArray(savedSchools) && savedSchools.length > 0) {
 mergeSchoolsIntoMasterList(savedSchools, true);
 }
-// v11.14: Permanently remove DEMO SCHOOL (U.No 999 / UDISE 33239999999) from masterSchools
+// v11.15: Permanently remove DEMO SCHOOL (U.No 999 / UDISE 33239999999) from masterSchools
 masterSchools = masterSchools.filter(s => s && String(s.uNo || "").trim() !== "999" && String(s.udiseNo || "").trim() !== "33239999999");
 safeSetStorage("CEOSVG_MASTER_SCHOOLS", masterSchools, true);
 try { autoRegisterDivisionsFromSchools(); } catch (e) {}
@@ -3837,7 +3837,7 @@ if (ov && (ov.deleted || (ov.uNo && String(ov.uNo).trim() !== uNo))) {
 remSet.add(String(k).trim());
 }
 });
-// v11.14 Fix: Also honor global CEOSVG_EMIS_DELETED_MAP_V1 tombstones & purge stale addedStaff entries
+// v11.15 Fix: Also honor global CEOSVG_EMIS_DELETED_MAP_V1 tombstones & purge stale addedStaff entries
 try {
   const restoredSet = new Set(
     (extra.ebs2026 && Array.isArray(extra.ebs2026.restoredStaffIds))
@@ -3853,7 +3853,7 @@ try {
       remSet.add(sidK);
     }
   });
-  // v11.14 Safeguard: NEVER delete staff explicitly re-added by the school (restoredStaffIds), even if an older APPROVED delete request exists!
+  // v11.15 Safeguard: NEVER delete staff explicitly re-added by the school (restoredStaffIds), even if an older APPROVED delete request exists!
   restoredSet.forEach(rk => remSet.delete(rk));
   if (extra.ebs2026 && Array.isArray(extra.ebs2026.addedStaff) && remSet.size > 0) {
     extra.ebs2026.addedStaff = extra.ebs2026.addedStaff.filter(st => {
@@ -5136,7 +5136,7 @@ function renderSchoolStudentDashboardTables(s) {
   const btnSave = document.getElementById("btnSaveSchDashStudentEdit");
   const btnCancel = document.getElementById("btnCancelSchDashStudentEdit");
   const statusBadge = document.getElementById("schDashStudentEditStatusBadge");
-  // v11.14: Student Strength is strictly Admin-EMIS managed (Read-Only for schools)
+  // v11.15: Student Strength is strictly Admin-EMIS managed (Read-Only for schools)
   _schDashStudentEditMode = false;
   if (btnEdit) btnEdit.style.display = "none";
   if (btnSave) btnSave.style.display = "none";
@@ -5847,7 +5847,9 @@ _setV1113("needSciLabHs", n.sciLabHs || 0);
 _setV1113("needSciLabHss", n.sciLabHss || 0);
 _setV1113("needBoysToilet", n.boysToilet || 0);
 _setV1113("needGirlsToilet", n.girlsToilet || 0);
-_setV1113("needDrinkingWater", n.drinkingWater || "இல்லை (Sufficient)");
+_setV1113("needWaterBorewell", n.waterBorewell || 0);
+_setV1113("needWaterRo", n.waterRo || 0);
+_setV1113("needWaterOthers", n.waterOthers || 0);
 _setV1113("needCompoundWall", n.compoundWall || 0);
 _setV1113("needDesks", n.desks || 0);
 _setV1113("needSmartBoard", n.smartBoard || 0);
@@ -5855,15 +5857,24 @@ _setV1113("needCctvCamera", n.cctvCamera || 0);
 _setV1113("needTeachers", n.teachers || 0);
 _setV1113("needRemarks", n.remarks || "");
 const mn = (extra && extra.maintenanceNeeds) ? extra.maintenanceNeeds : {};
-_setV1113("maintClassroomRepair", mn.classroomRepair || 0);
-_setV1113("maintToiletRepair", mn.toiletRepair || 0);
-_setV1113("maintWaterMotorRepair", mn.waterMotorRepair || "இல்லை");
-_setV1113("maintElectricalRepair", mn.electricalRepair || 0);
-_setV1113("maintDoorWindowBoard", mn.doorWindowBoard || 0);
-_setV1113("maintWallGateRepair", mn.wallGateRepair || "இல்லை");
-_setV1113("maintPaintingNeeded", mn.paintingNeeded || "இல்லை");
+_setV1113("maintClassroomMajor", mn.classroomMajor || 0);
+_setV1113("maintClassroomMinor", mn.classroomMinor || 0);
+_setV1113("maintBoysToiletMajor", mn.boysToiletMajor || 0);
+_setV1113("maintBoysToiletMinor", mn.boysToiletMinor || 0);
+_setV1113("maintGirlsToiletMajor", mn.girlsToiletMajor || 0);
+_setV1113("maintGirlsToiletMinor", mn.girlsToiletMinor || 0);
+_setV1113("maintCwsnToiletMajor", mn.cwsnToiletMajor || 0);
+_setV1113("maintCwsnToiletMinor", mn.cwsnToiletMinor || 0);
+_setV1113("maintSciLabHsMajor", mn.sciLabHsMajor || 0);
+_setV1113("maintSciLabHsMinor", mn.sciLabHsMinor || 0);
+_setV1113("maintSciLabHssMajor", mn.sciLabHssMajor || 0);
+_setV1113("maintSciLabHssMinor", mn.sciLabHssMinor || 0);
+_setV1113("maintWaterBorewell", mn.waterBorewell || 0);
+_setV1113("maintWaterRo", mn.waterRo || 0);
+_setV1113("maintWaterOthers", mn.waterOthers || 0);
 _setV1113("maintEstimatedCost", mn.estimatedCost || 0);
 _setV1113("maintRemarks", mn.remarks || "");
+if (typeof window.updateSchMaintTotalsV1115 === "function") window.updateSchMaintTotalsV1115();
 if (typeof renderSchoolCircularsAndNotifications === "function") {
 renderSchoolCircularsAndNotifications(s);
 }
@@ -6116,7 +6127,7 @@ extra.updatedAt = new Date().toISOString();
 districtFlattenedStaffCache = null;
 window._activeSyncTargetUNo = uNo;
 safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore);
-// v11.14 Fix: Also sync newly added/edited staff to ebs_2026_27/{uNo} & school_extra/{uNo} in Cloudflare D1!
+// v11.15 Fix: Also sync newly added/edited staff to ebs_2026_27/{uNo} & school_extra/{uNo} in Cloudflare D1!
 if (typeof saveSchoolEbs2026Data === "function") {
   try { saveSchoolEbs2026Data(false, uNo); } catch (e) {}
 }
@@ -6269,7 +6280,10 @@ async function saveSchoolNeedsData(event) {
     sciLabHss: Math.max(0, Number(document.getElementById("needSciLabHss")?.value || 0)),
     boysToilet: Math.max(0, Number(document.getElementById("needBoysToilet")?.value || 0)),
     girlsToilet: Math.max(0, Number(document.getElementById("needGirlsToilet")?.value || 0)),
-    drinkingWater: document.getElementById("needDrinkingWater")?.value || "இல்லை (Sufficient)",
+    waterBorewell: Math.max(0, Number(document.getElementById("needWaterBorewell")?.value || 0)),
+    waterRo: Math.max(0, Number(document.getElementById("needWaterRo")?.value || 0)),
+    waterOthers: Math.max(0, Number(document.getElementById("needWaterOthers")?.value || 0)),
+    drinkingWater: (Number(document.getElementById("needWaterBorewell")?.value || 0) + Number(document.getElementById("needWaterRo")?.value || 0) + Number(document.getElementById("needWaterOthers")?.value || 0)) > 0 ? "தேவை (Required)" : "இல்லை (Sufficient)",
     compoundWall: Math.max(0, Number(document.getElementById("needCompoundWall")?.value || 0)),
     desks: Math.max(0, Number(document.getElementById("needDesks")?.value || 0)),
     smartBoard: Math.max(0, Number(document.getElementById("needSmartBoard")?.value || 0)),
@@ -6457,7 +6471,7 @@ async function handleAdminLoginSubmit(event) {
       if (err) err.innerHTML = officeAuthRes.errorHtml;
       return;
     }
-    // v11.14 Fix: Clear stale school token & mint fresh Officer Worker token BEFORE opening Admin Portal
+    // v11.15 Fix: Clear stale school token & mint fresh Officer Worker token BEFORE opening Admin Portal
     try { if (window.__ceosvgD1CollCacheV982) window.__ceosvgD1CollCacheV982.clear(); } catch (e) {}
     if (typeof window.refreshWorkerSessionTokenV88 === "function") {
       try { await window.refreshWorkerSessionTokenV88("officer", "ALL", true); } catch (e) {}
@@ -6470,14 +6484,14 @@ async function handleAdminLoginSubmit(event) {
     }
     activeAdminOfficerSession = null;
     safeSetStorage("CEOSVG_ACTIVE_OFFICER_USER", null, true);
-    // v11.14 Fix: Clear stale school token & mint fresh Super Admin Worker token BEFORE opening Admin Portal
+    // v11.15 Fix: Clear stale school token & mint fresh Super Admin Worker token BEFORE opening Admin Portal
     try { if (window.__ceosvgD1CollCacheV982) window.__ceosvgD1CollCacheV982.clear(); } catch (e) {}
     if (typeof window.refreshWorkerSessionTokenV88 === "function") {
       try { await window.refreshWorkerSessionTokenV88("superadmin", "ALL", true); } catch (e) {}
     }
     openAdminPortal();
   }
-  // v11.14 Speed Fix: Defer heavy 282-school EMIS/EBS bulk hydration until Admin opens an EMIS/EBS/Staff tab (keeps Admin Home instant!)
+  // v11.15 Speed Fix: Defer heavy 282-school EMIS/EBS bulk hydration until Admin opens an EMIS/EBS/Staff tab (keeps Admin Home instant!)
 }
 function openAdminPortal(isRestoringSession) {
 sanitizeAllPortalStores();
@@ -9734,7 +9748,7 @@ await Promise.all([
   const _dirtySecsSnap = _dirtySecsMap[targetUNo] ? Array.from(_dirtySecsMap[targetUNo]) : [];
   if (_dirtySecsMap[targetUNo]) _dirtySecsMap[targetUNo].clear();
   const _raPath = `ceosvg_live/exam_result_analysis_by_uno/${uEnc}`;
-  // v11.14 Shield #1: School Login Mark Entry Section-Level Atomic Merge via /__d1/ra_merge_section
+  // v11.15 Shield #1: School Login Mark Entry Section-Level Atomic Merge via /__d1/ra_merge_section
   const _isSchoolOnlyMode = !(document.body && document.body.classList.contains("admin-mode"));
   if (_isSchoolOnlyMode && !window._raBypassCloudUnionMergeStd && _dirtyTermsSnap.length === 1 && _dirtySecsSnap.length === 1) {
     const _onlyTk = _dirtyTermsSnap[0];
@@ -9786,7 +9800,7 @@ await Promise.all([
     if (_prevResp && _prevResp.ok) {
       const _prevPkt = await _prevResp.json().catch(() => null);
       if (_prevPkt && typeof _prevPkt === "object") {
-        // v11.14 Guard: Normalize legacy classMaster/classMaster12 keys if present
+        // v11.15 Guard: Normalize legacy classMaster/classMaster12 keys if present
         if (!_prevPkt.cm10 && _prevPkt.classMaster) _prevPkt.cm10 = _prevPkt.classMaster;
         if (!_prevPkt.cm12 && _prevPkt.classMaster12) _prevPkt.cm12 = _prevPkt.classMaster12;
         if (_bypassDeleteStd) {
@@ -10936,7 +10950,7 @@ async function sendToAppsScript(payload) {
       }
     }
   } catch (corsErr) {
-    // v11.14: Never fire a duplicate no-cors POST for EBS actions on AbortError/timeout (prevents concurrent Sheet race conditions)
+    // v11.15: Never fire a duplicate no-cors POST for EBS actions on AbortError/timeout (prevents concurrent Sheet race conditions)
     const errName = String((corsErr && corsErr.name) || "");
     const errMsg = String((corsErr && corsErr.message) || corsErr || "");
     if (isEbsAction && (errName === "AbortError" || /abort|timeout/i.test(errMsg))) {
@@ -16990,7 +17004,7 @@ function resolveAdminDeleteRequest(reqId, decision, rejectNote) {
       if (sid && !extraFrom.ebs2026.removedStaffIds.includes(sid)) {
         extraFrom.ebs2026.removedStaffIds.push(sid);
       }
-      // v11.14 Fix: Clear restoredStaffIds & record deletedAtMap timestamp so re-deleted staff NEVER come back!
+      // v11.15 Fix: Clear restoredStaffIds & record deletedAtMap timestamp so re-deleted staff NEVER come back!
       if (Array.isArray(extraFrom.ebs2026.restoredStaffIds)) {
         extraFrom.ebs2026.restoredStaffIds = extraFrom.ebs2026.restoredStaffIds.filter(x => String(x).trim() !== sid);
       }
@@ -17075,7 +17089,7 @@ function resolveAdminDeleteRequest(reqId, decision, rejectNote) {
   window._activeSyncTargetUNo = fromUNo;
   safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore);
   safeSetStorage("CEOSVG_DELETE_REQUESTS", staffDeleteRequests);
-  // v11.14 Speed Fix: Update visible Delete Request list immediately (< 50ms) and defer heavy 7,081-staff district rebuilds
+  // v11.15 Speed Fix: Update visible Delete Request list immediately (< 50ms) and defer heavy 7,081-staff district rebuilds
   renderAdminDeleteRequestsTable();
   if (typeof renderAdminEbsDeleteReqsBox === "function") renderAdminEbsDeleteReqsBox();
   if (activeSchoolSession && typeof renderSchoolEbsModule === "function") renderSchoolEbsModule();
@@ -17130,7 +17144,7 @@ function exportDeleteRequestsCsv() {
 const SAMPLE_DISTRICT_INFRA_NEEDS_SEED = {};
 function hasAnyInfraNeed(n) {
 if (!n || typeof n !== "object") return false;
-const waterNeed = String(n.drinkingWater || "").includes("தேவை") || String(n.drinkingWater || "").toLowerCase().includes("required");
+const waterNeed = (Number(n.waterBorewell || 0) + Number(n.waterRo || 0) + Number(n.waterOthers || 0)) > 0 || String(n.drinkingWater || "").includes("தேவை") || String(n.drinkingWater || "").toLowerCase().includes("required");
 return (
 Number(n.classrooms || 0) > 0 ||
 Number(n.sciLabHs || 0) > 0 ||
@@ -17147,7 +17161,7 @@ Boolean(String(n.remarks || "").trim())
 );
 }
 function seedSampleDistrictInfraNeeds(forceOverwrite) {
-  // v11.14: Sample data seeding permanently disabled per CEO Admin requirement.
+  // v11.15: Sample data seeding permanently disabled per CEO Admin requirement.
   if (typeof window.purgeSampleInfraNeedsV1108 === "function") {
     window.purgeSampleInfraNeedsV1108(false);
   }
@@ -17162,8 +17176,11 @@ const sciLabHss = Number(n.sciLabHss || 0);
 const sciLab = sciLabHs + sciLabHss;
 const boysToilet = Number(n.boysToilet || 0);
 const girlsToilet = Number(n.girlsToilet || 0);
-const drinkingWater = String(n.drinkingWater || "இல்லை (Sufficient)");
-const waterNeeded = drinkingWater.includes("தேவை") || drinkingWater.toLowerCase().includes("required");
+const waterBorewell = Number(n.waterBorewell || 0);
+const waterRo = Number(n.waterRo || 0);
+const waterOthers = Number(n.waterOthers || 0);
+const drinkingWater = String(n.drinkingWater || ((waterBorewell + waterRo + waterOthers) > 0 ? "தேவை (Required)" : "இல்லை (Sufficient)"));
+const waterNeeded = (waterBorewell + waterRo + waterOthers) > 0 || drinkingWater.includes("தேவை") || drinkingWater.toLowerCase().includes("required");
 const compoundWall = Number(n.compoundWall || 0);
 const desks = Number(n.desks || 0);
 const smartBoard = Number(n.smartBoard || 0);
@@ -17188,6 +17205,9 @@ sciLabHss,
 sciLab,
 boysToilet,
 girlsToilet,
+waterBorewell,
+waterRo,
+waterOthers,
 drinkingWater,
 waterNeeded,
 compoundWall,
@@ -17244,7 +17264,7 @@ const allRecords = getGovtInfraSchoolsV1106().map(s => buildSchoolInfraNeedRecor
 const totalSchools = allRecords.length;
 let totNeedSchools = 0, totAvailClassrooms = 0, totClassrooms = 0, totClassSch = 0, totLabHs = 0, totLabHsSch = 0, totLabHss = 0, totLabHssSch = 0, totLabs = 0, totLabSch = 0;
 let totBoysT = 0, totBoysTSch = 0, totGirlsT = 0, totGirlsTSch = 0;
-let totWaterSch = 0, totWall = 0, totWallSch = 0, totDesks = 0, totSmartBoard = 0, totCctv = 0, totTeachers = 0;
+let totWaterSch = 0, totWatBore = 0, totWatRo = 0, totWatOth = 0, totWall = 0, totWallSch = 0, totDesks = 0, totSmartBoard = 0, totCctv = 0, totTeachers = 0;
 allRecords.forEach(r => {
 if (r.hasNeed) totNeedSchools++;
 totAvailClassrooms += (r.availableClassrooms || 0);
@@ -17255,6 +17275,7 @@ if (r.sciLab > 0) { totLabs += r.sciLab; totLabSch++; }
 if (r.boysToilet > 0) { totBoysT += r.boysToilet; totBoysTSch++; }
 if (r.girlsToilet > 0) { totGirlsT += r.girlsToilet; totGirlsTSch++; }
 if (r.waterNeeded) totWaterSch++;
+totWatBore += (r.waterBorewell || 0); totWatRo += (r.waterRo || 0); totWatOth += (r.waterOthers || 0);
 if (r.compoundWall > 0) { totWall += r.compoundWall; totWallSch++; }
 totDesks += r.desks;
 totSmartBoard += (r.smartBoard || 0);
@@ -17278,7 +17299,7 @@ setTxt("infraStatBoysToilets", totBoysT.toLocaleString("en-IN"));
 setTxt("infraStatBoysToiletsSub", `${totBoysTSch} பள்ளிகளில் தேவை`);
 setTxt("infraStatGirlsToilets", totGirlsT.toLocaleString("en-IN"));
 setTxt("infraStatGirlsToiletsSub", `${totGirlsTSch} பள்ளிகளில் தேவை`);
-setTxt("infraStatWaterSchools", `${totWaterSch} பள்ளிகள்`);
+setTxt("infraStatWaterSchools", `${totWatBore} / ${totWatRo} / ${totWatOth}`);
 setTxt("infraStatCompoundWall", `${totWall.toLocaleString("en-IN")} மீ`);
 setTxt("infraStatCompoundWallSub", `${totWallSch} பள்ளிகளில் தேவை`);
 setTxt("infraStatDesksAndTeachers", `${totDesks.toLocaleString("en-IN")} / ${totTeachers}`);
@@ -17290,7 +17311,7 @@ if (!blockMap[b]) {
 blockMap[b] = {
 block: b, totalSchools: 0, needSchools: 0,
 availableClassrooms: 0, classrooms: 0, sciLab: 0, boysToilet: 0, girlsToilet: 0,
-waterSchools: 0, compoundWall: 0, desks: 0, smartBoard: 0, cctvCamera: 0, teachers: 0
+waterSchools: 0, waterBorewell: 0, waterRo: 0, waterOthers: 0, compoundWall: 0, desks: 0, smartBoard: 0, cctvCamera: 0, teachers: 0
 };
 }
 const bm = blockMap[b];
@@ -17304,6 +17325,7 @@ bm.sciLab += r.sciLab;
 bm.boysToilet += r.boysToilet;
 bm.girlsToilet += r.girlsToilet;
 if (r.waterNeeded) bm.waterSchools++;
+bm.waterBorewell += (r.waterBorewell || 0); bm.waterRo += (r.waterRo || 0); bm.waterOthers += (r.waterOthers || 0);
 bm.compoundWall += r.compoundWall;
 bm.desks += r.desks;
 bm.smartBoard += (r.smartBoard || 0);
@@ -17326,7 +17348,9 @@ blockTbody.innerHTML = blockRows.map((bm, idx) => `
           <td style="text-align:center; font-weight:800; color:${bm.sciLabHss > 0 ? '#0e7490' : '#94a3b8'};">${bm.sciLabHss}</td>
           <td style="text-align:center; font-weight:800; color:${bm.boysToilet > 0 ? '#15803d' : '#94a3b8'};">${bm.boysToilet}</td>
           <td style="text-align:center; font-weight:800; color:${bm.girlsToilet > 0 ? '#7e22ce' : '#94a3b8'};">${bm.girlsToilet}</td>
-          <td style="text-align:center; font-weight:800; color:${bm.waterSchools > 0 ? '#0e7490' : '#94a3b8'};">${bm.waterSchools}</td>
+          <td style="text-align:center; font-weight:800; color:${bm.waterBorewell > 0 ? '#0e7490' : '#94a3b8'};">${bm.waterBorewell}</td>
+          <td style="text-align:center; font-weight:800; color:${bm.waterRo > 0 ? '#0284c7' : '#94a3b8'};">${bm.waterRo}</td>
+          <td style="text-align:center; font-weight:800; color:${bm.waterOthers > 0 ? '#0369a1' : '#94a3b8'};">${bm.waterOthers}</td>
           <td style="text-align:center; font-weight:800; color:${bm.compoundWall > 0 ? '#b45309' : '#94a3b8'};">${bm.compoundWall}</td>
           <td style="text-align:center; font-weight:800; color:${bm.desks > 0 ? '#0f294a' : '#94a3b8'};">${bm.desks}</td>
           <td style="text-align:center; font-weight:800; color:${bm.smartBoard > 0 ? '#6d28d9' : '#94a3b8'};">${bm.smartBoard}</td>
@@ -17350,7 +17374,9 @@ blockTfoot.innerHTML = `
           <td style="text-align:center; color:#155e75;">${totLabHss}</td>
           <td style="text-align:center; color:#14532d;">${totBoysT}</td>
           <td style="text-align:center; color:#581c87;">${totGirlsT}</td>
-          <td style="text-align:center; color:#155e75;">${totWaterSch}</td>
+          <td style="text-align:center; color:#155e75;">${totWatBore}</td>
+          <td style="text-align:center; color:#0284c7;">${totWatRo}</td>
+          <td style="text-align:center; color:#0369a1;">${totWatOth}</td>
           <td style="text-align:center; color:#78350f;">${totWall} மீ</td>
           <td style="text-align:center; color:#0f294a;">${totDesks}</td>
           <td style="text-align:center; color:#6d28d9;">${totSmartBoard}</td>
@@ -17392,11 +17418,11 @@ const schTbody = document.getElementById("admInfraSchoolDetailedTbody");
 const schTfoot = document.getElementById("admInfraSchoolDetailedTfoot");
 if (!schTbody) return;
 if (filteredSchools.length === 0) {
-schTbody.innerHTML = `<tr><td colspan="18" style="text-align:center; padding:24px; color:#64748b; font-weight:800;">தேர்ந்தெடுக்கப்பட்ட வடிகட்டியில் அரசுப் பள்ளிகள் எதுவும் இல்லை. "அனைத்து 138 அரசுப் பள்ளிகளும்" என்பதைத் தேர்ந்தெடுத்துப் பார்க்கவும்.</td></tr>`;
+schTbody.innerHTML = `<tr><td colspan="20" style="text-align:center; padding:24px; color:#64748b; font-weight:800;">தேர்ந்தெடுக்கப்பட்ட வடிகட்டியில் அரசுப் பள்ளிகள் எதுவும் இல்லை. "அனைத்து 138 அரசுப் பள்ளிகளும்" என்பதைத் தேர்ந்தெடுத்துப் பார்க்கவும்.</td></tr>`;
 if (schTfoot) schTfoot.innerHTML = "";
 return;
 }
-let fAvail = 0, fClass = 0, fLabHs = 0, fLabHss = 0, fBoysT = 0, fGirlsT = 0, fWater = 0, fWall = 0, fDesks = 0, fSmart = 0, fCctv = 0, fTeach = 0;
+let fAvail = 0, fClass = 0, fLabHs = 0, fLabHss = 0, fBoysT = 0, fGirlsT = 0, fWatB = 0, fWatR = 0, fWatO = 0, fWall = 0, fDesks = 0, fSmart = 0, fCctv = 0, fTeach = 0;
 const dirtySet = window._infraDirtyUNosV1109 || new Set();
 const numStyle = "width:54px; padding:4px 3px; text-align:center; border:1px solid #cbd5e1; border-radius:6px; font-weight:800; font-size:0.84rem; background:#fff;";
 schTbody.innerHTML = filteredSchools.map((r, idx) => {
@@ -17406,7 +17432,9 @@ schTbody.innerHTML = filteredSchools.map((r, idx) => {
   fLabHss += (r.sciLabHss || 0);
   fBoysT += r.boysToilet;
   fGirlsT += r.girlsToilet;
-  if (r.waterNeeded) fWater++;
+  fWatB += (r.waterBorewell || 0);
+  fWatR += (r.waterRo || 0);
+  fWatO += (r.waterOthers || 0);
   fWall += r.compoundWall;
   fDesks += r.desks;
   fSmart += (r.smartBoard || 0);
@@ -17450,10 +17478,13 @@ schTbody.innerHTML = filteredSchools.map((r, idx) => {
         <input type="number" min="0" class="infra-xl-inp" data-col="5" data-field="girlsToilet" data-uno="${escAttr(r.uNo)}" value="${r.girlsToilet || 0}" onchange="window.onInfraInlineCellEditV1109(this)" onkeydown="window.onInfraInlineKeyNavV1109(event,this)" style="${numStyle} color:#7e22ce;">
       </td>
       <td style="text-align:center;">
-        <select class="infra-xl-inp" data-col="6" data-field="drinkingWater" data-uno="${escAttr(r.uNo)}" onchange="window.onInfraInlineCellEditV1109(this)" style="padding:4px 3px; border:1px solid #cbd5e1; border-radius:6px; font-weight:800; font-size:0.75rem; background:${r.waterNeeded ? '#fee2e2' : '#f0fdf4'}; color:${r.waterNeeded ? '#991b1b' : '#166534'};">
-          <option value="இல்லை (Sufficient)" ${!r.waterNeeded ? 'selected' : ''}>போதுமானது</option>
-          <option value="தேவை (Required)" ${r.waterNeeded ? 'selected' : ''}>🚰 தேவை</option>
-        </select>
+        <input type="number" min="0" class="infra-xl-inp" data-col="6" data-field="waterBorewell" data-uno="${escAttr(r.uNo)}" value="${r.waterBorewell || 0}" onchange="window.onInfraInlineCellEditV1109(this)" onkeydown="window.onInfraInlineKeyNavV1109(event,this)" style="${numStyle} color:#0e7490;">
+      </td>
+      <td style="text-align:center;">
+        <input type="number" min="0" class="infra-xl-inp" data-col="6b" data-field="waterRo" data-uno="${escAttr(r.uNo)}" value="${r.waterRo || 0}" onchange="window.onInfraInlineCellEditV1109(this)" onkeydown="window.onInfraInlineKeyNavV1109(event,this)" style="${numStyle} color:#0284c7;">
+      </td>
+      <td style="text-align:center;">
+        <input type="number" min="0" class="infra-xl-inp" data-col="6c" data-field="waterOthers" data-uno="${escAttr(r.uNo)}" value="${r.waterOthers || 0}" onchange="window.onInfraInlineCellEditV1109(this)" onkeydown="window.onInfraInlineKeyNavV1109(event,this)" style="${numStyle} color:#0369a1;">
       </td>
       <td style="text-align:center;">
         <input type="number" min="0" class="infra-xl-inp" data-col="7" data-field="compoundWall" data-uno="${escAttr(r.uNo)}" value="${r.compoundWall || 0}" onchange="window.onInfraInlineCellEditV1109(this)" onkeydown="window.onInfraInlineKeyNavV1109(event,this)" style="${numStyle} width:62px; color:#b45309;">
@@ -17489,7 +17520,9 @@ if (schTfoot) {
       <td style="text-align:center; color:#0e7490;">${fLabHss}</td>
       <td style="text-align:center; color:#14532d;">${fBoysT}</td>
       <td style="text-align:center; color:#581c87;">${fGirlsT}</td>
-      <td style="text-align:center; color:#991b1b;">${fWater} பள்ளிகள்</td>
+      <td style="text-align:center; color:#0e7490;">${fWatB}</td>
+      <td style="text-align:center; color:#0284c7;">${fWatR}</td>
+      <td style="text-align:center; color:#0369a1;">${fWatO}</td>
       <td style="text-align:center; color:#78350f;">${fWall} மீ</td>
       <td style="text-align:center; color:#0f294a;">${fDesks}</td>
       <td style="text-align:center; color:#6d28d9;">${fSmart}</td>
@@ -17522,7 +17555,9 @@ if (document.getElementById("admInfraSciLabHs")) document.getElementById("admInf
 if (document.getElementById("admInfraSciLabHss")) document.getElementById("admInfraSciLabHss").value = Number(n.sciLabHss || 0);
 document.getElementById("admInfraBoysToilet").value = Number(n.boysToilet || 0);
 document.getElementById("admInfraGirlsToilet").value = Number(n.girlsToilet || 0);
-document.getElementById("admInfraDrinkingWater").value = n.drinkingWater || "இல்லை (Sufficient)";
+if (document.getElementById("admInfraWaterBorewell")) document.getElementById("admInfraWaterBorewell").value = Number(n.waterBorewell || 0);
+if (document.getElementById("admInfraWaterRo")) document.getElementById("admInfraWaterRo").value = Number(n.waterRo || 0);
+if (document.getElementById("admInfraWaterOthers")) document.getElementById("admInfraWaterOthers").value = Number(n.waterOthers || 0);
 document.getElementById("admInfraCompoundWall").value = Number(n.compoundWall || 0);
 document.getElementById("admInfraDesks").value = Number(n.desks || 0);
 if (document.getElementById("admInfraSmartBoard")) document.getElementById("admInfraSmartBoard").value = Number(n.smartBoard || 0);
@@ -17546,7 +17581,10 @@ sciLabHs: Number(document.getElementById("admInfraSciLabHs")?.value || 0),
 sciLabHss: Number(document.getElementById("admInfraSciLabHss")?.value || 0),
 boysToilet: Number(document.getElementById("admInfraBoysToilet").value || 0),
 girlsToilet: Number(document.getElementById("admInfraGirlsToilet").value || 0),
-drinkingWater: document.getElementById("admInfraDrinkingWater").value,
+waterBorewell: Number(document.getElementById("admInfraWaterBorewell")?.value || 0),
+waterRo: Number(document.getElementById("admInfraWaterRo")?.value || 0),
+waterOthers: Number(document.getElementById("admInfraWaterOthers")?.value || 0),
+drinkingWater: (Number(document.getElementById("admInfraWaterBorewell")?.value || 0) + Number(document.getElementById("admInfraWaterRo")?.value || 0) + Number(document.getElementById("admInfraWaterOthers")?.value || 0)) > 0 ? "தேவை (Required)" : "இல்லை (Sufficient)",
 compoundWall: Number(document.getElementById("admInfraCompoundWall").value || 0),
 desks: Number(document.getElementById("admInfraDesks").value || 0),
 smartBoard: Number(document.getElementById("admInfraSmartBoard")?.value || 0),
@@ -17569,7 +17607,7 @@ const blockMap = {};
 allRecords.forEach(r => {
 const b = r.block || "Other";
 if (!blockMap[b]) {
-blockMap[b] = { block: b, totalSchools: 0, needSchools: 0, availableClassrooms: 0, classrooms: 0, sciLabHs: 0, sciLabHss: 0, sciLab: 0, boysToilet: 0, girlsToilet: 0, waterSchools: 0, compoundWall: 0, desks: 0, smartBoard: 0, cctvCamera: 0, teachers: 0 };
+blockMap[b] = { block: b, totalSchools: 0, needSchools: 0, availableClassrooms: 0, classrooms: 0, sciLabHs: 0, sciLabHss: 0, sciLab: 0, boysToilet: 0, girlsToilet: 0, waterSchools: 0, waterBorewell: 0, waterRo: 0, waterOthers: 0, compoundWall: 0, desks: 0, smartBoard: 0, cctvCamera: 0, teachers: 0 };
 }
 const bm = blockMap[b];
 bm.totalSchools++;
@@ -17582,6 +17620,7 @@ bm.sciLab += r.sciLab;
 bm.boysToilet += r.boysToilet;
 bm.girlsToilet += r.girlsToilet;
 if (r.waterNeeded) bm.waterSchools++;
+bm.waterBorewell += (r.waterBorewell || 0); bm.waterRo += (r.waterRo || 0); bm.waterOthers += (r.waterOthers || 0);
 bm.compoundWall += r.compoundWall;
 bm.desks += r.desks;
 bm.smartBoard += (r.smartBoard || 0);
@@ -17589,9 +17628,9 @@ bm.cctvCamera += (r.cctvCamera || 0);
 bm.teachers += r.teachers;
 });
 const rows = Object.values(blockMap).sort((a, b) => a.block.localeCompare(b.block));
-let csv = "\uFEFFவ.எண் (S.No),கல்வி ஒன்றியம் (Block),மொத்தப் பள்ளிகள் (Total Schools),உடனடித் தேவை உள்ள பள்ளிகள் (Schools with Needs),உள்ள வகுப்பறைகள் (Available Classrooms),கூடுதல் வகுப்பறைத் தேவை (Classrooms),ஆய்வகம் உயர்நிலை (HS Lab),ஆய்வகம் மேல்நிலை (HSS Lab),ஆண்கள் கழிப்பறைத் தேவை (Boys Toilets),பெண்கள் கழிப்பறைத் தேவை (Girls Toilets),குடிநீர்/போர்வெல் தேவை உள்ள பள்ளிகள் (Drinking Water Schools),சுற்றுச்சுவர் தேவை மீட்டரில் (Compound Wall m),இருக்கை மற்றும் மேசை தேவை (Desks/Benches),திறன் பலகை (Smart Board),கண்காணிப்பு கேமிரா (CCTV Camera),கூடுதல் ஆசிரியர் தேவை (Additional Teachers)\n";
+let csv = "\uFEFFவ.எண் (S.No),கல்வி ஒன்றியம் (Block),மொத்தப் பள்ளிகள் (Total Schools),உடனடித் தேவை உள்ள பள்ளிகள் (Schools with Needs),உள்ள வகுப்பறைகள் (Available Classrooms),கூடுதல் வகுப்பறைத் தேவை (Classrooms),ஆய்வகம் உயர்நிலை (HS Lab),ஆய்வகம் மேல்நிலை (HSS Lab),ஆண்கள் கழிப்பறைத் தேவை (Boys Toilets),பெண்கள் கழிப்பறைத் தேவை (Girls Toilets),குடிநீர் - Borewell,குடிநீர் - RO,குடிநீர் - Others,சுற்றுச்சுவர் தேவை மீட்டரில் (Compound Wall m),இருக்கை மற்றும் மேசை தேவை (Desks/Benches),திறன் பலகை (Smart Board),கண்காணிப்பு கேமிரா (CCTV Camera),கூடுதல் ஆசிரியர் தேவை (Additional Teachers)\n";
 rows.forEach((bm, idx) => {
-csv += `${idx + 1},"${typeof window.getBlockTamilNameV1104 === "function" ? window.getBlockTamilNameV1104(bm.block) : bm.block}",${bm.totalSchools},${bm.needSchools},${bm.availableClassrooms || 0},${bm.classrooms},${bm.sciLabHs || 0},${bm.sciLabHss || 0},${bm.boysToilet},${bm.girlsToilet},${bm.waterSchools},${bm.compoundWall},${bm.desks},${bm.smartBoard || 0},${bm.cctvCamera || 0},${bm.teachers}\n`;
+csv += `${idx + 1},"${typeof window.getBlockTamilNameV1104 === "function" ? window.getBlockTamilNameV1104(bm.block) : bm.block}",${bm.totalSchools},${bm.needSchools},${bm.availableClassrooms || 0},${bm.classrooms},${bm.sciLabHs || 0},${bm.sciLabHss || 0},${bm.boysToilet},${bm.girlsToilet},${bm.waterBorewell || 0},${bm.waterRo || 0},${bm.waterOthers || 0},${bm.compoundWall},${bm.desks},${bm.smartBoard || 0},${bm.cctvCamera || 0},${bm.teachers}\n`;
 });
 const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
 const url = URL.createObjectURL(blob);
@@ -17631,10 +17670,10 @@ if (!hay.includes(fQuery)) return false;
 return true;
 });
 const exportList = filtered.length > 0 ? filtered : allRecords.filter(r => r.hasNeed);
-let csv = "\uFEFFவ.எண் (S.No),U.NO,UDISE_NO,ஒன்றியம் (Block),பள்ளியின் பெயர் (தமிழில்),School Name (English),நிர்வாகம் (Management),நிலை (Level),தலைமையாசிரியர் (HM Name),கைபேசி (Mobile),உள்ள வகுப்பறை (Available Classrooms),கூடுதல் வகுப்பறை (Classrooms),ஆய்வகம் உயர்நிலை (HS Lab),ஆய்வகம் மேல்நிலை (HSS Lab),ஆண்கள் கழிப்பறை (Boys Toilet),பெண்கள் கழிப்பறை (Girls Toilet),குடிநீர்/போர்வெல் (Drinking Water),சுற்றுச்சுவர் மீட்டரில் (Compound Wall m),இருக்கை மற்றும் மேசை (Desks/Benches),திறன் பலகை (Smart Board),கண்காணிப்பு கேமிரா (CCTV Camera),கூடுதல் ஆசிரியர் (Additional Teachers),சிறப்புக் குறிப்புரை (Remarks),புதுப்பிக்கப்பட்ட நேரம் (Updated At)\n";
+let csv = "\uFEFFவ.எண் (S.No),U.NO,UDISE_NO,ஒன்றியம் (Block),பள்ளியின் பெயர் (தமிழில்),School Name (English),நிர்வாகம் (Management),நிலை (Level),தலைமையாசிரியர் (HM Name),கைபேசி (Mobile),உள்ள வகுப்பறை (Available Classrooms),கூடுதல் வகுப்பறை (Classrooms),ஆய்வகம் உயர்நிலை (HS Lab),ஆய்வகம் மேல்நிலை (HSS Lab),ஆண்கள் கழிப்பறை (Boys Toilet),பெண்கள் கழிப்பறை (Girls Toilet),குடிநீர் - Borewell,குடிநீர் - RO,குடிநீர் - Others,சுற்றுச்சுவர் மீட்டரில் (Compound Wall m),இருக்கை மற்றும் மேசை (Desks/Benches),திறன் பலகை (Smart Board),கண்காணிப்பு கேமிரா (CCTV Camera),கூடுதல் ஆசிரியர் (Additional Teachers),சிறப்புக் குறிப்புரை (Remarks),புதுப்பிக்கப்பட்ட நேரம் (Updated At)\n";
 exportList.forEach((r, idx) => {
 const esc = (v) => String(v || "").replace(/"/g, '""');
-csv += `${idx + 1},"${esc(r.uNo)}","${esc(r.udiseNo)}","${esc(typeof window.getBlockTamilNameV1104 === "function" ? window.getBlockTamilNameV1104(r.block) : r.block)}","${esc(r.nameTa)}","${esc(r.nameEn)}","${esc(r.mgmt1)}","${esc(r.level)}","${esc(r.hmName)}","${esc(r.mobile)}",${r.availableClassrooms || 0},${r.classrooms},${r.sciLabHs || 0},${r.sciLabHss || 0},${r.boysToilet},${r.girlsToilet},"${esc(r.drinkingWater)}",${r.compoundWall},${r.desks},${r.smartBoard || 0},${r.cctvCamera || 0},${r.teachers},"${esc(r.remarks)}","${esc(r.updatedAt)}"\n`;
+csv += `${idx + 1},"${esc(r.uNo)}","${esc(r.udiseNo)}","${esc(typeof window.getBlockTamilNameV1104 === "function" ? window.getBlockTamilNameV1104(r.block) : r.block)}","${esc(r.nameTa)}","${esc(r.nameEn)}","${esc(r.mgmt1)}","${esc(r.level)}","${esc(r.hmName)}","${esc(r.mobile)}",${r.availableClassrooms || 0},${r.classrooms},${r.sciLabHs || 0},${r.sciLabHss || 0},${r.boysToilet},${r.girlsToilet},${r.waterBorewell || 0},${r.waterRo || 0},${r.waterOthers || 0},${r.compoundWall},${r.desks},${r.smartBoard || 0},${r.cctvCamera || 0},${r.teachers},"${esc(r.remarks)}","${esc(r.updatedAt)}"\n`;
 });
 const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
 const url = URL.createObjectURL(blob);
@@ -17651,10 +17690,10 @@ function printDistrictInfraNeedsReport() {
 const allRecords = getGovtInfraSchoolsV1106().map(s => buildSchoolInfraNeedRecord(s)).filter(r => r.hasNeed);
 const area = document.getElementById("printReportArea");
 if (!area) return;
-let totAv = 0, totC = 0, totLHs = 0, totLHss = 0, totBT = 0, totGT = 0, totW = 0, totWall = 0, totD = 0, totSB = 0, totCC = 0, totT = 0;
+let totAv = 0, totC = 0, totLHs = 0, totLHss = 0, totBT = 0, totGT = 0, totWB = 0, totWR = 0, totWO = 0, totWall = 0, totD = 0, totSB = 0, totCC = 0, totT = 0;
 const rowsHtml = allRecords.map((r, i) => {
 totAv += (r.availableClassrooms || 0); totC += r.classrooms; totLHs += (r.sciLabHs || 0); totLHss += (r.sciLabHss || 0); totBT += r.boysToilet; totGT += r.girlsToilet;
-if (r.waterNeeded) totW++; totWall += r.compoundWall; totD += r.desks; totSB += (r.smartBoard || 0); totCC += (r.cctvCamera || 0); totT += r.teachers;
+totWB += (r.waterBorewell || 0); totWR += (r.waterRo || 0); totWO += (r.waterOthers || 0); totWall += r.compoundWall; totD += r.desks; totSB += (r.smartBoard || 0); totCC += (r.cctvCamera || 0); totT += r.teachers;
 return `<tr>
         <td style="text-align:center;">${i + 1}</td>
         <td><strong>${r.uNo}</strong><br><small>${r.udiseNo}</small></td>
@@ -17665,7 +17704,7 @@ return `<tr>
         <td style="text-align:center;">${r.sciLabHss || 0}</td>
         <td style="text-align:center;">${r.boysToilet}</td>
         <td style="text-align:center;">${r.girlsToilet}</td>
-        <td style="text-align:center;">${r.waterNeeded ? 'தேவை' : '-'}</td>
+        <td style="text-align:center;">${r.waterBorewell || 0}</td><td style="text-align:center;">${r.waterRo || 0}</td><td style="text-align:center;">${r.waterOthers || 0}</td>
         <td style="text-align:center;">${r.compoundWall}</td>
         <td style="text-align:center;">${r.desks}</td>
         <td style="text-align:center;">${r.smartBoard || 0}</td>
@@ -17684,7 +17723,7 @@ area.innerHTML = `
         <table border="1" cellpadding="5" style="width:100%; border-collapse:collapse; font-size:0.78rem;">
           <thead>
             <tr style="background:#e2e8f0;">
-              <th>வ.எண்</th><th>U.NO / UDISE</th><th>பள்ளி &amp; ஒன்றியம்</th><th>உள்ள வகுப்பறை</th><th>கூடுதல் வகுப்பறை</th><th>ஆய்வகம் (உ.நி)</th><th>ஆய்வகம் (மே.நி)</th><th>ஆண் கழிப்பறை</th><th>பெண் கழிப்பறை</th><th>குடிநீர்</th><th>சுற்றுச்சுவர்(மீ)</th><th>மேசை</th><th>திறன் பலகை</th><th>CCTV</th><th>ஆசிரியர்</th><th>குறிப்புரை</th>
+              <th>வ.எண்</th><th>U.NO / UDISE</th><th>பள்ளி &amp; ஒன்றியம்</th><th>உள்ள வகுப்பறை</th><th>கூடுதல் வகுப்பறை</th><th>ஆய்வகம் (உ.நி)</th><th>ஆய்வகம் (மே.நி)</th><th>ஆண் கழிப்பறை</th><th>பெண் கழிப்பறை</th><th>Borewell</th><th>RO</th><th>Others</th><th>சுற்றுச்சுவர்(மீ)</th><th>மேசை</th><th>திறன் பலகை</th><th>CCTV</th><th>ஆசிரியர்</th><th>குறிப்புரை</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -17692,7 +17731,7 @@ area.innerHTML = `
             <tr style="font-weight:bold; background:#fef3c7;">
               <td colspan="3" style="text-align:right;">மாவட்ட மொத்தம்:</td>
               <td style="text-align:center;">${totAv}</td>
-              <td style="text-align:center;">${totC}</td><td style="text-align:center;">${totLHs}</td><td style="text-align:center;">${totLHss}</td><td style="text-align:center;">${totBT}</td><td style="text-align:center;">${totGT}</td><td style="text-align:center;">${totW}</td><td style="text-align:center;">${totWall}</td><td style="text-align:center;">${totD}</td><td style="text-align:center;">${totSB}</td><td style="text-align:center;">${totCC}</td><td style="text-align:center;">${totT}</td><td></td>
+              <td style="text-align:center;">${totC}</td><td style="text-align:center;">${totLHs}</td><td style="text-align:center;">${totLHss}</td><td style="text-align:center;">${totBT}</td><td style="text-align:center;">${totGT}</td><td style="text-align:center;">${totWB}</td><td style="text-align:center;">${totWR}</td><td style="text-align:center;">${totWO}</td><td style="text-align:center;">${totWall}</td><td style="text-align:center;">${totD}</td><td style="text-align:center;">${totSB}</td><td style="text-align:center;">${totCC}</td><td style="text-align:center;">${totT}</td><td></td>
             </tr>
           </tfoot>
         </table>
@@ -17990,7 +18029,7 @@ if (targetUNo) window._activeSyncTargetUNo = targetUNo;
 
 // Route Result Analysis updates to CEOSVG_EXAM_RESULT_ANALYSIS_2026_V1 + granular per-school endpoint!
 if (storeType === "examResultAnalysis2026" || storeType === "CEOSVG_EXAM_RESULT_ANALYSIS_2026_V1") {
-  // v11.14 Fix: Cancel any pending 1000ms debounced RA auto-save timer so it cannot race and overwrite an immediate Sync/Add/Delete push!
+  // v11.15 Fix: Cancel any pending 1000ms debounced RA auto-save timer so it cannot race and overwrite an immediate Sync/Add/Delete push!
   if (typeof _partialAutoSaveTimers === "object" && _partialAutoSaveTimers) {
     ["examResultAnalysis2026__" + targetUNo, "examResultAnalysis2026__"].forEach(tk => {
       if (_partialAutoSaveTimers[tk]) { clearTimeout(_partialAutoSaveTimers[tk]); delete _partialAutoSaveTimers[tk]; }
@@ -18272,7 +18311,7 @@ Object.keys(staffOverrides).forEach(k => {
     globalRemSet.add(String(k).trim());
   }
 });
-// v11.14 Fix (Oxford 639 43->32 staff): Also enforce CEOSVG_EMIS_DELETED_MAP_V1 inside getSchoolFixedPortalStaffList!
+// v11.15 Fix (Oxford 639 43->32 staff): Also enforce CEOSVG_EMIS_DELETED_MAP_V1 inside getSchoolFixedPortalStaffList!
 try {
   const gDelMapF = (typeof getGlobalEmisDeletedStaffMap === "function") ? (getGlobalEmisDeletedStaffMap() || {}) : {};
   Object.keys(gDelMapF).forEach(k => {
@@ -18284,7 +18323,7 @@ try {
     }
   });
 } catch (_gDelErrV1050) {}
-// v11.14 Fix: Respect deletedAtMap > restoredAtMap so a staff member deleted AFTER a previous restore stays permanently deleted!
+// v11.15 Fix: Respect deletedAtMap > restoredAtMap so a staff member deleted AFTER a previous restore stays permanently deleted!
 const _delTsMapV1015 = (extra.ebs2026 && extra.ebs2026.deletedAtMap && typeof extra.ebs2026.deletedAtMap === "object") ? extra.ebs2026.deletedAtMap : {};
 const _resTsMapV1015 = (extra.ebs2026 && extra.ebs2026.restoredAtMap && typeof extra.ebs2026.restoredAtMap === "object") ? extra.ebs2026.restoredAtMap : {};
 const _isDeletedNewerV1015 = (sid) => Number(_delTsMapV1015[sid] || 0) > Number(_resTsMapV1015[sid] || 0);
@@ -19595,7 +19634,7 @@ delete ebs.f2.customLangOverrides;
 }
 ebs.f2 = deriveSchoolEbsF2SubjectsFromPortal(uNo, ebs.f1, ebs.f2);
 }
-// v11.14: Live-sync EBS Form-1 school & HM profile edits to masterSchools, activeSchoolSession & School Home Dashboard
+// v11.15: Live-sync EBS Form-1 school & HM profile edits to masterSchools, activeSchoolSession & School Home Dashboard
 if (["hmName", "hmNameTa", "hmMobile", "gmail", "schoolNameTa", "schoolAddress", "landline", "schoolNameWithPincode"].includes(field)) {
   const schRec = (masterSchools || []).find(s => s && String(s.uNo) === uNo);
   const applyToSch = (target) => {
@@ -20931,7 +20970,7 @@ if (Array.isArray(extra.ebs2026.removedStaffIds)) {
 extra.ebs2026.removedStaffIds = extra.ebs2026.removedStaffIds.filter(x => String(x) !== String(staffObj.staffId));
 }
 const sid = String(staffObj.staffId).trim();
-// v11.14 Fix: Clear global deletion tombstones (CEOSVG_EMIS_DELETED_MAP_V1, CEOSVG_STAFF_OVERRIDES, APPROVED delete requests)
+// v11.15 Fix: Clear global deletion tombstones (CEOSVG_EMIS_DELETED_MAP_V1, CEOSVG_STAFF_OVERRIDES, APPROVED delete requests)
 // so re-added teachers (e.g. LFRC EMIS 20211527, 11253836, 21428918, 11222347) never vanish 1 second after adding!
 try {
   const nowMs = Date.now();
@@ -23540,7 +23579,7 @@ if (document.body.classList.contains("admin-mode")) {
   if (typeof applyAdminStaffFiltersAndRender === "function") applyAdminStaffFiltersAndRender();
   if (typeof renderAdminEbsMasterUI === "function") renderAdminEbsMasterUI();
 }
-// v11.14: Live-sync EBS Form-3/4 edits to School Home Staff Register, Staff Strength & HM Info Panel
+// v11.15: Live-sync EBS Form-3/4 edits to School Home Staff Register, Staff Strength & HM Info Panel
 try {
   const isHmDesig = /HEADMASTER|PRINCIPAL/i.test(String(desig || ""));
   if (isHmDesig && isTeaching) {
@@ -24665,7 +24704,7 @@ extra.updatedAt = new Date().toISOString();
 safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore, true);
 const packet = buildSchoolEbsSheetPacket(uNo, schObj.sn || 1);
 const ebsSheetId = getDedicatedEbsSheetId();
-// v11.14 Fix: Directly await atomic D1 PUT to BOTH school_extra/{uNo} AND ebs_2026_27/{uNo} so EBS & Final Lock NEVER revert!
+// v11.15 Fix: Directly await atomic D1 PUT to BOTH school_extra/{uNo} AND ebs_2026_27/{uNo} so EBS & Final Lock NEVER revert!
 if (typeof buildFirebaseEndpoint === "function") {
   try {
     const _uEnc992 = encodeURIComponent(uNo);
@@ -26393,7 +26432,7 @@ async function confirmEbsHmFinalLock() {
   extra.ebs2026.f1.hmName = hmName;
   extra.updatedAt = now.toISOString();
   closeEbsHmFinalLockModal();
-  // v11.14 Fix: Allow Final Lock itself to bypass blockIfFinalLocked so D1 save ALWAYS succeeds!
+  // v11.15 Fix: Allow Final Lock itself to bypass blockIfFinalLocked so D1 save ALWAYS succeeds!
   window.__ceosvgAllowFinalLockSaveV992 = true;
   try {
     await saveSchoolEbs2026Data(false, uNo);
@@ -26972,7 +27011,7 @@ if (!silentAuto) showToast("⚠️ Google Apps Script Web App URL இணைக�
 return;
 }
 try {
-// v11.14: Safe 250-row chunking for both F3 & F4 + F1-F4 headers + blank-row trim + 1x backoff retry
+// v11.15: Safe 250-row chunking for both F3 & F4 + F1-F4 headers + blank-row trim + 1x backoff retry
 const chunkSize = 250;
 const totalF3Batches = Math.ceil(f3RowsAll.length / chunkSize);
 const totalF4Batches = Math.ceil(f4RowsAll.length / chunkSize);
@@ -26984,7 +27023,7 @@ const f3Chunk = f3RowsAll.slice(b * chunkSize, (b + 1) * chunkSize);
 const f4Chunk = f4RowsAll.slice(b * chunkSize, (b + 1) * chunkSize);
 if (prog) {
 prog.style.color = "#1d4ed8";
-prog.textContent = `⏳ EBS 2026-27 Google Sheet ஒத்திசைவு (v11.14): தொகுதி ${b + 1} / ${totalBatches} அனுப்பப்படுகிறது (F1: ${f1Rows.length}, F2: ${f2Rows.length}, F3: ${f3RowsAll.length}, F4: ${f4RowsAll.length})...`;
+prog.textContent = `⏳ EBS 2026-27 Google Sheet ஒத்திசைவு (v11.15): தொகுதி ${b + 1} / ${totalBatches} அனுப்பப்படுகிறது (F1: ${f1Rows.length}, F2: ${f2Rows.length}, F3: ${f3RowsAll.length}, F4: ${f4RowsAll.length})...`;
 }
 const batchObj = {
 action: "sync_ebs_district_batch",
@@ -28265,7 +28304,7 @@ function ensureStudentSubjectMarkParts(stu, subKey, std, isSplitExam) {
     if (rawTot === "EX" || rawTot === "EXEMPT" || rawTot === "EXEMPTED") {
       return { th: mp.th, pr: mp.pr, in: mp.in, totalStr: "EX", isFail: false, failReason: "" };
     }
-    // v11.14 Fix: Normalize "A", "ABS", "ABSENT" to "AB", and never coerce non-numeric tokens ("-", "NA", etc.) to 0!
+    // v11.15 Fix: Normalize "A", "ABS", "ABSENT" to "AB", and never coerce non-numeric tokens ("-", "NA", etc.) to 0!
     if (rawTot === "" || rawTot === "AB" || rawTot === "A" || rawTot === "ABS" || rawTot === "ABSENT") {
       const normAb = rawTot === "" ? "" : "AB";
       return { th: mp.th, pr: mp.pr, in: mp.in, totalStr: normAb, isFail: true, failReason: "AB" };
@@ -28738,7 +28777,7 @@ function getSchool12thExamRecord(uNo, termKey) {
     }
   }
   rec.sections = cm12.sections;
-  // v11.14 Auto-Reconcile: Always merge missing students from Class Master & sibling 12th terms (even when rec.students is partially populated), preserving existing marks & deletedStudentKeys!
+  // v11.15 Auto-Reconcile: Always merge missing students from Class Master & sibling 12th terms (even when rec.students is partially populated), preserving existing marks & deletedStudentKeys!
   reconcileExamStudentsWithMasterV1062(store, uNo, "12", tk12, rec, cm12);
   if (false && uNo === "206" && !rec.marksResetByUser && Array.isArray(rec.students) && rec.students.length > 0) { // v8.6: Disabled Ulagampatti 206 preloaded marks
     const anyMarked12 = rec.students.some(st => st.marks && Object.values(st.marks).some(v => String(v || "").trim() !== ""));
@@ -29055,7 +29094,7 @@ function computeSchool12thResultAnalysis(uNo, termKey) {
         return;
       }
 
-      // v11.14 Fix: Ignore non-numeric tokens ("-", "A", etc.) instead of coercing them to 0 in Min. Mark / Avg. Mark
+      // v11.15 Fix: Ignore non-numeric tokens ("-", "A", etc.) instead of coercing them to 0 in Min. Mark / Avg. Mark
       if (isNaN(Number(rawVal))) {
         gStat.failed++;
         gStat.appeared++;
@@ -29374,9 +29413,9 @@ async function inspectSingleSchoolRaInD1V1023(prefillUNo) {
       lines.push(`☁️ Firebase RTDB Backup: கிடைத்தது! (மொத்த மாணவர் பதிவுகள்=${fbStats.totalStu}, மதிப்பெண்=${fbStats.totalMarked})`);
       fbStats.termLines.forEach(l => lines.push(l));
     } else if (rFbWrap && rFbWrap.error) {
-      lines.push(`ℹ️ Firebase Backup நிலை: ${rFbWrap.error} (Worker v11.14 புதுப்பித்த பின் இயங்கும்)`);
+      lines.push(`ℹ️ Firebase Backup நிலை: ${rFbWrap.error} (Worker v11.15 புதுப்பித்த பின் இயங்கும்)`);
     } else {
-      lines.push("ℹ️ Firebase Backup: கூடுதல் தரவு இல்லை அல்லது Worker v11.14 இன்னும் deploy செய்யப்படவில்லை.");
+      lines.push("ℹ️ Firebase Backup: கூடுதல் தரவு இல்லை அல்லது Worker v11.15 இன்னும் deploy செய்யப்படவில்லை.");
     }
     // Check legacy store in D1 for any recoverable copy
     let legacyPktTerms = {};
@@ -29457,7 +29496,7 @@ function triggerStreamingJsonBackupRestoreV1025() {
   if (inp) { inp.value = ""; inp.click(); }
 }
 
-// v11.14 Ultra-Low-RAM Streaming JSON Extractor (handles 349 MB+ Firebase RTDB exports without crashing browser!)
+// v11.15 Ultra-Low-RAM Streaming JSON Extractor (handles 349 MB+ Firebase RTDB exports without crashing browser!)
 async function extractSchoolRaFromLargeJsonFileV1025(file, targetUNo, onProgress) {
   const cleanU = String(targetUNo || "").trim();
   const CHUNK_BYTES = 4 * 1024 * 1024; // 4 MB chunks
@@ -29736,7 +29775,7 @@ function triggerStreamingEbsJsonRestoreV1027() {
   if (inp) { inp.value = ""; inp.click(); }
 }
 
-// v11.14 Generic 4 MB Streaming Section Extractor (reuses low-RAM streaming for ebs_2026_27 & school_extra on 349 MB+ JSON)
+// v11.15 Generic 4 MB Streaming Section Extractor (reuses low-RAM streaming for ebs_2026_27 & school_extra on 349 MB+ JSON)
 async function extractSchoolSectionFromLargeJsonV1027(file, sectionName, targetUNo, onProgress) {
   const cleanU = String(targetUNo || "").trim();
   const CHUNK_BYTES = 4 * 1024 * 1024;
@@ -30067,7 +30106,7 @@ async function runAdminRaPerTermSplitMigrationV1029() {
     let totalMigrated = 0;
     for (let wave = 0; wave < 20; wave++) {
       const resp = await fetch(`${workerBase}/__d1/migrate_ra_split`, { method: "POST", headers: hdrs });
-      if (!resp || !resp.ok) throw new Error("Worker v11.14 Deploy செய்யப்படவில்லை அல்லது HTTP " + (resp ? resp.status : "0"));
+      if (!resp || !resp.ok) throw new Error("Worker v11.15 Deploy செய்யப்படவில்லை அல்லது HTTP " + (resp ? resp.status : "0"));
       const j = await resp.json();
       totalMigrated += Number(j.migrated || 0);
       if (btn) btn.textContent = `⏳ ${totalMigrated} பள்ளிகள் (மீதம் ${j.remaining || 0})...`;
@@ -30316,7 +30355,7 @@ function on12thSectionGroupPresetChange(secId, presetCode) {
     });
     rec.updatedAt = nowIso;
     syncSchool12thClassMasterFromRecord(uNo, rec);
-    // v11.14: Propagate changed 12th Group & groupSubjects across all sibling 12th exam terms
+    // v11.15: Propagate changed 12th Group & groupSubjects across all sibling 12th exam terms
     try {
       const _st12 = getExamResultAnalysisStore();
       Object.keys(_st12 || {}).forEach(tk => {
@@ -30737,7 +30776,7 @@ function renderSchool12thStuMarksPane(calc) {
     }).join("") +
     `<option value="ALL_EXPLICIT" ${activeSecFilter === 'ALL' ? "selected" : ""}>அனைத்துப் பிரிவுகளும் (${calc.evaluatedStudents.length})</option>`;
 
-  // v11.14: Compact, sticky 6-Subject Header Columns with slimmer widths
+  // v11.15: Compact, sticky 6-Subject Header Columns with slimmer widths
   const subHeader12Html = header6Subs.map((sk, idx) => {
     const meta = HSC12_SUBJECT_MAP[sk] || { code: "", shortEn: sk, labelTa: sk, labelEn: sk };
     const rule = getSubjectSplitRule("12", sk);
@@ -32549,7 +32588,7 @@ function _pickRicherTermRecord(curRec, incRec) {
   // v9.60 Fix: Student-by-student, subject-by-subject non-destructive merge so concurrent
   // section/teacher saves NEVER wipe each other's marks!
   const mergedRec = Object.assign({}, secondaryRec, primaryRec);
-  // v11.14 Fix: Respect Admin Unlock timestamp (unlockedByAdminAt) over older isSubmitted:true!
+  // v11.15 Fix: Respect Admin Unlock timestamp (unlockedByAdminAt) over older isSubmitted:true!
   const _uAtCur = curRec.unlockedByAdminAt ? (Date.parse(curRec.unlockedByAdminAt) || 0) : 0;
   const _uAtInc = incRec.unlockedByAdminAt ? (Date.parse(incRec.unlockedByAdminAt) || 0) : 0;
   const _maxUnlockTs = Math.max(_uAtCur, _uAtInc);
@@ -32602,7 +32641,7 @@ function _pickRicherTermRecord(curRec, incRec) {
   });
   if (secMap.size > 0) mergedRec.sections = Array.from(secMap.values());
 
-  // Union deletedStudentKeys tombstones, while honoring explicit restoredStudentKeys (v11.14)
+  // Union deletedStudentKeys tombstones, while honoring explicit restoredStudentKeys (v11.15)
   const restoredRecUnion = Array.from(new Set([
     ...(Array.isArray(curRec.restoredStudentKeys) ? curRec.restoredStudentKeys : []),
     ...(Array.isArray(incRec.restoredStudentKeys) ? incRec.restoredStudentKeys : [])
@@ -32832,7 +32871,7 @@ function saveExamResultAnalysisStore(skipRosterPropagation) {
       ? get12thTermStoreKey(_activeMidTermTermKey)
       : (_activeMidTermTermKey || "2026_MIDTERM_2");
     markRaTermDirtyForUNo(uNo, activeTermStoreKey);
-    // v11.14 Fix: Non-destructive roster propagation — strictly scoped to active standard (10th OR 12th), NEVER overwrites/deletes existing students or marks in Class Master or sibling exams!
+    // v11.15 Fix: Non-destructive roster propagation — strictly scoped to active standard (10th OR 12th), NEVER overwrites/deletes existing students or marks in Class Master or sibling exams!
     if (!skipRosterPropagation) {
       const _activeStdStr = String(_activeResultAnalysisStd || "10");
       const _is12Std = (_activeStdStr === "12");
@@ -32848,7 +32887,7 @@ function saveExamResultAnalysisStore(skipRosterPropagation) {
   if (typeof updateAdminMidTermChooserBadge === "function") {
     updateAdminMidTermChooserBadge();
   }
-  // 2) v11.14 Hybrid Local Draft + Explicit Cloud Save:
+  // 2) v11.15 Hybrid Local Draft + Explicit Cloud Save:
   // LocalStorage draft is saved immediately above (0ms). Cloud D1 push happens cleanly ONLY on explicit 💾 சேமி / Save actions!
   if (typeof window.markRaUnsavedCloudV1082 === "function") {
     window.markRaUnsavedCloudV1082(true);
@@ -33050,7 +33089,7 @@ function getSchoolMidTermRecord(uNo, termKey, explicitStd) {
   rec.sections = cm.sections;
 
   // Reconcile rec.students with Class Master roster so adding/uploading students in Class Master reflects in every exam!
-  // v11.14 Auto-Reconcile: Always merge missing students from Class Master & sibling 10th terms (even when rec.students is partially populated), preserving existing marks & deletedStudentKeys!
+  // v11.15 Auto-Reconcile: Always merge missing students from Class Master & sibling 10th terms (even when rec.students is partially populated), preserving existing marks & deletedStudentKeys!
   reconcileExamStudentsWithMasterV1062(store, uNo, "10", termKey, rec, cm);
   if (false && uNo === "206" && !rec.marksResetByUser && Array.isArray(rec.students) && rec.students.length > 0) { // v8.6: Disabled Ulagampatti 206 preloaded marks
     const anyMarked = rec.students.some(st => st.marks && String(st.marks.TAMIL || "").trim() !== "" && String(st.marks.ENGLISH || "").trim() !== "");
@@ -33251,7 +33290,7 @@ function computeSchoolExamResultAnalysis(uNo, termKey, explicitStd) {
         return;
       }
 
-      // v11.14 Fix: Ignore non-numeric tokens ("-", "A", etc.) instead of coercing them to 0 in Min. Mark / Avg. Mark
+      // v11.15 Fix: Ignore non-numeric tokens ("-", "A", etc.) instead of coercing them to 0 in Min. Mark / Avg. Mark
       if (isNaN(Number(rawVal))) {
         gStat.failed++;
         gStat.appeared++;
@@ -33523,7 +33562,7 @@ let _activeClassMasterSubView = "TEACHERS";
 let _activeMarkEntrySubView = "STU_MARKS";      // "STU_MARKS" | "FORM1_1" | "FORM1_2"
 
 function resetRaStepFlowOnMenuClick() {
-  // v11.14: Skip intermediate 10th/12th chooser page — open Data Entry workspace directly!
+  // v11.15: Skip intermediate 10th/12th chooser page — open Data Entry workspace directly!
   _raStepStdChosen = true;
   const isHss = activeSchoolSession ? isHigherSecondarySchool(activeSchoolSession) : true;
   if (!_activeResultAnalysisStd || (!isHss && _activeResultAnalysisStd === "12")) {
@@ -33734,7 +33773,7 @@ function renderSchoolMidTermModule() {
   const secCm = document.getElementById("mtMainSectionClassMaster");
   const secMe = document.getElementById("mtMainSectionMarkEntry");
 
-  // v11.14: Always open Data Entry workspace directly without intermediate 10th/12th chooser screen
+  // v11.15: Always open Data Entry workspace directly without intermediate 10th/12th chooser screen
   if (!_raStepStdChosen) {
     _raStepStdChosen = true;
     if (!_activeMidTermMainSection) {
@@ -33759,7 +33798,7 @@ function renderSchoolMidTermModule() {
     headingEl.textContent = `${is12Active ? "📙 12-ஆம் வகுப்பு (HSC +2)" : "📘 10-ஆம் வகுப்பு (SSLC)"} — தேர்ச்சிப் பகுப்பாய்வு முகப்பு (${schLabel})`;
   }
 
-  // v11.14: Sync Class Dropdown (#raTopStdSelectV1012) & hide 12th option for High Schools
+  // v11.15: Sync Class Dropdown (#raTopStdSelectV1012) & hide 12th option for High Schools
   const stdSelV1012 = document.getElementById("raTopStdSelectV1012");
   const schCenterElV1032 = document.getElementById("raTopSchoolNameCenterV1032");
   if (schCenterElV1032 && activeSchoolSession) {
@@ -33907,7 +33946,7 @@ function renderSchoolMidTermModule() {
   const bSaveEl = document.getElementById("mtSubBtnSaveMarks");
   const bResetEl = document.getElementById("mtSubBtnResetMarks");
 
-  // v11.14: Hide outer Reports/Downloads bar completely in Mark Entry mode; show it ONLY in Reports mode!
+  // v11.15: Hide outer Reports/Downloads bar completely in Mark Entry mode; show it ONLY in Reports mode!
   const topBarV1011 = document.getElementById("mtTopControlBarV1011");
   if (topBarV1011) topBarV1011.style.display = showReportsHub ? "flex" : "none";
   if (bStuEl) bStuEl.style.display = "none";
@@ -33927,7 +33966,7 @@ function renderSchoolMidTermModule() {
         stBadgeEl.style.display = "inline-flex";
         stBadgeEl.textContent = `🔒 ${stdLbl} ${termLabel} சமர்ப்பிக்கப்பட்டது (${calc.rec.submittedAt || "Saved"})`;
       }
-      // v11.14: Inject School-Side "🔓 Unlock கோரிக்கை" button right after Final Submit button
+      // v11.15: Inject School-Side "🔓 Unlock கோரிக்கை" button right after Final Submit button
       let reqBtn = document.getElementById("mtSubBtnRequestUnlockV986");
       if (!reqBtn && bFinalEl.parentElement) {
         reqBtn = document.createElement("button");
@@ -34749,7 +34788,7 @@ function onMidTermStudentCellInput(idx, field, val, rerenderAll) {
   if (!st) return;
   st[field] = val;
   if (field === "gender") {
-    // v11.14: Propagate edited Male/Female gender to Class Master & all sibling exam terms for this school/std!
+    // v11.15: Propagate edited Male/Female gender to Class Master & all sibling exam terms for this school/std!
     try {
       const store = getExamResultAnalysisStore();
       const stdKey = String(_activeResultAnalysisStd || "10");
@@ -34794,7 +34833,7 @@ function onMidTermStudentCellInput(idx, field, val, rerenderAll) {
     } catch (_gErr) {}
   }
   if (field === "rollNo" || field === "grNo" || field === "medium") {
-    // v11.14: Propagate edited Roll/Register Number & GR Number to Class Master & all exam terms for this school/std!
+    // v11.15: Propagate edited Roll/Register Number & GR Number to Class Master & all exam terms for this school/std!
     try {
       const store = getExamResultAnalysisStore();
       const stdKey = String(_activeResultAnalysisStd || "10");
@@ -37131,7 +37170,7 @@ window.adminUnlockSchoolMidTermFinalSubmit = async function(uNo, stdArg, termKey
     if (window.__ceosvgD1CollCacheV982 && typeof window.__ceosvgD1CollCacheV982.delete === "function") {
       window.__ceosvgD1CollCacheV982.delete("ceosvg_live/exam_result_analysis_by_uno");
     }
-    // v11.14 Fix: Direct awaited PUT to Cloudflare D1 ceosvg_live/exam_result_analysis_by_uno/{uNo} (no debounce loss on immediate Logout!)
+    // v11.15 Fix: Direct awaited PUT to Cloudflare D1 ceosvg_live/exam_result_analysis_by_uno/{uNo} (no debounce loss on immediate Logout!)
     try {
       const _raStoreFull = getExamResultAnalysisStore();
       const _termsObj = {};
@@ -37162,7 +37201,7 @@ window.adminUnlockSchoolMidTermFinalSubmit = async function(uNo, stdArg, termKey
         window.__ceosvgD1CollCacheV982.delete("ceosvg_live/exam_result_analysis_by_uno");
       }
     } catch (_d1UnlockErr) {
-      console.warn("[v11.14 Direct D1 Unlock PUT]", _d1UnlockErr);
+      console.warn("[v11.15 Direct D1 Unlock PUT]", _d1UnlockErr);
     }
     if (typeof pushCloudUpdate === "function") {
       pushCloudUpdate("examResultAnalysis2026", getExamResultAnalysisStore(), `Admin unlocked [${cleanUNo}] ${stdStr}th ${termKey} Final Submit`, cleanUNo);
@@ -37172,7 +37211,7 @@ window.adminUnlockSchoolMidTermFinalSubmit = async function(uNo, stdArg, termKey
     }
     if (typeof renderAdminMidTermDashboard === "function") renderAdminMidTermDashboard();
   } catch (err) {
-    console.error("[v11.14 Admin Unlock RA]", err);
+    console.error("[v11.15 Admin Unlock RA]", err);
     if (typeof showToast === "function") showToast("❌ Unlock செய்வதில் பிழை ஏற்பட்டது.", "#dc2626", true);
   }
 };
@@ -37872,7 +37911,7 @@ async function sendLiveUserHeartbeat() {
 
     renderAdminLivePresenceUI();
 
-    // 3. v11.14 Fast Cloudflare D1 Presence Heartbeat (1-query upsert + auto-prune stale sessions)
+    // 3. v11.15 Fast Cloudflare D1 Presence Heartbeat (1-query upsert + auto-prune stale sessions)
     const workerBasePr = (typeof getWorkerBaseV85 === "function") ? getWorkerBaseV85() : "https://ceosvg-fb-cache.poovalingam1980.workers.dev";
     let sentViaD1 = false;
     try {
@@ -37906,7 +37945,7 @@ async function sendLiveUserHeartbeat() {
 
 async function refreshLivePresenceFromCloud(showNotice) {
   await sendLiveUserHeartbeat();
-  // v11.14 Fast Cloudflare D1 Live Presence Read (returns only active sessions within 3 min)
+  // v11.15 Fast Cloudflare D1 Live Presence Read (returns only active sessions within 3 min)
   const workerBasePr = (typeof getWorkerBaseV85 === "function") ? getWorkerBaseV85() : "https://ceosvg-fb-cache.poovalingam1980.workers.dev";
   let loadedFromD1 = false;
   try {
@@ -38118,7 +38157,7 @@ function computeGradeFromMark100(markNum, isPass) {
 }
 
 function buildClassRankMapForEvaluatedStudents(evaluatedStudents, is12) {
-  // v11.14: Standard Competition Ranking (1, 2, 2, 4 — Olympic / Excel RANK.EQ) for BOTH Class (School) & Section!
+  // v11.15: Standard Competition Ranking (1, 2, 2, 4 — Olympic / Excel RANK.EQ) for BOTH Class (School) & Section!
   const allPassedScores = [];
   const secPassedScores = {};
   (evaluatedStudents || []).forEach(st => {
@@ -38295,7 +38334,7 @@ function buildSingleStudentProgressCardHtml(stu, calc, rankByScore, formatMode, 
       const isNum = rawTot !== "" && rawTot !== "AB" && rawTot !== "EX" && !isNaN(Number(rawTot));
       const mNum = isNum ? Number(rawTot) : 0;
       const isSubPass = (rawTot === "EX") || (isNum && !evalPart.partFailed && mNum >= 35);
-      // v11.14: Grade removed per TN Govt School 10th/12th examination standard (Marks + Rank only)
+      // v11.15: Grade removed per TN Govt School 10th/12th examination standard (Marks + Rank only)
       const tObj = (secObj.teachers && secObj.teachers[sk]) ? secObj.teachers[sk] : {};
       const teacherName = tObj.nameTa || tObj.nameEn || "-";
       const pctWidth = isNum ? Math.min(100, Math.max(0, mNum)) : 0;
@@ -38677,7 +38716,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
   document.body.appendChild(tempContainer);
 
   try {
-    // v11.14: 2 Students per A4 Portrait page (210 x 297 mm) — Top half (6..144 mm) + Dashed cut line (148.5 mm) + Bottom half (153..291 mm)
+    // v11.15: 2 Students per A4 Portrait page (210 x 297 mm) — Top half (6..144 mm) + Dashed cut line (148.5 mm) + Bottom half (153..291 mm)
     const pdfDoc = new window.jspdf.jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
     const PAGE_W = 210, PAGE_H = 297;
     const SLOT_MAX_W = 198, SLOT_MAX_H = 138;

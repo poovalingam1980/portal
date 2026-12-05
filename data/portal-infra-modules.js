@@ -1,10 +1,10 @@
 // ============================================================================
-// CEOSVG PORTAL INFRASTRUCTURE, MAINTENANCE, ALT-CLASSROOMS & TAMIL BLOCKS (v11.14)
+// CEOSVG PORTAL INFRASTRUCTURE, MAINTENANCE, ALT-CLASSROOMS & TAMIL BLOCKS (v11.15)
 // ============================================================================
 
 
 // --- [Extracted Script Block #82] ---
-// === CEOSVG v11.14: Govt High/HSS Schools Alternate Arrangement Classrooms Form & Admin 11-Col Direct D1 Engine ===
+// === CEOSVG v11.15: Govt High/HSS Schools Alternate Arrangement Classrooms Form & Admin 11-Col Direct D1 Engine ===
 (function() {
   if (window.__ceosvgAltClassroomV1101Loaded) return;
   window.__ceosvgAltClassroomV1101Loaded = true;
@@ -271,7 +271,7 @@
           }
         } catch (_eGet) {}
         mergedEx.altClassroomForm2026 = payload;
-        // v11.14 Two-Way Sync: reflect School edits back into Infrastructure Needs (availableClassrooms & classrooms)
+        // v11.15 Two-Way Sync: reflect School edits back into Infrastructure Needs (availableClassrooms & classrooms)
         mergedEx.needs = Object.assign({}, (mergedEx.needs && typeof mergedEx.needs === "object") ? mergedEx.needs : {}, {
           availableClassrooms: payload.existingClassrooms,
           classrooms: payload.additionalNeeded,
@@ -1085,8 +1085,19 @@
           if (foundMap.girlsIdx !== -1) { rec.fields.girlsToilet = cleanNum1107(row[foundMap.girlsIdx]); tots.girls += rec.fields.girlsToilet; }
           if (foundMap.smartIdx !== -1) { rec.fields.smartBoard = cleanNum1107(row[foundMap.smartIdx]); tots.smart += rec.fields.smartBoard; }
           if (foundMap.waterIdx !== -1) {
-            rec.fields.drinkingWater = parseWaterValue1111(row[foundMap.waterIdx]);
-            if (rec.fields.drinkingWater.includes("தேவை")) tots.water++;
+            const rawW = String(row[foundMap.waterIdx] == null ? "" : row[foundMap.waterIdx]).trim();
+            const lowW = rawW.toLowerCase();
+            rec.fields.drinkingWater = parseWaterValue1111(rawW);
+            rec.fields.waterBorewell = 0;
+            rec.fields.waterRo = 0;
+            rec.fields.waterOthers = 0;
+            if (rec.fields.drinkingWater.includes("தேவை")) {
+              tots.water++;
+              const numW = cleanNum1107(rawW) || 1;
+              if (lowW.includes("bore")) rec.fields.waterBorewell = numW;
+              else if (lowW.includes("r.o") || lowW.includes("r. o") || /ro/.test(lowW) || lowW.startsWith("ro")) rec.fields.waterRo = numW;
+              else rec.fields.waterOthers = numW;
+            }
           }
           if (foundMap.desksIdx !== -1) { rec.fields.desks = cleanNum1107(row[foundMap.desksIdx]); tots.desks += rec.fields.desks; }
           if (foundMap.cctvIdx !== -1) { rec.fields.cctvCamera = cleanNum1107(row[foundMap.cctvIdx]); tots.cctv += rec.fields.cctvCamera; }
@@ -1542,6 +1553,9 @@
       sciLabHss: 0,
       boysToilet: 0,
       girlsToilet: 0,
+      waterBorewell: 0,
+      waterRo: 0,
+      waterOthers: 0,
       drinkingWater: "இல்லை (Sufficient)",
       compoundWall: 0,
       desks: 0,
@@ -1598,12 +1612,21 @@
 })();
 ;
 
-// --- [Extracted Script Block #87] ---
+// --- [Extracted Script Block #87 & #88 — Upgraded to v11.15: 6 Categories (Major/Minor/Total) + 3-Part Drinking Water] ---
 (function() {
   window._maintDirtyUNosV1112 = new Set();
   window._admMaintUploadRowsV1112 = [];
 
-  function escM1112(s) {
+  const MAINT_CATS_V1115 = [
+    { key: "classroom", label: "வகுப்பறை", color: "#1e3a8a", bg: "#eff6ff" },
+    { key: "boysToilet", label: "கழிப்பறை (ஆண்கள்)", color: "#166534", bg: "#f0fdf4" },
+    { key: "girlsToilet", label: "கழிப்பறை (பெண்கள்)", color: "#6b21a8", bg: "#fdf4ff" },
+    { key: "cwsnToilet", label: "CWSN கழிப்பறை", color: "#9a3412", bg: "#fff7ed" },
+    { key: "sciLabHs", label: "ஆய்வகம் (உ.நி)", color: "#0369a1", bg: "#f0f9ff" },
+    { key: "sciLabHss", label: "ஆய்வகம் (மே.நி)", color: "#0f766e", bg: "#f0fdfa" }
+  ];
+
+  function escM(s) {
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
@@ -1611,7 +1634,7 @@
       .replace(/"/g, "&quot;");
   }
 
-  function cleanNumM1112(v) {
+  function cleanNumM(v) {
     if (v == null || v === "") return 0;
     const s = String(v).trim();
     if (!s || s === "-" || /^nil$/i.test(s) || /^no/i.test(s)) return 0;
@@ -1619,36 +1642,49 @@
     return m ? Math.max(0, parseInt(m[0], 10) || 0) : 0;
   }
 
-  function parseReqFlagM1112(v) {
-    if (v == null) return "இல்லை";
-    const s = String(v).trim();
-    if (!s || s === "-" || s === "0") return "இல்லை";
-    const low = s.toLowerCase();
-    if (low === "nil" || low.includes("no") || low.includes("இல்லை") || low.includes("sufficient")) return "இல்லை";
-    return "தேவை";
-  }
-
-  function getGovtSchoolsM1112() {
+  function getGovtSchoolsM() {
     if (typeof getGovtInfraSchoolsV1106 === "function") return getGovtInfraSchoolsV1106();
     return (Array.isArray(masterSchools) ? masterSchools : []).filter(s => String(s && s.mgmt1 || "").trim().toUpperCase() === "1G");
   }
 
-  function buildMaintRecordV1112(s) {
+  function buildMaintRecV1115(s) {
     const ext = typeof getSchoolExtra === "function" ? getSchoolExtra(s.uNo) : (schoolExtraDataStore[String(s.uNo)] || {});
     const m = (ext && ext.maintenanceNeeds && typeof ext.maintenanceNeeds === "object") ? ext.maintenanceNeeds : {};
-    const classroomRepair = Number(m.classroomRepair || 0);
-    const toiletRepair = Number(m.toiletRepair || 0);
-    const waterMotorRepair = String(m.waterMotorRepair || "இல்லை");
-    const waterNeed = waterMotorRepair.includes("தேவை") || waterMotorRepair.toLowerCase().includes("req");
-    const electricalRepair = Number(m.electricalRepair || 0);
-    const doorWindowBoard = Number(m.doorWindowBoard || 0);
-    const wallGateRepair = String(m.wallGateRepair || "இல்லை");
-    const wallGateNeed = wallGateRepair.includes("தேவை") || wallGateRepair.toLowerCase().includes("req");
-    const paintingNeeded = String(m.paintingNeeded || "இல்லை");
-    const paintNeed = paintingNeeded.includes("தேவை") || paintingNeeded.toLowerCase().includes("req");
+
+    const classroomMajor = Number(m.classroomMajor || 0);
+    const classroomMinor = Number(m.classroomMinor || 0);
+    const classroomTotal = classroomMajor + classroomMinor;
+
+    const boysToiletMajor = Number(m.boysToiletMajor || 0);
+    const boysToiletMinor = Number(m.boysToiletMinor || 0);
+    const boysToiletTotal = boysToiletMajor + boysToiletMinor;
+
+    const girlsToiletMajor = Number(m.girlsToiletMajor || 0);
+    const girlsToiletMinor = Number(m.girlsToiletMinor || 0);
+    const girlsToiletTotal = girlsToiletMajor + girlsToiletMinor;
+
+    const cwsnToiletMajor = Number(m.cwsnToiletMajor || 0);
+    const cwsnToiletMinor = Number(m.cwsnToiletMinor || 0);
+    const cwsnToiletTotal = cwsnToiletMajor + cwsnToiletMinor;
+
+    const sciLabHsMajor = Number(m.sciLabHsMajor || 0);
+    const sciLabHsMinor = Number(m.sciLabHsMinor || 0);
+    const sciLabHsTotal = sciLabHsMajor + sciLabHsMinor;
+
+    const sciLabHssMajor = Number(m.sciLabHssMajor || 0);
+    const sciLabHssMinor = Number(m.sciLabHssMinor || 0);
+    const sciLabHssTotal = sciLabHssMajor + sciLabHssMinor;
+
+    const waterBorewell = Number(m.waterBorewell || 0);
+    const waterRo = Number(m.waterRo || 0);
+    const waterOthers = Number(m.waterOthers || 0);
+    const waterTotal = waterBorewell + waterRo + waterOthers;
+
     const estimatedCost = Number(m.estimatedCost || 0);
     const remarks = String(m.remarks || "").trim();
-    const hasMaint = classroomRepair > 0 || toiletRepair > 0 || waterNeed || electricalRepair > 0 || doorWindowBoard > 0 || wallGateNeed || paintNeed || estimatedCost > 0 || Boolean(remarks);
+
+    const hasMaint = classroomTotal > 0 || boysToiletTotal > 0 || girlsToiletTotal > 0 || cwsnToiletTotal > 0 ||
+      sciLabHsTotal > 0 || sciLabHssTotal > 0 || waterTotal > 0 || estimatedCost > 0 || Boolean(remarks);
 
     return {
       uNo: String(s.uNo || ""),
@@ -1657,22 +1693,33 @@
       nameEn: String(s.nameEn || ""),
       block: String(s.block || ""),
       level: String(s.level || "HS"),
-      classroomRepair,
-      toiletRepair,
-      waterMotorRepair,
-      waterNeed,
-      electricalRepair,
-      doorWindowBoard,
-      wallGateRepair,
-      wallGateNeed,
-      paintingNeeded,
-      paintNeed,
-      estimatedCost,
-      remarks,
-      updatedAt: String(m.updatedAt || ""),
-      hasMaint
+      classroomMajor, classroomMinor, classroomTotal,
+      boysToiletMajor, boysToiletMinor, boysToiletTotal,
+      girlsToiletMajor, girlsToiletMinor, girlsToiletTotal,
+      cwsnToiletMajor, cwsnToiletMinor, cwsnToiletTotal,
+      sciLabHsMajor, sciLabHsMinor, sciLabHsTotal,
+      sciLabHssMajor, sciLabHssMinor, sciLabHssTotal,
+      waterBorewell, waterRo, waterOthers, waterTotal,
+      estimatedCost, remarks, hasMaint
     };
   }
+
+  window.updateSchMaintTotalsV1115 = function() {
+    const pairs = [
+      ["maintClassroomMajor", "maintClassroomMinor", "maintClassroomTotal"],
+      ["maintBoysToiletMajor", "maintBoysToiletMinor", "maintBoysToiletTotal"],
+      ["maintGirlsToiletMajor", "maintGirlsToiletMinor", "maintGirlsToiletTotal"],
+      ["maintCwsnToiletMajor", "maintCwsnToiletMinor", "maintCwsnToiletTotal"],
+      ["maintSciLabHsMajor", "maintSciLabHsMinor", "maintSciLabHsTotal"],
+      ["maintSciLabHssMajor", "maintSciLabHssMinor", "maintSciLabHssTotal"]
+    ];
+    pairs.forEach(([majId, minId, totId]) => {
+      const maj = Math.max(0, Number(document.getElementById(majId)?.value || 0));
+      const min = Math.max(0, Number(document.getElementById(minId)?.value || 0));
+      const tEl = document.getElementById(totId);
+      if (tEl) tEl.textContent = String(maj + min);
+    });
+  };
 
   window.switchAdminInfraSubModeV1112 = function(mode) {
     const basicWrap = document.getElementById("admInfraBasicNeedsWrapV1112");
@@ -1692,20 +1739,17 @@
       btnM.style.color = isMaint ? "#ffffff" : "#0f294a";
       btnM.style.borderColor = isMaint ? "#7c3aed" : "#cbd5e1";
     }
-    if (isMaint) {
-      window.renderAdminMaintenanceDashboardV1112();
-    } else if (typeof renderAdminInfraNeedsDashboard === "function") {
-      renderAdminInfraNeedsDashboard();
-    }
+    if (isMaint) window.renderAdminMaintenanceDashboardV1112();
+    else if (typeof renderAdminInfraNeedsDashboard === "function") renderAdminInfraNeedsDashboard();
   };
 
-  function populateMaintBlockDropdownV1112() {
+  function populateMaintBlockDropdown() {
     const sel = document.getElementById("maintFilterBlockV1112");
     if (!sel) return;
     const cur = sel.value;
-    const blocks = Array.from(new Set(getGovtSchoolsM1112().map(s => s.block).filter(Boolean))).sort();
+    const blocks = Array.from(new Set(getGovtSchoolsM().map(s => s.block).filter(Boolean))).sort();
     sel.innerHTML = `<option value="">அனைத்து 12 ஒன்றியங்கள் (All 12 Blocks)</option>` +
-      blocks.map(b => `<option value="${escM1112(b)}">${escM1112(typeof window.formatBlockBilingualV1104 === "function" ? window.formatBlockBilingualV1104(b) : b)}</option>`).join("");
+      blocks.map(b => `<option value="${escM(b)}">${escM(typeof window.formatBlockBilingualV1104 === "function" ? window.formatBlockBilingualV1104(b) : b)}</option>`).join("");
     if (blocks.includes(cur)) sel.value = cur;
   }
 
@@ -1733,7 +1777,7 @@
     }
   };
 
-  function getFilteredMaintRowsV1112(allRecs) {
+  function getFilteredMaintRows(allRecs) {
     const fBlock = (document.getElementById("maintFilterBlockV1112")?.value || "").trim();
     const fLevel = (document.getElementById("maintFilterLevelV1112")?.value || "").trim();
     const fType = (document.getElementById("maintFilterTypeV1112")?.value || "ALL").trim();
@@ -1743,13 +1787,13 @@
       if (fBlock && r.block !== fBlock) return false;
       if (fLevel && r.level !== fLevel) return false;
       if (fType === "NEED_ONLY" && !r.hasMaint) return false;
-      if (fType === "CLASS_REPAIR" && r.classroomRepair <= 0) return false;
-      if (fType === "TOILET_REPAIR" && r.toiletRepair <= 0) return false;
-      if (fType === "WATER_REPAIR" && !r.waterNeed) return false;
-      if (fType === "ELEC_REPAIR" && r.electricalRepair <= 0) return false;
-      if (fType === "DOOR_WINDOW" && r.doorWindowBoard <= 0) return false;
-      if (fType === "WALL_GATE" && !r.wallGateNeed) return false;
-      if (fType === "PAINTING" && !r.paintNeed) return false;
+      if (fType === "CLASS_REPAIR" && r.classroomTotal <= 0) return false;
+      if (fType === "BOYS_TOILET" && r.boysToiletTotal <= 0) return false;
+      if (fType === "GIRLS_TOILET" && r.girlsToiletTotal <= 0) return false;
+      if (fType === "CWSN_TOILET" && r.cwsnToiletTotal <= 0) return false;
+      if (fType === "LAB_HS" && r.sciLabHsTotal <= 0) return false;
+      if (fType === "LAB_HSS" && r.sciLabHssTotal <= 0) return false;
+      if (fType === "WATER_REPAIR" && r.waterTotal <= 0) return false;
       if (fQ) {
         const hay = `${r.uNo} ${r.udiseNo} ${r.nameTa} ${r.nameEn} ${r.block} ${r.remarks}`.toLowerCase();
         if (!hay.includes(fQ)) return false;
@@ -1759,35 +1803,35 @@
   }
 
   window.renderAdminMaintenanceDashboardV1112 = function() {
-    populateMaintBlockDropdownV1112();
-    const allRecs = getGovtSchoolsM1112().map(buildMaintRecordV1112);
+    populateMaintBlockDropdown();
+    const allRecs = getGovtSchoolsM().map(buildMaintRecV1115);
     const totalSch = allRecs.length;
 
-    let needSch = 0, totCls = 0, clsSch = 0, totToil = 0, toilSch = 0, totElec = 0, totDoor = 0;
-    let waterCnt = 0, wallCnt = 0, paintCnt = 0, totCost = 0;
+    let needSch = 0, clsTot = 0, clsSch = 0, toilTot = 0, toilSch = 0, labTot = 0, cwsnTot = 0;
+    let wBore = 0, wRo = 0, wOth = 0, totCost = 0;
+
     allRecs.forEach(r => {
       if (r.hasMaint) needSch++;
-      if (r.classroomRepair > 0) { totCls += r.classroomRepair; clsSch++; }
-      if (r.toiletRepair > 0) { totToil += r.toiletRepair; toilSch++; }
-      totElec += r.electricalRepair;
-      totDoor += r.doorWindowBoard;
-      if (r.waterNeed) waterCnt++;
-      if (r.wallGateNeed) wallCnt++;
-      if (r.paintNeed) paintCnt++;
+      if (r.classroomTotal > 0) { clsTot += r.classroomTotal; clsSch++; }
+      const tSum = r.boysToiletTotal + r.girlsToiletTotal + r.cwsnToiletTotal;
+      if (tSum > 0) { toilTot += tSum; toilSch++; }
+      cwsnTot += r.cwsnToiletTotal;
+      labTot += (r.sciLabHsTotal + r.sciLabHssTotal);
+      wBore += r.waterBorewell; wRo += r.waterRo; wOth += r.waterOthers;
       totCost += r.estimatedCost;
     });
 
     const setT = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
     setT("maintStatSchoolsV1112", `${needSch} / ${totalSch}`);
-    setT("maintStatClassRepairV1112", totCls.toLocaleString("en-IN"));
-    setT("maintStatClassRepairSubV1112", `${clsSch} பள்ளிகளில் பழுது`);
-    setT("maintStatToiletRepairV1112", totToil.toLocaleString("en-IN"));
-    setT("maintStatToiletRepairSubV1112", `${toilSch} பள்ளிகளில் பராமரிப்பு`);
-    setT("maintStatElecDoorV1112", `${totElec.toLocaleString("en-IN")} / ${totDoor.toLocaleString("en-IN")}`);
-    setT("maintStatWaterWallPaintV1112", `${waterCnt} / ${wallCnt} / ${paintCnt}`);
+    setT("maintStatClassRepairV1112", clsTot.toLocaleString("en-IN"));
+    setT("maintStatClassRepairSubV1112", `${clsSch} பள்ளிகளில் (Major+Minor)`);
+    setT("maintStatToiletRepairV1112", toilTot.toLocaleString("en-IN"));
+    setT("maintStatToiletRepairSubV1112", `ஆண்/பெண்/CWSN (${cwsnTot}) • ${toilSch} பள்ளிகள்`);
+    setT("maintStatElecDoorV1112", `${labTot.toLocaleString("en-IN")} ஆய்வகம்`);
+    setT("maintStatWaterWallPaintV1112", `${wBore} / ${wRo} / ${wOth}`);
     setT("maintStatEstCostV1112", `₹${totCost.toLocaleString("en-IN")}`);
 
-    const filtered = getFilteredMaintRowsV1112(allRecs);
+    const filtered = getFilteredMaintRows(allRecs);
     setT("admMaintFilteredCountV1112", `(பொருந்திய பள்ளிகள்: ${filtered.length})`);
 
     const tbody = document.getElementById("admMaintDetailedTbodyV1112");
@@ -1795,92 +1839,83 @@
     if (!tbody) return;
 
     if (filtered.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; padding:24px; color:#64748b; font-weight:800;">தேர்ந்தெடுக்கப்பட்ட வடிகட்டியில் பள்ளிகள் எதுவும் இல்லை.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="27" style="text-align:center; padding:24px; color:#64748b; font-weight:800;">தேர்ந்தெடுக்கப்பட்ட வடிகட்டியில் பள்ளிகள் எதுவும் இல்லை.</td></tr>`;
       if (tfoot) tfoot.innerHTML = "";
       return;
     }
 
     const dirtySet = window._maintDirtyUNosV1112 || new Set();
-    const numSt = "width:54px; padding:4px 3px; text-align:center; border:1px solid #cbd5e1; border-radius:6px; font-weight:800; font-size:0.84rem; background:#fff;";
-    let fCls = 0, fToil = 0, fWat = 0, fElec = 0, fDoor = 0, fWall = 0, fPaint = 0, fCost = 0;
+    const numSt = "width:46px; padding:3px 2px; text-align:center; border:1px solid #cbd5e1; border-radius:5px; font-weight:800; font-size:0.80rem; background:#fff;";
+
+    const fTots = {
+      classroomMajor: 0, classroomMinor: 0, classroomTotal: 0,
+      boysToiletMajor: 0, boysToiletMinor: 0, boysToiletTotal: 0,
+      girlsToiletMajor: 0, girlsToiletMinor: 0, girlsToiletTotal: 0,
+      cwsnToiletMajor: 0, cwsnToiletMinor: 0, cwsnToiletTotal: 0,
+      sciLabHsMajor: 0, sciLabHsMinor: 0, sciLabHsTotal: 0,
+      sciLabHssMajor: 0, sciLabHssMinor: 0, sciLabHssTotal: 0,
+      waterBorewell: 0, waterRo: 0, waterOthers: 0, estimatedCost: 0
+    };
 
     tbody.innerHTML = filtered.map((r, idx) => {
-      fCls += r.classroomRepair;
-      fToil += r.toiletRepair;
-      if (r.waterNeed) fWat++;
-      fElec += r.electricalRepair;
-      fDoor += r.doorWindowBoard;
-      if (r.wallGateNeed) fWall++;
-      if (r.paintNeed) fPaint++;
-      fCost += r.estimatedCost;
+      Object.keys(fTots).forEach(k => { fTots[k] += (r[k] || 0); });
       const isDirty = dirtySet.has(r.uNo);
       const blkTa = typeof window.getBlockTamilNameV1104 === "function" ? window.getBlockTamilNameV1104(r.block) : r.block;
 
+      const catCells = MAINT_CATS_V1115.map((cat, ci) => {
+        const majF = cat.key + "Major";
+        const minF = cat.key + "Minor";
+        const totF = cat.key + "Total";
+        return `
+          <td style="text-align:center; border-left:2px solid #e2e8f0;">
+            <input type="number" min="0" class="maint-xl-inp" data-col="${ci*2}" data-cat="${cat.key}" data-field="${majF}" data-uno="${escM(r.uNo)}" value="${r[majF]}" onchange="window.onMaintCellEditV1112(this)" onkeydown="window.onMaintKeyNavV1112(event,this)" style="${numSt} color:${cat.color};">
+          </td>
+          <td style="text-align:center;">
+            <input type="number" min="0" class="maint-xl-inp" data-col="${ci*2+1}" data-cat="${cat.key}" data-field="${minF}" data-uno="${escM(r.uNo)}" value="${r[minF]}" onchange="window.onMaintCellEditV1112(this)" onkeydown="window.onMaintKeyNavV1112(event,this)" style="${numSt} color:${cat.color};">
+          </td>
+          <td class="maint-tot-${cat.key}" style="text-align:center; font-weight:900; color:${cat.color}; background:${cat.bg}; font-size:0.84rem;">${r[totF]}</td>`;
+      }).join("");
+
       return `
-        <tr class="maint-xl-row" data-uno="${escM1112(r.uNo)}" style="${isDirty ? 'background:#fefce8;' : ''}">
+        <tr class="maint-xl-row" data-uno="${escM(r.uNo)}" style="${isDirty ? 'background:#fefce8;' : ''}">
           <td style="text-align:center; font-weight:700;">${idx + 1}</td>
-          <td>
-            <strong style="color:#1d4ed8; font-size:0.86rem;">${escM1112(r.uNo)}</strong><br>
-            <small style="color:#64748b; font-weight:700; font-size:0.71rem;">${escM1112(r.udiseNo)}</small>
-          </td>
-          <td>
-            <div style="font-weight:800; color:#0f294a; font-size:0.82rem; line-height:1.25;">${escM1112(r.nameTa)}</div>
-            <div style="font-size:0.71rem; color:#6d28d9; font-weight:700;">${escM1112(blkTa)} • ${escM1112(r.level)}</div>
+          <td><strong style="color:#1d4ed8; font-size:0.84rem;">${escM(r.uNo)}</strong><br><small style="color:#64748b; font-size:0.69rem;">${escM(r.udiseNo)}</small></td>
+          <td><div style="font-weight:800; color:#0f294a; font-size:0.80rem; line-height:1.2;">${escM(r.nameTa)}</div><div style="font-size:0.69rem; color:#6d28d9; font-weight:700;">${escM(blkTa)} • ${escM(r.level)}</div></td>
+          ${catCells}
+          <td style="text-align:center; border-left:2px solid #bae6fd;">
+            <input type="number" min="0" class="maint-xl-inp" data-col="12" data-field="waterBorewell" data-uno="${escM(r.uNo)}" value="${r.waterBorewell}" onchange="window.onMaintCellEditV1112(this)" onkeydown="window.onMaintKeyNavV1112(event,this)" style="${numSt} color:#0e7490;">
           </td>
           <td style="text-align:center;">
-            <input type="number" min="0" class="maint-xl-inp" data-col="0" data-field="classroomRepair" data-uno="${escM1112(r.uNo)}" value="${r.classroomRepair}" onchange="window.onMaintCellEditV1112(this)" onkeydown="window.onMaintKeyNavV1112(event,this)" style="${numSt} color:#1d4ed8;">
+            <input type="number" min="0" class="maint-xl-inp" data-col="13" data-field="waterRo" data-uno="${escM(r.uNo)}" value="${r.waterRo}" onchange="window.onMaintCellEditV1112(this)" onkeydown="window.onMaintKeyNavV1112(event,this)" style="${numSt} color:#0284c7;">
           </td>
           <td style="text-align:center;">
-            <input type="number" min="0" class="maint-xl-inp" data-col="1" data-field="toiletRepair" data-uno="${escM1112(r.uNo)}" value="${r.toiletRepair}" onchange="window.onMaintCellEditV1112(this)" onkeydown="window.onMaintKeyNavV1112(event,this)" style="${numSt} color:#15803d;">
+            <input type="number" min="0" class="maint-xl-inp" data-col="14" data-field="waterOthers" data-uno="${escM(r.uNo)}" value="${r.waterOthers}" onchange="window.onMaintCellEditV1112(this)" onkeydown="window.onMaintKeyNavV1112(event,this)" style="${numSt} color:#0369a1;">
           </td>
           <td style="text-align:center;">
-            <select class="maint-xl-inp" data-col="2" data-field="waterMotorRepair" data-uno="${escM1112(r.uNo)}" onchange="window.onMaintCellEditV1112(this)" style="padding:4px 3px; border:1px solid #cbd5e1; border-radius:6px; font-weight:800; font-size:0.75rem; background:${r.waterNeed ? '#fee2e2' : '#f0fdf4'}; color:${r.waterNeed ? '#991b1b' : '#166534'};">
-              <option value="இல்லை" ${!r.waterNeed ? 'selected' : ''}>இல்லை</option>
-              <option value="தேவை" ${r.waterNeed ? 'selected' : ''}>🚰 தேவை</option>
-            </select>
-          </td>
-          <td style="text-align:center;">
-            <input type="number" min="0" class="maint-xl-inp" data-col="3" data-field="electricalRepair" data-uno="${escM1112(r.uNo)}" value="${r.electricalRepair}" onchange="window.onMaintCellEditV1112(this)" onkeydown="window.onMaintKeyNavV1112(event,this)" style="${numSt} color:#b45309;">
-          </td>
-          <td style="text-align:center;">
-            <input type="number" min="0" class="maint-xl-inp" data-col="4" data-field="doorWindowBoard" data-uno="${escM1112(r.uNo)}" value="${r.doorWindowBoard}" onchange="window.onMaintCellEditV1112(this)" onkeydown="window.onMaintKeyNavV1112(event,this)" style="${numSt} color:#0f294a;">
-          </td>
-          <td style="text-align:center;">
-            <select class="maint-xl-inp" data-col="5" data-field="wallGateRepair" data-uno="${escM1112(r.uNo)}" onchange="window.onMaintCellEditV1112(this)" style="padding:4px 3px; border:1px solid #cbd5e1; border-radius:6px; font-weight:800; font-size:0.75rem; background:${r.wallGateNeed ? '#fef3c7' : '#f0fdf4'}; color:${r.wallGateNeed ? '#92400e' : '#166534'};">
-              <option value="இல்லை" ${!r.wallGateNeed ? 'selected' : ''}>இல்லை</option>
-              <option value="தேவை" ${r.wallGateNeed ? 'selected' : ''}>🧱 தேவை</option>
-            </select>
-          </td>
-          <td style="text-align:center;">
-            <select class="maint-xl-inp" data-col="6" data-field="paintingNeeded" data-uno="${escM1112(r.uNo)}" onchange="window.onMaintCellEditV1112(this)" style="padding:4px 3px; border:1px solid #cbd5e1; border-radius:6px; font-weight:800; font-size:0.75rem; background:${r.paintNeed ? '#ede9fe' : '#f0fdf4'}; color:${r.paintNeed ? '#5b21b6' : '#166534'};">
-              <option value="இல்லை" ${!r.paintNeed ? 'selected' : ''}>இல்லை</option>
-              <option value="தேவை" ${r.paintNeed ? 'selected' : ''}>🎨 தேவை</option>
-            </select>
-          </td>
-          <td style="text-align:center;">
-            <input type="number" min="0" step="500" class="maint-xl-inp" data-col="7" data-field="estimatedCost" data-uno="${escM1112(r.uNo)}" value="${r.estimatedCost}" onchange="window.onMaintCellEditV1112(this)" onkeydown="window.onMaintKeyNavV1112(event,this)" style="${numSt} width:78px; color:#5b21b6;">
+            <input type="number" min="0" step="500" class="maint-xl-inp" data-col="15" data-field="estimatedCost" data-uno="${escM(r.uNo)}" value="${r.estimatedCost}" onchange="window.onMaintCellEditV1112(this)" onkeydown="window.onMaintKeyNavV1112(event,this)" style="${numSt} width:72px; color:#5b21b6;">
           </td>
           <td>
-            <input type="text" class="maint-xl-inp" data-col="8" data-field="remarks" data-uno="${escM1112(r.uNo)}" value="${escM1112(r.remarks)}" placeholder="பராமரிப்பு விவரம்..." onchange="window.onMaintCellEditV1112(this)" onkeydown="window.onMaintKeyNavV1112(event,this)" style="width:155px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.78rem; font-weight:700; color:#334155;">
+            <input type="text" class="maint-xl-inp" data-col="16" data-field="remarks" data-uno="${escM(r.uNo)}" value="${escM(r.remarks)}" placeholder="குறிப்பு..." onchange="window.onMaintCellEditV1112(this)" onkeydown="window.onMaintKeyNavV1112(event,this)" style="width:130px; padding:4px 5px; border:1px solid #cbd5e1; border-radius:5px; font-size:0.76rem; font-weight:700;">
           </td>
           <td style="text-align:center; white-space:nowrap;">
-            <button type="button" class="btn btn-success btn-sm" onclick="window.saveSingleMaintRowV1112('${escM1112(r.uNo)}', this)" style="padding:3px 8px; font-size:0.74rem; font-weight:900; background:${isDirty ? '#16a34a' : '#6d28d9'}; border:none;">💾 Save</button>
+            <button type="button" class="btn btn-success btn-sm" onclick="window.saveSingleMaintRowV1112('${escM(r.uNo)}', this)" style="padding:3px 7px; font-size:0.72rem; font-weight:900; background:${isDirty ? '#16a34a' : '#6d28d9'}; border:none;">💾 Save</button>
           </td>
         </tr>`;
     }).join("");
 
     if (tfoot) {
+      const catFoot = MAINT_CATS_V1115.map(cat => `
+        <td style="text-align:center; border-left:2px solid #f59e0b;">${fTots[cat.key + "Major"]}</td>
+        <td style="text-align:center;">${fTots[cat.key + "Minor"]}</td>
+        <td style="text-align:center; color:${cat.color};">${fTots[cat.key + "Total"]}</td>`).join("");
       tfoot.innerHTML = `
         <tr>
-          <td colspan="3" style="text-align:right; font-weight:900; color:#78350f;">மொத்தம் (${filtered.length} அரசுப்பள்ளிகள்):</td>
-          <td style="text-align:center; color:#1e3a8a;">${fCls}</td>
-          <td style="text-align:center; color:#14532d;">${fToil}</td>
-          <td style="text-align:center; color:#991b1b;">${fWat} பள்ளிகள்</td>
-          <td style="text-align:center; color:#b45309;">${fElec}</td>
-          <td style="text-align:center; color:#0f294a;">${fDoor}</td>
-          <td style="text-align:center; color:#92400e;">${fWall} பள்ளிகள்</td>
-          <td style="text-align:center; color:#5b21b6;">${fPaint} பள்ளிகள்</td>
-          <td style="text-align:center; color:#4c1d95;">₹${fCost.toLocaleString("en-IN")}</td>
+          <td colspan="3" style="text-align:right; font-weight:900; color:#78350f;">மொத்தம் (${filtered.length} பள்ளிகள்):</td>
+          ${catFoot}
+          <td style="text-align:center; color:#0e7490; border-left:2px solid #f59e0b;">${fTots.waterBorewell}</td>
+          <td style="text-align:center; color:#0284c7;">${fTots.waterRo}</td>
+          <td style="text-align:center; color:#0369a1;">${fTots.waterOthers}</td>
+          <td style="text-align:center; color:#4c1d95;">₹${fTots.estimatedCost.toLocaleString("en-IN")}</td>
           <td colspan="2"></td>
         </tr>`;
     }
@@ -1891,18 +1926,14 @@
     if (!el) return;
     const uNo = String(el.getAttribute("data-uno") || "").trim();
     const field = String(el.getAttribute("data-field") || "").trim();
+    const cat = String(el.getAttribute("data-cat") || "").trim();
     if (!uNo || !field) return;
 
     const ext = typeof getSchoolExtra === "function" ? getSchoolExtra(uNo) : (schoolExtraDataStore[uNo] = schoolExtraDataStore[uNo] || {});
     if (!ext.maintenanceNeeds || typeof ext.maintenanceNeeds !== "object") ext.maintenanceNeeds = {};
 
-    if (field === "waterMotorRepair" || field === "wallGateRepair" || field === "paintingNeeded" || field === "remarks") {
-      ext.maintenanceNeeds[field] = String(el.value || "").trim();
-      if (field !== "remarks") {
-        const isReq = ext.maintenanceNeeds[field].includes("தேவை");
-        el.style.background = isReq ? "#fee2e2" : "#f0fdf4";
-        el.style.color = isReq ? "#991b1b" : "#166534";
-      }
+    if (field === "remarks") {
+      ext.maintenanceNeeds.remarks = String(el.value || "").trim();
     } else {
       const n = Math.max(0, parseInt(el.value, 10) || 0);
       el.value = n;
@@ -1910,8 +1941,17 @@
     }
     ext.maintenanceNeeds.updatedAt = new Date().toLocaleString("en-IN");
 
-    window._maintDirtyUNosV1112.add(uNo);
+    // Live update row Total cell if Major/Minor edited
     const tr = el.closest("tr");
+    if (tr && cat) {
+      const totCell = tr.querySelector(".maint-tot-" + cat);
+      if (totCell) {
+        const sum = Number(ext.maintenanceNeeds[cat + "Major"] || 0) + Number(ext.maintenanceNeeds[cat + "Minor"] || 0);
+        totCell.textContent = String(sum);
+      }
+    }
+
+    window._maintDirtyUNosV1112.add(uNo);
     if (tr) tr.style.background = "#fefce8";
     window.updateMaintDirtyBannerV1112();
 
@@ -1936,7 +1976,7 @@
     }
   };
 
-  async function syncMaintRowToD1V1112(uNo) {
+  async function syncMaintRowToD1(uNo) {
     if (typeof buildFirebaseEndpoint !== "function") return false;
     const url = buildFirebaseEndpoint("ceosvg_live/school_extra/" + encodeURIComponent(uNo));
     let remoteObj = {};
@@ -1964,7 +2004,7 @@
     const cleanUNo = String(uNo || "").trim();
     if (!cleanUNo) return;
     if (btnEl) { btnEl.disabled = true; btnEl.textContent = "⏳"; }
-    const ok = await syncMaintRowToD1V1112(cleanUNo);
+    const ok = await syncMaintRowToD1(cleanUNo);
     if (ok) {
       window._maintDirtyUNosV1112.delete(cleanUNo);
       if (btnEl) { btnEl.disabled = false; btnEl.textContent = "✅"; setTimeout(() => { if (btnEl) btnEl.textContent = "💾 Save"; }, 1200); }
@@ -1985,16 +2025,15 @@
     const btn = document.getElementById("admMaintSaveAllBtnV1112");
     if (btn) { btn.disabled = true; btn.textContent = `⏳ சேமிக்கப்படுகிறது (0/${uNos.length})...`; }
     let okCnt = 0;
-    const batchSize = 10;
-    for (let i = 0; i < uNos.length; i += batchSize) {
-      const chunk = uNos.slice(i, i + batchSize);
+    for (let i = 0; i < uNos.length; i += 10) {
+      const chunk = uNos.slice(i, i + 10);
       await Promise.all(chunk.map(async (uNo) => {
-        if (await syncMaintRowToD1V1112(uNo)) {
+        if (await syncMaintRowToD1(uNo)) {
           okCnt++;
           window._maintDirtyUNosV1112.delete(uNo);
         }
       }));
-      if (btn) btn.textContent = `⏳ சேமிக்கப்படுகிறது (${Math.min(i + batchSize, uNos.length)}/${uNos.length})...`;
+      if (btn) btn.textContent = `⏳ சேமிக்கப்படுகிறது (${Math.min(i + 10, uNos.length)}/${uNos.length})...`;
     }
     if (btn) btn.disabled = false;
     window.updateMaintDirtyBannerV1112();
@@ -2005,14 +2044,14 @@
   };
 
   window.exportDistrictMaintNeedsCsvV1112 = function() {
-    const allRecs = getGovtSchoolsM1112().map(buildMaintRecordV1112);
-    const rows = getFilteredMaintRowsV1112(allRecs);
+    const allRecs = getGovtSchoolsM().map(buildMaintRecV1115);
+    const rows = getFilteredMaintRows(allRecs);
     const dateStr = new Date().toISOString().split("T")[0];
-    let csv = "\uFEFFவ.எண்,U.NO,UDISE_NO,ஒன்றியம்,பள்ளியின் பெயர்,நிலை,வகுப்பறை பழுது,கழிப்பறை பழுது,குடிநீர்/RO பழுது,மின்சாரம்/விசிறி,கதவு/ஜன்னல்,சுற்றுச்சுவர்/கேட்,வர்ணம் பூசுதல்,மதிப்பீடு (₹),பராமரிப்புக் குறிப்புரை\n";
+    let csv = "\uFEFFவ.எண்,U.NO,UDISE_NO,ஒன்றியம்,பள்ளியின் பெயர்,நிலை,வகுப்பறை Major,வகுப்பறை Minor,வகுப்பறை Total,ஆண் கழிப்பறை Major,ஆண் கழிப்பறை Minor,ஆண் கழிப்பறை Total,பெண் கழிப்பறை Major,பெண் கழிப்பறை Minor,பெண் கழிப்பறை Total,CWSN Major,CWSN Minor,CWSN Total,ஆய்வகம் உ.நி Major,ஆய்வகம் உ.நி Minor,ஆய்வகம் உ.நி Total,ஆய்வகம் மே.நி Major,ஆய்வகம் மே.நி Minor,ஆய்வகம் மே.நி Total,குடிநீர் Borewell,குடிநீர் RO,குடிநீர் Others,மதிப்பீடு (₹),குறிப்புரை\n";
     rows.forEach((r, idx) => {
       const esc = (v) => String(v || "").replace(/"/g, '""');
       const blkTa = typeof window.getBlockTamilNameV1104 === "function" ? window.getBlockTamilNameV1104(r.block) : r.block;
-      csv += `${idx + 1},"${esc(r.uNo)}","${esc(r.udiseNo)}","${esc(blkTa)}","${esc(r.nameTa)}","${esc(r.level)}",${r.classroomRepair},${r.toiletRepair},"${esc(r.waterMotorRepair)}",${r.electricalRepair},${r.doorWindowBoard},"${esc(r.wallGateRepair)}","${esc(r.paintingNeeded)}",${r.estimatedCost},"${esc(r.remarks)}"\n`;
+      csv += `${idx + 1},"${esc(r.uNo)}","${esc(r.udiseNo)}","${esc(blkTa)}","${esc(r.nameTa)}","${esc(r.level)}",${r.classroomMajor},${r.classroomMinor},${r.classroomTotal},${r.boysToiletMajor},${r.boysToiletMinor},${r.boysToiletTotal},${r.girlsToiletMajor},${r.girlsToiletMinor},${r.girlsToiletTotal},${r.cwsnToiletMajor},${r.cwsnToiletMinor},${r.cwsnToiletTotal},${r.sciLabHsMajor},${r.sciLabHsMinor},${r.sciLabHsTotal},${r.sciLabHssMajor},${r.sciLabHssMinor},${r.sciLabHssTotal},${r.waterBorewell},${r.waterRo},${r.waterOthers},${r.estimatedCost},"${esc(r.remarks)}"\n`;
     });
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -2027,49 +2066,41 @@
   };
 
   window.printDistrictMaintNeedsReportV1112 = function() {
-    const allRecs = getGovtSchoolsM1112().map(buildMaintRecordV1112).filter(r => r.hasMaint);
+    const allRecs = getGovtSchoolsM().map(buildMaintRecV1115).filter(r => r.hasMaint);
     const area = document.getElementById("printReportArea");
     if (!area) return;
-    let tC = 0, tT = 0, tW = 0, tE = 0, tD = 0, tWg = 0, tP = 0, tCost = 0;
     const rowsHtml = allRecs.map((r, i) => {
-      tC += r.classroomRepair; tT += r.toiletRepair; if (r.waterNeed) tW++; tE += r.electricalRepair;
-      tD += r.doorWindowBoard; if (r.wallGateNeed) tWg++; if (r.paintNeed) tP++; tCost += r.estimatedCost;
       const blkTa = typeof window.getBlockTamilNameV1104 === "function" ? window.getBlockTamilNameV1104(r.block) : r.block;
       return `<tr>
         <td style="text-align:center;">${i + 1}</td>
-        <td><strong>${escM1112(r.uNo)}</strong><br><small>${escM1112(r.udiseNo)}</small></td>
-        <td><strong>${escM1112(r.nameTa)}</strong><br><small>${escM1112(blkTa)} (${escM1112(r.level)})</small></td>
-        <td style="text-align:center;">${r.classroomRepair}</td>
-        <td style="text-align:center;">${r.toiletRepair}</td>
-        <td style="text-align:center;">${r.waterNeed ? 'தேவை' : '-'}</td>
-        <td style="text-align:center;">${r.electricalRepair}</td>
-        <td style="text-align:center;">${r.doorWindowBoard}</td>
-        <td style="text-align:center;">${r.wallGateNeed ? 'தேவை' : '-'}</td>
-        <td style="text-align:center;">${r.paintNeed ? 'தேவை' : '-'}</td>
+        <td><strong>${escM(r.uNo)}</strong><br><small>${escM(r.udiseNo)}</small></td>
+        <td><strong>${escM(r.nameTa)}</strong><br><small>${escM(blkTa)}</small></td>
+        <td style="text-align:center;">${r.classroomMajor}/${r.classroomMinor}/<b>${r.classroomTotal}</b></td>
+        <td style="text-align:center;">${r.boysToiletMajor}/${r.boysToiletMinor}/<b>${r.boysToiletTotal}</b></td>
+        <td style="text-align:center;">${r.girlsToiletMajor}/${r.girlsToiletMinor}/<b>${r.girlsToiletTotal}</b></td>
+        <td style="text-align:center;">${r.cwsnToiletMajor}/${r.cwsnToiletMinor}/<b>${r.cwsnToiletTotal}</b></td>
+        <td style="text-align:center;">${r.sciLabHsMajor}/${r.sciLabHsMinor}/<b>${r.sciLabHsTotal}</b></td>
+        <td style="text-align:center;">${r.sciLabHssMajor}/${r.sciLabHssMinor}/<b>${r.sciLabHssTotal}</b></td>
+        <td style="text-align:center;">${r.waterBorewell}/${r.waterRo}/${r.waterOthers}</td>
         <td style="text-align:right;">₹${r.estimatedCost.toLocaleString("en-IN")}</td>
-        <td>${escM1112(r.remarks || "-")}</td>
       </tr>`;
     }).join("");
     area.innerHTML = `
-      <div style="padding:14px; font-family:'Mukta Malar', sans-serif; color:#000;">
-        <div style="text-align:center; border-bottom:2px solid #000; padding-bottom:8px; margin-bottom:12px;">
+      <div style="padding:12px; font-family:'Mukta Malar', sans-serif; color:#000;">
+        <div style="text-align:center; border-bottom:2px solid #000; padding-bottom:6px; margin-bottom:10px;">
           <h2 style="margin:0;">பள்ளிக்கல்வித்துறை – முதன்மைக் கல்வி அலுவலகம், சிவகங்கை</h2>
-          <h3 style="margin:4px 0;">🛠️ அரசுப் பள்ளிகள் (1G) பராமரிப்புத் தேவைகள் தொகுப்பு அறிக்கை (Maintenance Needs Report)</h3>
-          <div style="font-size:0.85rem;">நாள்: ${new Date().toLocaleDateString("en-IN")} | பராமரிப்புத் தேவை உள்ள பள்ளிகள்: <strong>${allRecs.length}</strong></div>
+          <h3 style="margin:4px 0;">🛠️ அரசுப் பள்ளிகள் (1G) பராமரிப்புத் தேவைகள் (Major / Minor / Total &amp; குடிநீர்)</h3>
+          <div style="font-size:0.82rem;">நாள்: ${new Date().toLocaleDateString("en-IN")} | பராமரிப்புத் தேவை உள்ள பள்ளிகள்: <strong>${allRecs.length}</strong></div>
         </div>
-        <table border="1" cellpadding="5" style="width:100%; border-collapse:collapse; font-size:0.76rem;">
+        <table border="1" cellpadding="4" style="width:100%; border-collapse:collapse; font-size:0.72rem;">
           <thead>
             <tr style="background:#e2e8f0;">
-              <th>வ.எண்</th><th>U.NO / UDISE</th><th>பள்ளி &amp; ஒன்றியம்</th><th>வகுப்பறை பழுது</th><th>கழிப்பறை பழுது</th><th>குடிநீர்/RO</th><th>மின்சாரம்</th><th>கதவு/ஜன்னல்</th><th>கேட்/சுவர்</th><th>வர்ணம்</th><th>மதிப்பீடு (₹)</th><th>குறிப்புரை</th>
+              <th>வ.எண்</th><th>U.NO/UDISE</th><th>பள்ளி &amp; ஒன்றியம்</th>
+              <th>வகுப்பறை (Maj/Min/Tot)</th><th>ஆண் கழிப்பறை</th><th>பெண் கழிப்பறை</th><th>CWSN கழிப்பறை</th>
+              <th>ஆய்வகம் உ.நி</th><th>ஆய்வகம் மே.நி</th><th>குடிநீர் (BW/RO/Oth)</th><th>மதிப்பீடு (₹)</th>
             </tr>
           </thead>
-          <tbody>${rowsHtml || '<tr><td colspan="12" style="text-align:center;padding:16px;">பராமரிப்புத் தேவைப் பதிவுகள் இல்லை</td></tr>'}</tbody>
-          <tfoot>
-            <tr style="font-weight:bold; background:#fef3c7;">
-              <td colspan="3" style="text-align:right;">மாவட்ட மொத்தம்:</td>
-              <td style="text-align:center;">${tC}</td><td style="text-align:center;">${tT}</td><td style="text-align:center;">${tW}</td><td style="text-align:center;">${tE}</td><td style="text-align:center;">${tD}</td><td style="text-align:center;">${tWg}</td><td style="text-align:center;">${tP}</td><td style="text-align:right;">₹${tCost.toLocaleString("en-IN")}</td><td></td>
-            </tr>
-          </tfoot>
+          <tbody>${rowsHtml || '<tr><td colspan="11" style="text-align:center;padding:14px;">பராமரிப்புத் தேவைப் பதிவுகள் இல்லை</td></tr>'}</tbody>
         </table>
       </div>`;
     window.print();
@@ -2084,22 +2115,19 @@
     modal.id = "admMaintExcelModalV1112";
     modal.style.cssText = "position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:14px;";
     modal.innerHTML = `
-      <div style="background:#fff;width:100%;max-width:960px;max-height:92vh;border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,0.38);display:flex;flex-direction:column;overflow:hidden;border:2px solid #7c3aed;">
-        <div style="background:linear-gradient(135deg,#4c1d95 0%,#6d28d9 55%,#7c3aed 100%);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-          <div>
-            <div style="font-size:1.05rem;font-weight:900;">📤 பள்ளியின் பராமரிப்புத் தேவைகள் Excel பதிவேற்றம் (Maintenance Excel Upload)</div>
-            <div style="font-size:0.76rem;opacity:0.92;margin-top:2px;">UDISE அல்லது Un.No அடிப்படையில் பராமரிப்புத் தேவைகள் Excel / CSV கோப்பைப் பதிவேற்றி D1-இல் சேமிக்கவும்.</div>
-          </div>
+      <div style="background:#fff;width:100%;max-width:860px;max-height:90vh;border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,0.38);display:flex;flex-direction:column;overflow:hidden;border:2px solid #7c3aed;">
+        <div style="background:linear-gradient(135deg,#4c1d95 0%,#6d28d9 55%,#7c3aed 100%);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div style="font-size:1.02rem;font-weight:900;">📤 பராமரிப்புத் தேவைகள் Excel பதிவேற்றம் (Major/Minor + Borewell/RO/Others)</div>
           <button type="button" onclick="document.getElementById('admMaintExcelModalV1112').remove()" style="background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.35);color:#fff;border-radius:8px;padding:6px 12px;font-weight:900;cursor:pointer;">✕ Close</button>
         </div>
         <div style="padding:16px 18px;overflow-y:auto;flex:1;">
           <div style="background:#f5f3ff;border:2px dashed #8b5cf6;border-radius:12px;padding:16px;text-align:center;margin-bottom:12px;">
-            <div style="font-size:0.9rem;font-weight:900;color:#4c1d95;margin-bottom:8px;">📂 பராமரிப்புத் தேவைகள் Excel (.xlsx / .xls / .csv) கோப்பைத் தேர்ந்தெடுக்கவும்</div>
-            <input type="file" accept=".xlsx,.xls,.csv" onchange="window.handleAdminMaintExcelSelectV1112(event)" style="display:inline-block;padding:8px 12px;background:#fff;border:1.5px solid #7c3aed;border-radius:8px;font-weight:800;cursor:pointer;max-width:100%;">
+            <div style="font-size:0.88rem;font-weight:900;color:#4c1d95;margin-bottom:8px;">📂 Excel (.xlsx / .xls / .csv) கோப்பைத் தேர்ந்தெடுக்கவும் (UDISE / Un.No)</div>
+            <input type="file" accept=".xlsx,.xls,.csv" onchange="window.handleAdminMaintExcelSelectV1112(event)" style="display:inline-block;padding:8px 12px;background:#fff;border:1.5px solid #7c3aed;border-radius:8px;font-weight:800;cursor:pointer;">
           </div>
-          <div id="admMaintExcelPreviewV1112" style="text-align:center;padding:20px;color:#64748b;font-weight:700;font-size:0.84rem;">கோப்பைத் தேர்ந்தெடுத்தவுடன் பொருந்திய பள்ளிகளின் முன்னோட்டம் இங்கே தோன்றும்.</div>
+          <div id="admMaintExcelPreviewV1112" style="text-align:center;padding:16px;color:#64748b;font-weight:700;font-size:0.84rem;">கோப்பைத் தேர்ந்தெடுத்தவுடன் முன்னோட்டம் இங்கே தோன்றும்.</div>
         </div>
-        <div style="padding:12px 18px;background:#f8fafc;border-top:1.5px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div style="padding:12px 18px;background:#f8fafc;border-top:1.5px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;">
           <div id="admMaintUploadProgV1112" style="font-size:0.82rem;font-weight:800;color:#6d28d9;">தயார் நிலை</div>
           <div style="display:flex;gap:8px;">
             <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('admMaintExcelModalV1112').remove()" style="font-weight:800;">✕ Close</button>
@@ -2121,33 +2149,46 @@
     reader.onload = function(e) {
       try {
         const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
-        let det = null, mat = null;
         const norm = (c) => String(c || "").replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+        let det = null, mat = null;
         for (const sn of wb.SheetNames) {
           const m = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: "" });
           for (let r = 0; r < Math.min(m.length, 15); r++) {
             const row = (m[r] || []).map(norm);
             const udiseIdx = row.findIndex(c => c.includes("udise"));
             const unoIdx = row.findIndex(c => c === "un. no" || c === "un.no" || c === "u.no" || c.includes("u.no") || c.includes("un. no"));
-            const clsIdx = row.findIndex(c => c.includes("வகுப்பறை") || c.includes("classroom") || c.includes("roof") || c.includes("கூரை"));
-            const toilIdx = row.findIndex(c => c.includes("கழிப்பறை") || c.includes("toilet"));
-            const watIdx = row.findIndex(c => c.includes("குடிநீர்") || c.includes("water") || c.includes("ro") || c.includes("மோட்டார்"));
-            const elecIdx = row.findIndex(c => c.includes("மின்") || c.includes("elec") || c.includes("fan") || c.includes("விசிறி"));
-            const doorIdx = row.findIndex(c => c.includes("கதவு") || c.includes("ஜன்னல்") || c.includes("door") || c.includes("window") || c.includes("கரும்பலகை"));
-            const wallIdx = row.findIndex(c => c.includes("சுற்று") || c.includes("கேட்") || c.includes("gate") || c.includes("wall"));
-            const paintIdx = row.findIndex(c => c.includes("வர்ணம்") || c.includes("paint"));
-            const costIdx = row.findIndex(c => c.includes("மதிப்பீடு") || c.includes("cost") || c.includes("amount") || c.includes("தொகை"));
-            const remIdx = row.findIndex(c => c.includes("குறிப்பு") || c.includes("remark") || c.includes("விவரம்"));
-            if ((udiseIdx !== -1 || unoIdx !== -1) && [clsIdx, toilIdx, watIdx, elecIdx, doorIdx, wallIdx, paintIdx, costIdx, remIdx].some(x => x !== -1)) {
-              det = { headerRowIdx: r, udiseIdx, unoIdx, clsIdx, toilIdx, watIdx, elecIdx, doorIdx, wallIdx, paintIdx, costIdx, remIdx };
-              mat = m;
-              break;
+            if (udiseIdx !== -1 || unoIdx !== -1) {
+              const findCol = (preds) => row.findIndex(c => preds.every(p => c.includes(p)));
+              const cols = {
+                classroomMajor: findCol(["வகுப்பறை", "major"]) !== -1 ? findCol(["வகுப்பறை", "major"]) : findCol(["class", "major"]),
+                classroomMinor: findCol(["வகுப்பறை", "minor"]) !== -1 ? findCol(["வகுப்பறை", "minor"]) : findCol(["class", "minor"]),
+                boysToiletMajor: findCol(["ஆண்", "major"]) !== -1 ? findCol(["ஆண்", "major"]) : findCol(["boys", "major"]),
+                boysToiletMinor: findCol(["ஆண்", "minor"]) !== -1 ? findCol(["ஆண்", "minor"]) : findCol(["boys", "minor"]),
+                girlsToiletMajor: findCol(["பெண்", "major"]) !== -1 ? findCol(["பெண்", "major"]) : findCol(["girls", "major"]),
+                girlsToiletMinor: findCol(["பெண்", "minor"]) !== -1 ? findCol(["பெண்", "minor"]) : findCol(["girls", "minor"]),
+                cwsnToiletMajor: findCol(["cwsn", "major"]),
+                cwsnToiletMinor: findCol(["cwsn", "minor"]),
+                sciLabHsMajor: findCol(["உ.நி", "major"]) !== -1 ? findCol(["உ.நி", "major"]) : findCol(["hs lab", "major"]),
+                sciLabHsMinor: findCol(["உ.நி", "minor"]) !== -1 ? findCol(["உ.நி", "minor"]) : findCol(["hs lab", "minor"]),
+                sciLabHssMajor: findCol(["மே.நி", "major"]) !== -1 ? findCol(["மே.நி", "major"]) : findCol(["hss lab", "major"]),
+                sciLabHssMinor: findCol(["மே.நி", "minor"]) !== -1 ? findCol(["மே.நி", "minor"]) : findCol(["hss lab", "minor"]),
+                waterBorewell: row.findIndex(c => c.includes("borewell")),
+                waterRo: row.findIndex(c => c === "ro" || c.includes("குடிநீர் ro") || c.includes("ro")),
+                waterOthers: row.findIndex(c => c.includes("others")),
+                estimatedCost: row.findIndex(c => c.includes("மதிப்பீடு") || c.includes("cost")),
+                remarks: row.findIndex(c => c.includes("குறிப்பு") || c.includes("remark"))
+              };
+              if (Object.values(cols).some(x => x !== -1)) {
+                det = { headerRowIdx: r, udiseIdx, unoIdx, cols };
+                mat = m;
+                break;
+              }
             }
           }
           if (det) break;
         }
         if (!det) {
-          prev.innerHTML = `<div style="color:#dc2626;font-weight:800;">⚠️ UDISE / Un.No மற்றும் பராமரிப்பு நெடுவரிசைகள் கண்டறியப்படவில்லை.</div>`;
+          prev.innerHTML = `<div style="color:#dc2626;font-weight:800;">⚠️ UDISE / Un.No மற்றும் Major/Minor/Borewell/RO நெடுவரிசைகள் கண்டறியப்படவில்லை.</div>`;
           if (saveBtn) saveBtn.disabled = true;
           return;
         }
@@ -2166,23 +2207,18 @@
           const sch = (ud && udMap[ud]) || (un && unMap[un]) || null;
           if (!sch) continue;
           const f = {};
-          if (det.clsIdx !== -1) f.classroomRepair = cleanNumM1112(row[det.clsIdx]);
-          if (det.toilIdx !== -1) f.toiletRepair = cleanNumM1112(row[det.toilIdx]);
-          if (det.watIdx !== -1) f.waterMotorRepair = parseReqFlagM1112(row[det.watIdx]);
-          if (det.elecIdx !== -1) f.electricalRepair = cleanNumM1112(row[det.elecIdx]);
-          if (det.doorIdx !== -1) f.doorWindowBoard = cleanNumM1112(row[det.doorIdx]);
-          if (det.wallIdx !== -1) f.wallGateRepair = parseReqFlagM1112(row[det.wallIdx]);
-          if (det.paintIdx !== -1) f.paintingNeeded = parseReqFlagM1112(row[det.paintIdx]);
-          if (det.costIdx !== -1) f.estimatedCost = cleanNumM1112(row[det.costIdx]);
-          if (det.remIdx !== -1) f.remarks = String(row[det.remIdx] || "").trim();
-          matched.push({ uNo: String(sch.uNo), nameTa: sch.nameTa || sch.nameEn, fields: f });
+          Object.entries(det.cols).forEach(([k, idx]) => {
+            if (idx === -1) return;
+            f[k] = (k === "remarks") ? String(row[idx] || "").trim() : cleanNumM(row[idx]);
+          });
+          matched.push({ uNo: String(sch.uNo), fields: f });
         }
         window._admMaintUploadRowsV1112 = matched;
         prev.innerHTML = `<div style="background:#f0fdf4;border:1.5px solid #86efac;color:#14532d;padding:14px;border-radius:10px;font-weight:900;">✅ ${matched.length} அரசுப் பள்ளிகளின் பராமரிப்புத் தேவைகள் கண்டறியப்பட்டன — சேமிக்க 'Save & Sync D1' அழுத்தவும்.</div>`;
         if (saveBtn) { saveBtn.disabled = matched.length === 0; saveBtn.textContent = `💾 Save & Sync D1 (${matched.length} பள்ளிகள்)`; }
         if (prog) prog.textContent = `${matched.length} பள்ளிகள் சேமிக்கத் தயார்`;
       } catch (err) {
-        prev.innerHTML = `<div style="color:#dc2626;font-weight:800;">⚠️ பிழை: ${escM1112(err && err.message || err)}</div>`;
+        prev.innerHTML = `<div style="color:#dc2626;font-weight:800;">⚠️ பிழை: ${escM(err && err.message || err)}</div>`;
       }
     };
     reader.readAsArrayBuffer(file);
@@ -2195,19 +2231,15 @@
     const prog = document.getElementById("admMaintUploadProgV1112");
     const nowStr = new Date().toLocaleString("en-IN");
     if (btn) { btn.disabled = true; btn.textContent = "⏳ சேமிக்கப்படுகிறது..."; }
-
     rows.forEach(r => {
       const ext = typeof getSchoolExtra === "function" ? getSchoolExtra(r.uNo) : (schoolExtraDataStore[r.uNo] = schoolExtraDataStore[r.uNo] || {});
       ext.maintenanceNeeds = Object.assign({}, ext.maintenanceNeeds || {}, r.fields, { updatedAt: nowStr });
     });
     if (typeof safeSetStorage === "function") safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore, true);
-
     let okCnt = 0;
     for (let i = 0; i < rows.length; i += 10) {
       const chunk = rows.slice(i, i + 10);
-      await Promise.all(chunk.map(async (r) => {
-        if (await syncMaintRowToD1V1112(r.uNo)) okCnt++;
-      }));
+      await Promise.all(chunk.map(async (r) => { if (await syncMaintRowToD1(r.uNo)) okCnt++; }));
       if (prog) prog.textContent = `⏳ ${Math.min(i + 10, rows.length)} / ${rows.length} பள்ளிகள் D1-இல் சேமிக்கப்படுகின்றன...`;
     }
     window.renderAdminMaintenanceDashboardV1112();
@@ -2215,11 +2247,8 @@
     if (prog) prog.innerHTML = `<span style="color:#15803d;">✅ ${okCnt}/${rows.length} பள்ளிகள் D1-இல் சேமிக்கப்பட்டன!</span>`;
     if (typeof showToast === "function") showToast(`✅ ${okCnt} பள்ளிகளின் பராமரிப்புத் தேவைகள் D1-இல் சேமிக்கப்பட்டன!`, "#15803d");
   };
-})();
-;
 
-// --- [Extracted Script Block #88] ---
-(function() {
+  // School Portal Maintenance Needs Save (v11.15)
   window.saveSchoolMaintenanceNeedsV1113 = async function(event) {
     if (event && typeof event.preventDefault === "function") event.preventDefault();
     if (typeof activeSchoolSession === "undefined" || !activeSchoolSession || !activeSchoolSession.uNo) return;
@@ -2228,47 +2257,33 @@
     const badge = document.getElementById("schMaintSyncBadgeV1113");
     if (btn) { btn.disabled = true; btn.textContent = "⏳ D1-இல் சேமிக்கப்படுகிறது..."; }
 
-    const extra = typeof getSchoolExtra === "function" ? getSchoolExtra(uNo) : (schoolExtraDataStore[uNo] = schoolExtraDataStore[uNo] || {});
+    const gN = (id) => Math.max(0, Number(document.getElementById(id)?.value || 0));
     const newMaint = {
-      classroomRepair: Math.max(0, Number(document.getElementById("maintClassroomRepair")?.value || 0)),
-      toiletRepair: Math.max(0, Number(document.getElementById("maintToiletRepair")?.value || 0)),
-      waterMotorRepair: document.getElementById("maintWaterMotorRepair")?.value || "இல்லை",
-      electricalRepair: Math.max(0, Number(document.getElementById("maintElectricalRepair")?.value || 0)),
-      doorWindowBoard: Math.max(0, Number(document.getElementById("maintDoorWindowBoard")?.value || 0)),
-      wallGateRepair: document.getElementById("maintWallGateRepair")?.value || "இல்லை",
-      paintingNeeded: document.getElementById("maintPaintingNeeded")?.value || "இல்லை",
-      estimatedCost: Math.max(0, Number(document.getElementById("maintEstimatedCost")?.value || 0)),
+      classroomMajor: gN("maintClassroomMajor"),
+      classroomMinor: gN("maintClassroomMinor"),
+      boysToiletMajor: gN("maintBoysToiletMajor"),
+      boysToiletMinor: gN("maintBoysToiletMinor"),
+      girlsToiletMajor: gN("maintGirlsToiletMajor"),
+      girlsToiletMinor: gN("maintGirlsToiletMinor"),
+      cwsnToiletMajor: gN("maintCwsnToiletMajor"),
+      cwsnToiletMinor: gN("maintCwsnToiletMinor"),
+      sciLabHsMajor: gN("maintSciLabHsMajor"),
+      sciLabHsMinor: gN("maintSciLabHsMinor"),
+      sciLabHssMajor: gN("maintSciLabHssMajor"),
+      sciLabHssMinor: gN("maintSciLabHssMinor"),
+      waterBorewell: gN("maintWaterBorewell"),
+      waterRo: gN("maintWaterRo"),
+      waterOthers: gN("maintWaterOthers"),
+      estimatedCost: gN("maintEstimatedCost"),
       remarks: (document.getElementById("maintRemarks")?.value || "").trim(),
       updatedAt: new Date().toLocaleString("en-IN")
     };
+    const extra = typeof getSchoolExtra === "function" ? getSchoolExtra(uNo) : (schoolExtraDataStore[uNo] = schoolExtraDataStore[uNo] || {});
     extra.maintenanceNeeds = newMaint;
     window._activeSyncTargetUNo = uNo;
-    if (typeof safeSetStorage === "function") {
-      safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore, true);
-    }
+    if (typeof safeSetStorage === "function") safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore, true);
 
-    let d1Ok = false;
-    try {
-      if (typeof buildFirebaseEndpoint === "function") {
-        const url = buildFirebaseEndpoint("ceosvg_live/school_extra/" + encodeURIComponent(uNo));
-        let remoteObj = {};
-        try {
-          const gr = await fetch(url, { method: "GET", cache: "no-store" });
-          if (gr && gr.ok) {
-            const parsed = await gr.json();
-            if (parsed && typeof parsed === "object") remoteObj = parsed;
-          }
-        } catch (e) {}
-        const merged = Object.assign({}, remoteObj, { uNo: uNo, maintenanceNeeds: newMaint });
-        const pr = await fetch(url, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(merged)
-        });
-        d1Ok = Boolean(pr && pr.ok);
-      }
-    } catch (e) {}
-
+    const d1Ok = await syncMaintRowToD1(uNo);
     if (btn) { btn.disabled = false; btn.textContent = "💾 Save Maintenance Needs & Sync D1 (பராமரிப்புத் தேவை சேமி)"; }
     if (badge) {
       badge.textContent = d1Ok ? "✅ D1-இல் சேமிக்கப்பட்டது" : "⚠️ Local Saved";
@@ -2279,8 +2294,7 @@
       try { window.renderAdminMaintenanceDashboardV1112(); } catch (e) {}
     }
     if (typeof showToast === "function") {
-      showToast(d1Ok ? "✅ பள்ளியின் பராமரிப்புத் தேவைகள் Cloudflare D1-இல் சேமிக்கப்பட்டன!" : "⚠️ உள்ளூரில் சேமிக்கப்பட்டது (இணைய இணைப்பைச் சரிபார்க்கவும்).", d1Ok ? "#15803d" : "#d97706");
+      showToast(d1Ok ? "✅ பள்ளியின் பராமரிப்புத் தேவைகள் Cloudflare D1-இல் சேமிக்கப்பட்டன!" : "⚠️ உள்ளூரில் சேமிக்கப்பட்டது.", d1Ok ? "#15803d" : "#d97706");
     }
   };
 })();
-;
