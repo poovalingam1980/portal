@@ -3339,7 +3339,7 @@ const s = findSchoolByUNoOrUdise(val);
 const el = document.getElementById("resetSchoolPreview");
 const otpWrap = document.getElementById("resetOtpSectionWrap");
 const passWrap = document.getElementById("resetNewPassWrap");
-_resetOtpSession = { uNo: "", otpCode: "", channel: "whatsapp", target: "", verified: false, sentAt: 0 };
+_resetOtpSession = { uNo: "", otpCode: "", channel: "email", target: "", verified: false, sentAt: 0 };
 if (passWrap) {
 passWrap.style.opacity = "1";
 passWrap.style.pointerEvents = "auto";
@@ -3358,7 +3358,8 @@ return;
 if (el) el.textContent = `🏫 ${s.nameEn} (U.NO: ${s.uNo})`;
 const authRec = schoolAuthStore[s.uNo] || {};
 const phone = authRec.phone || s.mobile || "";
-const email = authRec.email || s.email || "";
+const rawEmail = (typeof getSchoolRegisteredEmailAddress === "function" ? getSchoolRegisteredEmailAddress(s) : "") || authRec.email || s.email || "";
+const email = (typeof normalizeAndRepairSchoolEmail === "function") ? normalizeAndRepairSchoolEmail(rawEmail) : String(rawEmail || "").trim();
 const phSpan = document.getElementById("resetMaskedPhone");
 const emSpan = document.getElementById("resetMaskedEmail");
 if (phSpan) phSpan.textContent = phone ? maskPhoneForDisplay(phone) : "பதிவு செய்யப்படவில்லை";
@@ -3373,44 +3374,58 @@ showToast("⚠️ முதலில் பள்ளியின் U.NO அல�
 return;
 }
 const authRec = schoolAuthStore[s.uNo] || {};
-const resetPhone = (authRec.phone || s.mobile || "").replace(/\D/g, "").slice(-10);
-if (resetPhone.length !== 10) {
-showToast("⚠️ இப்பள்ளிக்கு HM கைபேசி எண் இன்னும் பதிவு செய்யப்படவில்லை! முதலில் 'Sign Up / புதிய பதிவு' செய்யவும்.", "#ef4444");
+const rawEmail = (typeof getSchoolRegisteredEmailAddress === "function" ? getSchoolRegisteredEmailAddress(s) : "") || authRec.email || s.email || "";
+const resetEmail = (typeof normalizeAndRepairSchoolEmail === "function") ? normalizeAndRepairSchoolEmail(rawEmail) : String(rawEmail || "").trim().toLowerCase();
+if (!resetEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resetEmail)) {
+showToast("⚠️ இப்பள்ளிக்கு மின்னஞ்சல் முகவரி (Email) இன்னும் பதிவு செய்யப்படவில்லை! முதலில் 'Sign Up / புதிய பதிவு' அல்லது மாவட்ட நிர்வாகியை அணுகவும்.", "#ef4444");
 return;
 }
 const otp = generateSixDigitOtp();
 _resetOtpSession = {
 uNo: s.uNo,
 otpCode: otp,
-channel: "whatsapp",
-target: resetPhone,
+channel: "email",
+target: resetEmail,
 verified: false,
 sentAt: Date.now()
 };
 const inpBox = document.getElementById("resetOtpInputBox");
 if (inpBox) inpBox.style.display = "flex";
 const msgEl = document.getElementById("resetOtpStatusMsg");
-const targetDesc = `WhatsApp (${maskPhoneForDisplay(resetPhone)})`;
-const renderResetMsg = (prefixText) => {
+const targetDesc = maskEmailForDisplay(resetEmail);
+const renderResetMsg = (prefixText, suffixText) => {
 if (!msgEl) return;
 msgEl.style.display = "block";
-msgEl.innerHTML = `${prefixText} <strong>${targetDesc}</strong> எண்ணிற்கு 6-இலக்க WhatsApp OTP அனுப்பப்பட்டுள்ளது! கீழே உள்ளிடவும்.`;
+msgEl.innerHTML = `${prefixText} <strong>${targetDesc}</strong> ${suffixText}`;
 };
-renderResetMsg("📡 உங்கள் பள்ளி HM");
+renderResetMsg("📡 உங்கள் பள்ளி மின்னஞ்சல்", "முகவரிக்கு 6-இலக்க Email OTP அனுப்பப்படுகிறது...");
 document.getElementById("resetOtpCodeInput")?.focus();
-showToast(`📲 கடவுச்சொல் மீட்பு WhatsApp OTP அனுப்பப்படுகிறது!`, "#16a34a");
+showToast("📧 கடவுச்சொல் மீட்பு Email OTP அனுப்பப்படுகிறது!", "#2563eb");
+let dispatchRes = null;
 try {
-await Promise.race([
-dispatchWhatsappOtpMessage(resetPhone, otp, s, "Password Reset OTP"),
-new Promise(resolve => setTimeout(resolve, 11000))
+dispatchRes = await Promise.race([
+dispatchEmailOtpMessage(resetEmail, otp, s, "Password Reset OTP"),
+new Promise(resolve => setTimeout(() => resolve({ ok: true, timedOut: true }), 12000))
 ]);
-} catch (e) {}
-renderResetMsg("✅ உங்கள் பள்ளி HM");
+} catch (e) {
+dispatchRes = { ok: false, error: e && e.message ? e.message : "NETWORK_ERROR" };
+}
+if (dispatchRes && dispatchRes.ok === false) {
+renderResetMsg("⚠️ மின்னஞ்சல்", "முகவரிக்கு OTP அனுப்புவதில் தாமதம்/பிழை ஏற்பட்டது. மீண்டும் முயற்சிக்கவும்.");
+showToast("⚠️ Email OTP அனுப்புவதில் பிழை! மீண்டும் முயற்சிக்கவும்.", "#dc2626");
+} else {
+renderResetMsg("✅ உங்கள் பள்ளி மின்னஞ்சல்", "முகவரிக்கு 6-இலக்க Email OTP அனுப்பப்பட்டுள்ளது! Inbox / Spam-ஐச் சரிபார்த்து கீழே உள்ளிடவும்.");
+showToast("✅ Email OTP வெற்றிகரமாக அனுப்பப்பட்டது!", "#16a34a");
+}
 }
 function verifyPasswordResetOtp() {
-const code = (document.getElementById("resetOtpCodeInput")?.value || "").trim();
+const code = (document.getElementById("resetOtpCodeInput")?.value || "").replace(/\D/g, "").trim();
 if (!_resetOtpSession.otpCode || code !== _resetOtpSession.otpCode) {
-showToast("❌ OTP எண் தவறானது! மீண்டும் சரிபார்க்கவும்.", "#ef4444");
+showToast("❌ Email OTP எண் தவறானது! மீண்டும் சரிபார்க்கவும்.", "#ef4444");
+return;
+}
+if (_resetOtpSession.sentAt && (Date.now() - _resetOtpSession.sentAt) > 10 * 60 * 1000) {
+showToast("⚠️ OTP காலாவதியாகிவிட்டது (10 நிமிடங்கள்)! மீண்டும் புதிய Email OTP பெறவும்.", "#f59e0b");
 return;
 }
 _resetOtpSession.verified = true;
@@ -3424,7 +3439,7 @@ passWrap.style.opacity = "1";
 passWrap.style.pointerEvents = "auto";
 }
 document.getElementById("resetNewPassInput")?.focus();
-showToast("✅ OTPக்கப்பட்டது! புதிய கடவுச்சொல்லை உள்ளிடவும்.", "#22c55e");
+showToast("✅ Email OTP சரிபார்க்கப்பட்டது! புதிய கடவுச்சொல்லை உள்ளிடவும்.", "#22c55e");
 }
 function handlePasswordResetSubmit(event) {
 event.preventDefault();
