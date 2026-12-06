@@ -4794,10 +4794,10 @@
     const zone = document.getElementById("prac12AddZoneV1124").value;
     const code = (document.getElementById("prac12AddCodeV1124").value || "").trim();
     const hostUNo = document.getElementById("prac12AddHostV1124").value;
-    if (!code || !hostUNo) return alert("மைய எண் மற்றும் பள்ளியைத் தேர்ந்தெடுக்கவும்.");
+    if (!code || !hostUNo) return showPortalAlertToastV1131("மைய எண் மற்றும் பள்ளியைத் தேர்ந்தெடுக்கவும்.");
     if (!window._ceosvgPrac12LiveDataV1124) window._ceosvgPrac12LiveDataV1124 = { sourceFile: "Manual", centres: [] };
     const data = window._ceosvgPrac12LiveDataV1124;
-    if (data.centres.some(c => String(c.centreCode) === code)) return alert("இந்த மைய எண் ஏற்கனவே உள்ளது!");
+    if (data.centres.some(c => String(c.centreCode) === code)) return showPortalAlertToastV1131("இந்த மைய எண் ஏற்கனவே உள்ளது!");
     const m = getMasterSchools24().find(s => String(s.uNo) === String(hostUNo));
     data.centres.push({
       centreCode: code, zone, hostUNo,
@@ -4891,7 +4891,7 @@
     const c = data && data.centres.find(x => String(x.centreCode) === String(code));
     const uNo = document.getElementById("prac12AttSchoolV1124").value;
     if (!c || !uNo) return;
-    if ((c.schools || []).some(s => String(s.uNo) === String(uNo))) return alert("இப்பள்ளி ஏற்கனவே இம்மையத்தில் உள்ளது.");
+    if ((c.schools || []).some(s => String(s.uNo) === String(uNo))) return showPortalAlertToastV1131("இப்பள்ளி ஏற்கனவே இம்மையத்தில் உள்ளது.");
     const m = getMasterSchools24().find(s => String(s.uNo) === String(uNo));
     c.schools.push({ uNo, schoolName: m ? m.nameEn : uNo, nameEn: m ? m.nameEn : uNo, nameTa: m ? (m.nameTa || m.nameEn) : uNo, isHost: false, matched: Boolean(m) });
     const mod = document.getElementById("admPrac12CrudModalV1124"); if (mod) mod.remove();
@@ -4969,7 +4969,7 @@
 
   window.exportAdmin12thPracCsvV1124 = function() {
     const data = window._ceosvgPrac12LiveDataV1124;
-    if (!data || !data.centres || !data.centres.length) return alert("தரவு இல்லை.");
+    if (!data || !data.centres || !data.centres.length) return showPortalAlertToastV1131("தரவு இல்லை.");
     recomputePrac12TotalsV1124(data);
     const lines = [["S.No", "Zone", "Centre No", "Role", "U.No", "School Name", "Block", "Live +2 Students"]];
     let sn = 1;
@@ -4987,7 +4987,7 @@
 
   window.printAdmin12thPracReportV1124 = function() {
     const data = window._ceosvgPrac12LiveDataV1124;
-    if (!data || !data.centres || !data.centres.length) return alert("தரவு இல்லை.");
+    if (!data || !data.centres || !data.centres.length) return showPortalAlertToastV1131("தரவு இல்லை.");
     recomputePrac12TotalsV1124(data);
     const area = document.getElementById("printArea");
     if (!area) return;
@@ -5657,10 +5657,10 @@
   window.submitAddNew10thPracCentreV1125 = async function() {
     const code = (document.getElementById("prac10AddCodeV1125").value || "").trim();
     const hostUNo = document.getElementById("prac10AddHostV1125").value;
-    if (!code || !hostUNo) return alert("மைய எண் மற்றும் பள்ளியைத் தேர்ந்தெடுக்கவும்.");
+    if (!code || !hostUNo) return showPortalAlertToastV1131("மைய எண் மற்றும் பள்ளியைத் தேர்ந்தெடுக்கவும்.");
     if (!window._ceosvgPrac10LiveDataV1125) window._ceosvgPrac10LiveDataV1125 = { sourceFile: "Manual", centres: [] };
     const data = window._ceosvgPrac10LiveDataV1125;
-    if (data.centres.some(c => String(c.centreCode) === code)) return alert("இந்த மைய எண் ஏற்கனவே உள்ளது!");
+    if (data.centres.some(c => String(c.centreCode) === code)) return showPortalAlertToastV1131("இந்த மைய எண் ஏற்கனவே உள்ளது!");
     const m = getMasterSchools25().find(s => String(s.uNo) === String(hostUNo));
     data.centres.push({
       centreCode: code, hostUNo,
@@ -5749,7 +5749,7 @@
     const c = data && data.centres.find(x => String(x.centreCode) === String(code));
     const uNo = document.getElementById("prac10AttSchoolV1125").value;
     if (!c || !uNo) return;
-    if ((c.schools || []).some(s => String(s.uNo) === String(uNo))) return alert("இப்பள்ளி ஏற்கனவே இம்மையத்தில் உள்ளது.");
+    if ((c.schools || []).some(s => String(s.uNo) === String(uNo))) return showPortalAlertToastV1131("இப்பள்ளி ஏற்கனவே இம்மையத்தில் உள்ளது.");
     const m = getMasterSchools25().find(s => String(s.uNo) === String(uNo));
     c.schools.push({ uNo, dgeCode: m ? (m.dgeNo || "") : "", schoolName: m ? m.nameEn : uNo, nameEn: m ? m.nameEn : uNo, nameTa: m ? (m.nameTa || m.nameEn) : uNo, isHost: false, matched: Boolean(m) });
     const mod = document.getElementById("admPrac10CrudModalV1125"); if (mod) mod.remove();
@@ -5828,7 +5828,7 @@
 
   window.exportAdmin10thPracCsvV1125 = function() {
     const data = window._ceosvgPrac10LiveDataV1125;
-    if (!data || !data.centres || !data.centres.length) return alert("தரவு இல்லை.");
+    if (!data || !data.centres || !data.centres.length) return showPortalAlertToastV1131("தரவு இல்லை.");
     recomputePrac10TotalsV1125(data);
     const lines = [["S.No", "Centre No", "Role", "U.No", "DGE Code", "School Name", "Block", "Live 10th Students"]];
     let sn = 1;
@@ -5846,7 +5846,7 @@
 
   window.printAdmin10thPracReportV1125 = function() {
     const data = window._ceosvgPrac10LiveDataV1125;
-    if (!data || !data.centres || !data.centres.length) return alert("தரவு இல்லை.");
+    if (!data || !data.centres || !data.centres.length) return showPortalAlertToastV1131("தரவு இல்லை.");
     recomputePrac10TotalsV1125(data);
     const area = document.getElementById("printArea");
     if (!area) return;
@@ -6315,7 +6315,7 @@
 
   window.copyAdminWhatsappDiagReportV1130 = function() {
     const txt = window._lastWaDiagPlainTextV1130 || "";
-    if (!txt) return alert("முதலில் Run WhatsApp OTP Test இயக்கவும்.");
+    if (!txt) return showPortalAlertToastV1131("முதலில் Run WhatsApp OTP Test இயக்கவும்.");
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(txt).then(() => {
         if (typeof showToast === "function") showToast("📋 WhatsApp OTP பிழை அறிக்கை நகலெடுக்கப்பட்டது!", "#0284c7");
@@ -6330,7 +6330,7 @@
     const runBtn = document.getElementById("admWaTestRunBtnV1130");
     const rawPhone = (document.getElementById("admWaTestPhoneInputV1130")?.value || "").replace(/\D/g, "");
     const otpCode = ((document.getElementById("admWaTestOtpInputV1130")?.value || "").replace(/\D/g, "") || String(Math.floor(100000 + Math.random() * 900000))).slice(0, 6);
-    if (rawPhone.length < 10) return alert("சரியான 10-இலக்க WhatsApp எண்ணை உள்ளிடவும்!");
+    if (rawPhone.length < 10) return showPortalAlertToastV1131("சரியான 10-இலக்க WhatsApp எண்ணை உள்ளிடவும்!");
 
     const toPhone = (typeof formatIndianWhatsappRecipient === "function") ? formatIndianWhatsappRecipient(rawPhone) : ("91" + rawPhone.slice(-10));
     const creds = (typeof getWhatsappApiCredentials === "function") ? getWhatsappApiCredentials() : {};

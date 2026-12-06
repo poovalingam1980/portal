@@ -756,6 +756,21 @@ function isUserActivelyEnteringOtpOrEditing() {
 }
 let _lastToastMsgText = "";
 let _lastToastMsgTime = 0;
+
+// === CEOSVG v11.31: Safe Non-Blocking Toast Replacement for all Browser alert() calls ===
+window.showPortalAlertToastV1131 = function(msg) {
+  const raw = String(msg == null ? "" : msg).trim();
+  if (!raw) return;
+  const clean = raw.replace(/\n{2,}/g, " • ").replace(/\n/g, " | ");
+  let color = "#0284c7";
+  if (/^✅|நிறைவடைந்தது|நகலெடுக்கப்பட்டது|வெற்றிகரமாக/.test(raw)) color = "#16a34a";
+  else if (/^❌|பிழை|தவறான|கிடைக்கவில்லை|ஏற்றப்படவில்லை/.test(raw)) color = "#dc2626";
+  else if (/^⚠️|ஏற்கனவே|தேர்வு செய்யவும்|உள்ளிடவும்|இல்லை/.test(raw)) color = "#d97706";
+  if (typeof showToast === "function") {
+    showToast(clean, color, true);
+  }
+};
+
 function showToast(msg, borderColor, forceShow) {
 const str = String(msg || "").trim();
 if (!str) return;
@@ -29541,10 +29556,10 @@ async function inspectSingleSchoolRaInD1V1023(prefillUNo) {
         if (typeof showToast === "function") showToast(`✅ U.No ${uNo} தரவு காப்பு நகலிலிருந்து D1-க்கு பாதுகாப்பாக மீட்டெடுக்கப்பட்டது!`, "#16a34a", true);
       }
     } else {
-      alert(lines.join("\n"));
+      showPortalAlertToastV1131(lines.join("\n"));
     }
   } catch (e) {
-    alert("⚠️ D1 ஆய்வுப் பிழை: " + (e && e.message ? e.message : e));
+    showPortalAlertToastV1131("⚠️ D1 ஆய்வுப் பிழை: " + (e && e.message ? e.message : e));
   }
 }
 
@@ -29754,7 +29769,7 @@ async function handleStreamingJsonBackupFileV1025(inputEl) {
       if (btn) btn.textContent = `⏳ ${pct}% ஆய்வு...`;
     });
     if (!pkt || typeof pkt !== "object") {
-      alert(`❌ "${file.name}" கோப்பில் U.No ${uNo} பள்ளியின் exam_result_analysis_by_uno தரவு கிடைக்கவில்லை.`);
+      showPortalAlertToastV1131(`❌ "${file.name}" கோப்பில் U.No ${uNo} பள்ளியின் exam_result_analysis_by_uno தரவு கிடைக்கவில்லை.`);
       return;
     }
     if (!pkt.cm10 && pkt.classMaster) pkt.cm10 = pkt.classMaster;
@@ -29818,9 +29833,9 @@ async function handleStreamingJsonBackupFileV1025(inputEl) {
     if (window.__ceosvgD1CollCacheV982) window.__ceosvgD1CollCacheV982.clear();
     if (typeof renderAdminMidTermDashboard === "function") renderAdminMidTermDashboard();
     if (typeof showToast === "function") showToast(`✅ U.No ${uNo} (${totalMarked} மதிப்பெண் பதிவுகள்) Cloudflare D1-க்கு வெற்றிகரமாக மீட்டெடுக்கப்பட்டது!`, "#16a34a", true);
-    alert(`✅ மீட்பு நிறைவடைந்தது!\n\nU.No ${uNo} தரவு (${termLines.length} தேர்வுகள், ${totalMarked} மாணவர் மதிப்பெண் பதிவுகள்) Cloudflare D1-இல் வெற்றிகரமாகப் பதிவேற்றப்பட்டுவிட்டது.`);
+    showPortalAlertToastV1131(`✅ மீட்பு நிறைவடைந்தது!\n\nU.No ${uNo} தரவு (${termLines.length} தேர்வுகள், ${totalMarked} மாணவர் மதிப்பெண் பதிவுகள்) Cloudflare D1-இல் வெற்றிகரமாகப் பதிவேற்றப்பட்டுவிட்டது.`);
   } catch (e) {
-    alert("⚠️ JSON Backup மீட்புப் பிழை: " + (e && e.message ? e.message : e));
+    showPortalAlertToastV1131("⚠️ JSON Backup மீட்புப் பிழை: " + (e && e.message ? e.message : e));
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = origTxt; }
     if (inputEl) inputEl.value = "";
@@ -30068,7 +30083,7 @@ async function handleStreamingEbsJsonFileV1027(inputEl) {
 
     const bEbsObj = (bEbsPkt && bEbsPkt.ebs2026) ? bEbsPkt.ebs2026 : ((bExtPkt && bExtPkt.ebs2026) ? bExtPkt.ebs2026 : null);
     if (!bEbsObj || typeof bEbsObj !== "object") {
-      alert(`❌ "${file.name}" கோப்பில் U.No ${uNo} பள்ளியின் EBS 2026-27 தரவு கிடைக்கவில்லை.`);
+      showPortalAlertToastV1131(`❌ "${file.name}" கோப்பில் U.No ${uNo} பள்ளியின் EBS 2026-27 தரவு கிடைக்கவில்லை.`);
       return;
     }
 
@@ -30098,7 +30113,7 @@ async function handleStreamingEbsJsonFileV1027(inputEl) {
     const schName = sch ? `${sch.nameTa || sch.nameEn} (U.No ${uNo})` : `U.No ${uNo}`;
 
     if (totalNewItems === 0) {
-      alert(`ℹ️ ${schName}\n\nதற்போதைய D1-இல் உள்ள EBS பணியாளர் பதிவுகள்: ${liveCnt}\nBackup கோப்பில் உள்ளவை: ${backupCnt}\n\nBackup கோப்பில் கூடுதலாக விடுபட்ட புதிய பதிவுகள் எதுவும் இல்லை (தற்போதைய D1 தரவு ஏற்கனவே முழுமையாக உள்ளது).`);
+      showPortalAlertToastV1131(`ℹ️ ${schName}\n\nதற்போதைய D1-இல் உள்ள EBS பணியாளர் பதிவுகள்: ${liveCnt}\nBackup கோப்பில் உள்ளவை: ${backupCnt}\n\nBackup கோப்பில் கூடுதலாக விடுபட்ட புதிய பதிவுகள் எதுவும் இல்லை (தற்போதைய D1 தரவு ஏற்கனவே முழுமையாக உள்ளது).`);
       return;
     }
 
@@ -30143,9 +30158,9 @@ async function handleStreamingEbsJsonFileV1027(inputEl) {
     }
     if (typeof renderAdminEbsMasterDashboard === "function") renderAdminEbsMasterDashboard();
     if (typeof showToast === "function") showToast(`✅ ${schName}: +${stats.addedProfiles} விடுபட்ட EBS பதிவுகள் பாதுகாப்பாக மீட்கப்பட்டன!`, "#16a34a", true);
-    alert(`✅ மீட்பு நிறைவடைந்தது!\n\n${schName} பள்ளியின் தற்போதைய பதிவுகளுக்கு எந்தப் பாதிப்பும் இன்றி, விடுபட்ட +${stats.addedProfiles} பணியாளர் பதிவுகள் (+${stats.filledProfileFields} விடுபட்ட புலங்கள்) Cloudflare D1-இல் இணைக்கப்பட்டுவிட்டன.`);
+    showPortalAlertToastV1131(`✅ மீட்பு நிறைவடைந்தது!\n\n${schName} பள்ளியின் தற்போதைய பதிவுகளுக்கு எந்தப் பாதிப்பும் இன்றி, விடுபட்ட +${stats.addedProfiles} பணியாளர் பதிவுகள் (+${stats.filledProfileFields} விடுபட்ட புலங்கள்) Cloudflare D1-இல் இணைக்கப்பட்டுவிட்டன.`);
   } catch (e) {
-    alert("⚠️ EBS JSON மீட்புப் பிழை: " + (e && e.message ? e.message : e));
+    showPortalAlertToastV1131("⚠️ EBS JSON மீட்புப் பிழை: " + (e && e.message ? e.message : e));
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = origTxt; }
     if (inputEl) inputEl.value = "";
@@ -30177,9 +30192,9 @@ async function runAdminRaPerTermSplitMigrationV1029() {
     }
     if (window.__ceosvgD1CollCacheV982) window.__ceosvgD1CollCacheV982.clear();
     if (typeof showToast === "function") showToast(`✅ ${totalMigrated} பள்ளிகள் தேர்வு வாரியான சிறு D1 கோப்புகளாகப் பிரிக்கப்பட்டன!`, "#16a34a", true);
-    alert(`✅ தேர்வு வாரியான பிரிப்பு நிறைவடைந்தது!\n\nமொத்தம் ${totalMigrated} பள்ளிகள் தனித்தனிச் சிறு தேர்வுக் கோப்புகளாக மாற்றப்பட்டுள்ளன.`);
+    showPortalAlertToastV1131(`✅ தேர்வு வாரியான பிரிப்பு நிறைவடைந்தது!\n\nமொத்தம் ${totalMigrated} பள்ளிகள் தனித்தனிச் சிறு தேர்வுக் கோப்புகளாக மாற்றப்பட்டுள்ளன.`);
   } catch (e) {
-    alert("⚠️ D1 Split பிழை: " + (e && e.message ? e.message : e));
+    showPortalAlertToastV1131("⚠️ D1 Split பிழை: " + (e && e.message ? e.message : e));
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = origTxt; }
   }

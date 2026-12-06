@@ -2039,7 +2039,7 @@
   }
 
   window.exportAdminPub3YrExcel = function(stdStr) {
-    if (typeof XLSX === "undefined") { alert("Excel நூலகம் ஏற்றப்படவில்லை."); return; }
+    if (typeof XLSX === "undefined") { showPortalAlertToastV1131("Excel நூலகம் ஏற்றப்படவில்லை."); return; }
     const store = getPub3YrStore();
     const bucket = stdStr === "12" ? store.std12 : store.std10;
     const list = getPub3YrEligibleSchools(stdStr);
@@ -2166,7 +2166,7 @@
   window.handleAdminPub3YrExcelUpload = async function(inputEl, stdArg) {
     const file = inputEl && inputEl.files && inputEl.files[0];
     if (!file) return;
-    if (typeof XLSX === "undefined") { alert("Excel நூலகம் ஏற்றப்படவில்லை."); return; }
+    if (typeof XLSX === "undefined") { showPortalAlertToastV1131("Excel நூலகம் ஏற்றப்படவில்லை."); return; }
     const stdStr = String(stdArg || inputEl.dataset.std || _activeResultAnalysisStd || "10");
     try {
       const buf = await file.arrayBuffer();
@@ -2316,7 +2316,7 @@
   }
 
   window.downloadMarkEntryExcelTemplateV988 = function() {
-    if (typeof XLSX === "undefined") { alert("Excel நூலகம் ஏற்றப்படவில்லை."); return; }
+    if (typeof XLSX === "undefined") { showPortalAlertToastV1131("Excel நூலகம் ஏற்றப்படவில்லை."); return; }
     const ctx = getActiveMarkEntryContextV988();
     if (!ctx || ctx.students.length === 0) {
       if (typeof showToast === "function") showToast("⚠️ முதலில் மாணவர் பட்டியலை (Class Master) உள்ளிடவும்.", "#f59e0b", true);
@@ -2381,7 +2381,7 @@
   window.handleMarkEntryExcelUploadV988 = async function(inputEl) {
     const file = inputEl && inputEl.files && inputEl.files[0];
     if (!file) return;
-    if (typeof XLSX === "undefined") { alert("Excel நூலகம் ஏற்றப்படவில்லை."); return; }
+    if (typeof XLSX === "undefined") { showPortalAlertToastV1131("Excel நூலகம் ஏற்றப்படவில்லை."); return; }
     const ctx = getActiveMarkEntryContextV988();
     if (!ctx) return;
 
@@ -2432,7 +2432,7 @@
         }
         const myUdise = String((activeSchoolSession && activeSchoolSession.udiseNo) || "").trim();
         if (fileUdise && myUdise && fileUdise !== myUdise) {
-          alert(`⚠️ தவறான பள்ளி கோப்பு!\n\nஇந்த EMIS கோப்பின் UDISE எண்: ${fileUdise}${fileSchoolName ? " (" + fileSchoolName + ")" : ""}\nஉங்கள் பள்ளியின் UDISE எண்: ${myUdise}\n\nமற்ற பள்ளியின் மதிப்பெண் கோப்பைப் பதிவேற்ற முடியாது.`);
+          showPortalAlertToastV1131(`⚠️ தவறான பள்ளி கோப்பு!\n\nஇந்த EMIS கோப்பின் UDISE எண்: ${fileUdise}${fileSchoolName ? " (" + fileSchoolName + ")" : ""}\nஉங்கள் பள்ளியின் UDISE எண்: ${myUdise}\n\nமற்ற பள்ளியின் மதிப்பெண் கோப்பைப் பதிவேற்ற முடியாது.`);
           inputEl.value = "";
           return;
         }
@@ -2946,7 +2946,7 @@ window.recoverEbsFromD1BackupNodeV993 = async function() {
     } else {
       targetUNos = cleaned.split(/[,\s]+/).map(x => x.trim()).filter(x => /^\d{1,4}$/.test(x));
       if (!targetUNos.length) {
-        alert("⚠️ சரியான U.No எண்களை உள்ளிடவும் (எ.கா: 163, 105 அல்லது ALL).");
+        showPortalAlertToastV1131("⚠️ சரியான U.No எண்களை உள்ளிடவும் (எ.கா: 163, 105 அல்லது ALL).");
         return;
       }
       setStatus(`⏳ D1-இலிருந்து ${targetUNos.join(", ")} பள்ளிகளின் தரவுகள் பெறப்படுகின்றன...`);
@@ -2962,7 +2962,7 @@ window.recoverEbsFromD1BackupNodeV993 = async function() {
     }
 
     if (!targetUNos.length) {
-      alert("ℹ️ D1 ceosvg_live/ebs_2026_27 கணுவில் மீட்கக்கூடிய பள்ளிகள் எதுவும் இல்லை.");
+      showPortalAlertToastV1131("ℹ️ D1 ceosvg_live/ebs_2026_27 கணுவில் மீட்கக்கூடிய பள்ளிகள் எதுவும் இல்லை.");
       return;
     }
 
@@ -3078,9 +3078,9 @@ window.recoverEbsFromD1BackupNodeV993 = async function() {
       `\nவிவரம்:\n` + reportLines.slice(0, 25).join("\n") +
       (reportLines.length > 25 ? `\n...மேலும் ${reportLines.length - 25} பள்ளிகள்` : "");
     setStatus(`✅ EBS மீட்பு முடிந்தது: ${recoveredCount}/${targetUNos.length} பள்ளிகள் மீட்கப்பட்டன.`);
-    alert(summary);
+    showPortalAlertToastV1131(summary);
   } catch (err) {
-    alert("❌ EBS மீட்பு பிழை: " + (err && err.message ? err.message : String(err)));
+    showPortalAlertToastV1131("❌ EBS மீட்பு பிழை: " + (err && err.message ? err.message : String(err)));
   }
 };
 ;
@@ -3201,7 +3201,7 @@ window.copyEbsLockServiceCodeGsPatchV994 = function() {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(gsPatch).then(() => {
       if (typeof showToast === "function") showToast("✅ v11.14 Code.gs EBS LockService + F4 Fix குறியீடு நகலெடுக்கப்பட்டது!", "#16a34a");
-      else alert("✅ v11.14 Code.gs குறியீடு நகலெடுக்கப்பட்டது!");
+      else showPortalAlertToastV1131("✅ v11.14 Code.gs குறியீடு நகலெடுக்கப்பட்டது!");
     }).catch(() => prompt("கீழ்க்கண்ட v11.14 Code.gs குறியீட்டை நகலெடுக்கவும்:", gsPatch));
   } else {
     prompt("கீழ்க்கண்ட v11.14 Code.gs குறியீட்டை நகலெடுக்கவும்:", gsPatch);
@@ -5349,7 +5349,7 @@ window.runOneTimeSeedStudentStrengthToD1V1071 = async function() {
     const enrollMap = (typeof EMIS_STUDENT_DATA !== "undefined" && EMIS_STUDENT_DATA && EMIS_STUDENT_DATA.schoolEnrollments) ? EMIS_STUDENT_DATA.schoolEnrollments : null;
     const uNos = enrollMap ? Object.keys(enrollMap).filter(k => enrollMap[k] && typeof enrollMap[k] === "object") : [];
     if (uNos.length === 0) {
-      alert("ℹ️ data/emis-student-data.js கோப்பு ஏற்கனவே நீக்கப்பட்டுவிட்டது — தளம் முழுமையாக Cloudflare D1 ஒற்றைத் தரவு முறையில் (Single Source of Truth) இயங்குகிறது!");
+      showPortalAlertToastV1131("ℹ️ data/emis-student-data.js கோப்பு ஏற்கனவே நீக்கப்பட்டுவிட்டது — தளம் முழுமையாக Cloudflare D1 ஒற்றைத் தரவு முறையில் (Single Source of Truth) இயங்குகிறது!");
       return;
     }
     const ok = confirm(
@@ -5455,7 +5455,7 @@ window.runOneTimeSeedStudentStrengthToD1V1071 = async function() {
     }
     if (ov) ov.remove();
     if (typeof renderAdminStudentsMasterUI === "function") renderAdminStudentsMasterUI();
-    alert(
+    showPortalAlertToastV1131(
       `✅ D1 ஒற்றைத் தரவு மாற்றம் நிறைவடைந்தது!\n\n` +
       `• ஏற்கனவே D1-இல் திருத்தம் உள்ள பள்ளிகள் (பாதுகாக்கப்பட்டவை): ${skippedAlreadySaved}\n` +
       `• புதிதாக D1-இல் சேமிக்கப்பட்ட பள்ளிகள்: ${seededOk}\n` +
@@ -5464,7 +5464,7 @@ window.runOneTimeSeedStudentStrengthToD1V1071 = async function() {
   } catch (err) {
     const ov = document.getElementById("ceosvgD1SeedProgressV1071"); if (ov) ov.remove();
     console.error("[v11.14 D1 Seed]", err);
-    alert("❌ D1 மாற்றத்தில் பிழை: " + (err && err.message ? err.message : err));
+    showPortalAlertToastV1131("❌ D1 மாற்றத்தில் பிழை: " + (err && err.message ? err.message : err));
   }
 };
 ;
@@ -5558,17 +5558,17 @@ window.runOneTimeSeedStudentStrengthToD1V1071 = async function() {
         const txt = await file.text();
         rows = parseCsvRowsV1072(txt);
       } else if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) {
-        if (typeof XLSX === "undefined") { alert("XLSX நூலகம் கிடைக்கவில்லை."); return; }
+        if (typeof XLSX === "undefined") { showPortalAlertToastV1131("XLSX நூலகம் கிடைக்கவில்லை."); return; }
         const buf = await file.arrayBuffer();
         const wb = XLSX.read(buf, { type: "array" });
         rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
       } else {
-        alert("⚠️ தயவுசெய்து .csv அல்லது .xlsx கோப்பைத் தேர்ந்தெடுக்கவும்.");
+        showPortalAlertToastV1131("⚠️ தயவுசெய்து .csv அல்லது .xlsx கோப்பைத் தேர்ந்தெடுக்கவும்.");
         return;
       }
 
       if (!rows || rows.length < 2) {
-        alert("⚠️ கோப்பில் தரவுகள் எதுவும் இல்லை.");
+        showPortalAlertToastV1131("⚠️ கோப்பில் தரவுகள் எதுவும் இல்லை.");
         return;
       }
 
@@ -5587,7 +5587,7 @@ window.runOneTimeSeedStudentStrengthToD1V1071 = async function() {
       const udiseIdx = (typeof colMap["udise"] === "number") ? colMap["udise"]
         : ((typeof colMap["udise_code"] === "number") ? colMap["udise_code"] : colMap["udisecode"]);
       if (typeof udiseIdx !== "number") {
-        alert("⚠️ கோப்பில் 'UDISE' அல்லது 'UDISE_Code' நெடுவரிசை கண்டறியப்படவில்லை.");
+        showPortalAlertToastV1131("⚠️ கோப்பில் 'UDISE' அல்லது 'UDISE_Code' நெடுவரிசை கண்டறியப்படவில்லை.");
         return;
       }
 
@@ -5924,7 +5924,7 @@ window.runOneTimeSeedStudentStrengthToD1V1071 = async function() {
         if (typeof activeSchoolSession !== "undefined" && activeSchoolSession && typeof renderSchoolStudentDashboardTables === "function") {
           renderSchoolStudentDashboardTables(activeSchoolSession);
         }
-        alert(
+        showPortalAlertToastV1131(
           `✅ இன்றைய மாணவர் எண்ணிக்கை (${todayLabel}) D1-இல் சேமிக்கப்பட்டது!\n\n` +
           `• வெற்றிகரமாகப் புதுப்பிக்கப்பட்ட பள்ளிகள்: ${savedOk}\n` +
           `• பிழைகள்: ${failed}\n\n` +
@@ -5933,7 +5933,7 @@ window.runOneTimeSeedStudentStrengthToD1V1071 = async function() {
       };
     } catch (err) {
       console.error("[v11.14 Enrollment CSV Upload]", err);
-      alert("❌ CSV கோப்பைப் படிப்பதில் பிழை: " + (err && err.message ? err.message : err));
+      showPortalAlertToastV1131("❌ CSV கோப்பைப் படிப்பதில் பிழை: " + (err && err.message ? err.message : err));
     } finally {
       if (inputEl) inputEl.value = "";
     }
@@ -5975,16 +5975,16 @@ window.runOneTimeSeedStudentStrengthToD1V1071 = async function() {
     try {
       let rows = [];
       if (lower.endsWith(".xlsx") || lower.endsWith(".xls") || lower.endsWith(".csv")) {
-        if (typeof XLSX === "undefined") { alert("XLSX நூலகம் கிடைக்கவில்லை."); return; }
+        if (typeof XLSX === "undefined") { showPortalAlertToastV1131("XLSX நூலகம் கிடைக்கவில்லை."); return; }
         const buf = await file.arrayBuffer();
         const wb = XLSX.read(buf, { type: "array" });
         rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
       } else {
-        alert("⚠️ தயவுசெய்து .xlsx அல்லது .csv கோப்பைத் தேர்ந்தெடுக்கவும்.");
+        showPortalAlertToastV1131("⚠️ தயவுசெய்து .xlsx அல்லது .csv கோப்பைத் தேர்ந்தெடுக்கவும்.");
         return;
       }
 
-      if (!rows || rows.length < 2) { alert("⚠️ கோப்பில் தரவுகள் எதுவும் இல்லை."); return; }
+      if (!rows || rows.length < 2) { showPortalAlertToastV1131("⚠️ கோப்பில் தரவுகள் எதுவும் இல்லை."); return; }
 
       let hdrRowIdx = 0;
       for (let r = 0; r < Math.min(10, rows.length); r++) {
@@ -6003,7 +6003,7 @@ window.runOneTimeSeedStudentStrengthToD1V1071 = async function() {
       const bIdx = colIdx(["boys", "male"]);
       const gIdx = colIdx(["girls", "female"]);
       if (uIdx < 0 || cIdx < 0 || gcIdx < 0 || mIdx < 0 || bIdx < 0 || gIdx < 0) {
-        alert("⚠️ கோப்பில் UDISE, Class, GroupCode, Medium, Boys, Girls நெடுவரிசைகள் கண்டறியப்படவில்லை.");
+        showPortalAlertToastV1131("⚠️ கோப்பில் UDISE, Class, GroupCode, Medium, Boys, Girls நெடுவரிசைகள் கண்டறியப்படவில்லை.");
         return;
       }
 
@@ -6195,7 +6195,7 @@ window.runOneTimeSeedStudentStrengthToD1V1071 = async function() {
         if (typeof activeSchoolSession !== "undefined" && activeSchoolSession && typeof renderSchoolStudentDashboardTables === "function") {
           renderSchoolStudentDashboardTables(activeSchoolSession);
         }
-        alert(
+        showPortalAlertToastV1131(
           `✅ +1 & +2 Group-wise மாணவர் எண்ணிக்கை D1-இல் சேமிக்கப்பட்டது!\n\n` +
           `• வெற்றிகரமாகப் புதுப்பிக்கப்பட்ட மேல்நிலைப் பள்ளிகள்: ${savedOk}\n` +
           `• பிழைகள்: ${failed}\n\n` +
@@ -6204,7 +6204,7 @@ window.runOneTimeSeedStudentStrengthToD1V1071 = async function() {
       };
     } catch (err) {
       console.error("[v11.14 Group-wise Upload]", err);
-      alert("❌ கோப்பைப் படிப்பதில் பிழை: " + (err && err.message ? err.message : err));
+      showPortalAlertToastV1131("❌ கோப்பைப் படிப்பதில் பிழை: " + (err && err.message ? err.message : err));
     } finally {
       if (inputEl) inputEl.value = "";
     }
@@ -6635,7 +6635,7 @@ window.openBulkDeleteDummyStudentsModalV1081 = function(ctx, missingItems) {
         .sort((a, b) => b - a); // descending so splice never shifts lower indices!
 
       if (checkedIndices.length === 0) {
-        alert("⚠️ நீக்க வேண்டிய வரிசைகளைத் தேர்வு செய்யவும்.");
+        showPortalAlertToastV1131("⚠️ நீக்க வேண்டிய வரிசைகளைத் தேர்வு செய்யவும்.");
         return;
       }
       const ok = confirm(
