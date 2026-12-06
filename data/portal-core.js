@@ -1,3 +1,4 @@
+window.CEOSVG_WHATSAPP_OTP_ENABLED = false; // v11.30: Temporarily disabled everywhere per CEO instruction (flip to true when needed)
 // ============================================================================
 // CEOSVG PORTAL CORE ENGINE (v11.15)
 // ============================================================================
@@ -756,21 +757,6 @@ function isUserActivelyEnteringOtpOrEditing() {
 }
 let _lastToastMsgText = "";
 let _lastToastMsgTime = 0;
-
-// === CEOSVG v11.31: Safe Non-Blocking Toast Replacement for all Browser alert() calls ===
-window.showPortalAlertToastV1131 = function(msg) {
-  const raw = String(msg == null ? "" : msg).trim();
-  if (!raw) return;
-  const clean = raw.replace(/\n{2,}/g, " • ").replace(/\n/g, " | ");
-  let color = "#0284c7";
-  if (/^✅|நிறைவடைந்தது|நகலெடுக்கப்பட்டது|வெற்றிகரமாக/.test(raw)) color = "#16a34a";
-  else if (/^❌|பிழை|தவறான|கிடைக்கவில்லை|ஏற்றப்படவில்லை/.test(raw)) color = "#dc2626";
-  else if (/^⚠️|ஏற்கனவே|தேர்வு செய்யவும்|உள்ளிடவும்|இல்லை/.test(raw)) color = "#d97706";
-  if (typeof showToast === "function") {
-    showToast(clean, color, true);
-  }
-};
-
 function showToast(msg, borderColor, forceShow) {
 const str = String(msg || "").trim();
 if (!str) return;
@@ -2245,6 +2231,9 @@ async function computeClientProxySignature(toPhone, otpCode, timestampIso) {
 }
 
 async function dispatchWhatsappOtpMessage(mobileNumber, otpCode, schoolObj, purposeLabel) {
+  if (window.CEOSVG_WHATSAPP_OTP_ENABLED === false) {
+    return { ok: false, disabled: true, detail: "WHATSAPP_OTP_DISABLED" };
+  }
   const creds = getWhatsappApiCredentials();
   const toPhone = formatIndianWhatsappRecipient(mobileNumber);
   const supportContact = (creds.supportContact || "04575-240408").trim();
@@ -5989,7 +5978,7 @@ verified: false
 };
 await Promise.allSettled([
 (newEmail && newEmail.includes("@")) ? dispatchEmailOtpMessage(newEmail, otp, s, "Profile Contact Update OTP") : Promise.resolve(),
-(newMobile && newMobile.replace(/\D/g, "").length >= 10) ? dispatchWhatsappOtpMessage(newMobile, otp, s, "Profile Contact Update OTP") : Promise.resolve()
+(window.CEOSVG_WHATSAPP_OTP_ENABLED !== false && newMobile && newMobile.replace(/\D/g, "").length >= 10) ? dispatchWhatsappOtpMessage(newMobile, otp, s, "Profile Contact Update OTP") : Promise.resolve()
 ]);
 const stEl = document.getElementById("schProfileOtpStatusText");
 if (stEl) {
@@ -11354,32 +11343,43 @@ async function testAppsScriptOtpAndSheet() {
     alertBox.style.background = "#fef9c3";
     alertBox.style.border = "1px solid #facc15";
     alertBox.style.color = "#854d0e";
-    alertBox.textContent = `⏳ சோதனை Email OTP (${testOtp}) ceosvgweb@gmail.com முகவரிக்கு அனுப்பப்படுகிறது...`;
+    alertBox.textContent = `⏳ சோதனை OTP (${testOtp}) ceosvgweb@gmail.com மற்றும் WhatsApp API-க்கு அனுப்பப்படுகிறது...`;
   }
-  const emRes = await dispatchEmailOtpMessage(
-    "ceosvgweb@gmail.com",
-    testOtp,
-    { uNo: "ADMIN", udiseNo: "33230000001", nameEn: "CEO OFFICE SIVAGANGAI", nameTa: "முதன்மைக் கல்வி அலுவலகம் சிவகங்கை" },
-    "Google Sheet & Email OTP Live Test"
-  );
+  const testPhone = (document.getElementById("cfgWaTestRecipientPhone")?.value || "9626471035").trim();
+  const [emRes, waRes] = await Promise.all([
+    dispatchEmailOtpMessage("ceosvgweb@gmail.com", testOtp, { uNo: "ADMIN", udiseNo: "33230000001", nameEn: "CEO OFFICE SIVAGANGAI", nameTa: "முதன்மைக் கல்வி அலுவலகம் சிவகங்கை" }, "Google Sheet & Email OTP Live Test"),
+    dispatchWhatsappOtpMessage(testPhone, testOtp, { uNo: "ADMIN", udiseNo: "33230000001", nameEn: "CEO OFFICE SIVAGANGAI", nameTa: "முதன்மைக் கல்வி அலுவலகம் சிவகங்கை" }, "WhatsApp Cloud API Live Test")
+  ]);
+  const directWaUrl = buildDirectWhatsappClickUrl(testPhone, testOtp, { uNo: "ADMIN", nameEn: "CEO OFFICE SIVAGANGAI" }, "WhatsApp Cloud API Live Test");
   const emailOk = Boolean(emRes && emRes.emailSent);
+  const waOk = Boolean(waRes && waRes.apiDispatched);
   if (alertBox) {
-    if (emailOk) {
+    if (emailOk && waOk) {
       alertBox.style.background = "#dcfce7";
       alertBox.style.border = "1px solid #86efac";
       alertBox.style.color = "#14532d";
-      alertBox.innerHTML = `✅ சோதனை Email OTP (<strong>${testOtp}</strong>) <code>ceosvgweb@gmail.com</code> முகவரிக்கு வெற்றிகரமாக அனுப்பப்பட்டது!`;
+      alertBox.innerHTML = `✅ சோதனை OTP (<strong>${testOtp}</strong>) Email (<code>ceosvgweb@gmail.com</code>) மற்றும் WhatsApp API (+${waRes.toPhone}) இரண்டிற்கும் வெற்றிகரமாக அனுப்பப்பட்டது!`;
     } else {
-      alertBox.style.background = "#fef2f2";
-      alertBox.style.border = "1px solid #fca5a5";
-      alertBox.style.color = "#991b1b";
-      alertBox.innerHTML = `⚠️ <strong>Email OTP நிலை:</strong> <code>${(emRes && (emRes.error || emRes.detail)) || "Apps Script Web App URL அல்லது Gmail Daily Quota (100/நாள்) சரிபார்க்கவும்"}</code>`;
+      alertBox.style.background = "#fffbeb";
+      alertBox.style.border = "1px solid #f59e0b";
+      alertBox.style.color = "#78350f";
+      const emStatusLine = emailOk
+        ? `✅ <strong>Email OTP (${testOtp}):</strong> <code>ceosvgweb@gmail.com</code> முகவரிக்கு வெற்றிகரமாக அனுப்பப்பட்டது!`
+        : `⚠️ <strong>Email OTP நிலை:</strong> <code>${(emRes && (emRes.error || emRes.detail)) || "Google Apps Script Web App-ல் புதிய Code.gs பதிப்பித்து Deploy (New Version) செய்யவும் அல்லது Gmail Daily Quota (100/நாள்) சரிபார்க்கவும்"}</code>`;
+      const waStatusLine = waOk
+        ? `✅ <strong>WhatsApp Cloud API (${testOtp}):</strong> +${waRes.toPhone} எண்ணிற்கு வெற்றிகரமாக அனுப்பப்பட்டது! (${waRes.proxyUsed})`
+        : `⚠️ <strong>WhatsApp Cloud API நிலை:</strong> <code>${(waRes && waRes.apiErrorNote) || "HTTP 401: Meta Access Token காலாவதியானது (Code 190)"}</code> — மேலே பெட்டி எண் 4-ல் புதிய Permanent Access Token உள்ளிட்டு <strong>Save &amp; Connect</strong> அழுத்தவும் அல்லது <a href="${directWaUrl}" target="_blank" rel="noopener" style="color:#15803d; font-weight:900; text-decoration:underline;">📲 இங்கே கிளிக் செய்து 1-Click WhatsApp வழியாக அனுப்பவும் ↗</a>.`;
+      alertBox.innerHTML = `${emStatusLine}<br>${waStatusLine}`;
     }
   }
-  if (emailOk) {
-    showToast(`✅ Email OTP (${testOtp}) வெற்றிகரமாக அனுப்பப்பட்டது!`, "#16a34a");
+  if (emailOk && waOk) {
+    showToast(`✅ Email & WhatsApp OTP (${testOtp}) வெற்றிகரமாக அனுப்பப்பட்டது!`, "#16a34a");
+  } else if (emailOk) {
+    showToast(`✅ Email OTP அனுப்பப்பட்டது! WhatsApp Token சரிபார்க்கவும்.`, "#0284c7");
+  } else if (waOk) {
+    showToast(`✅ WhatsApp OTP அனுப்பப்பட்டது! Email Script/Quota சரிபார்க்கவும்.`, "#0284c7");
   } else {
-    showToast("⚠️ Email OTP சோதனையில் பிழை — விவரங்களைக் கீழே காண்க.", "#dc2626");
+    showToast(`⚠️ OTP சோதனை: விவரங்களை கீழேயுள்ள பெட்டியில் காண்க.`, "#d97706");
   }
 }
 let districtFlattenedStaffCache = null;
@@ -20222,10 +20222,13 @@ function renderEbsStaffRowCol4OtpCellHtml(uNo, st) {
             <input type="text" id="inlineWaMobEdit_${sid}" maxlength="10" inputmode="numeric" value="${escapeHtmlAttr(dispMob)}" placeholder="WhatsApp எண்" oninput="this.value=this.value.replace(/\D/g,'').slice(0,10); saveInlineRowContactDirect('${uNoEsc}', '${sid}');" onchange="saveInlineRowContactDirect('${uNoEsc}', '${sid}')" onblur="saveInlineRowContactDirect('${uNoEsc}', '${sid}')" style="width:112px; font-family:'Inter','Segoe UI',sans-serif; font-size:0.86rem; font-weight:900; color:#14532d; background:#fff; border:1px solid #86efac; border-radius:5px; padding:2px 6px; letter-spacing:0.6px;">
           </div>
           <div style="display:flex; align-items:center; gap:4px;">
-            ${waVerified
-              ? `<span style="background:#dcfce7; color:#15803d; border:1px solid #22c55e; border-radius:999px; padding:1px 7px; font-size:0.68rem; font-weight:900;" title="WhatsApp OTP Verified">✓ OTP</span>
+            ${window.CEOSVG_WHATSAPP_OTP_ENABLED === false
+              ? ""
+              : (waVerified
+                ? `<span style="background:#dcfce7; color:#15803d; border:1px solid #22c55e; border-radius:999px; padding:1px 7px; font-size:0.68rem; font-weight:900;" title="WhatsApp OTP Verified">✓ OTP</span>
                  <button type="button" id="inlineWaBtn_${sid}" onclick="sendInlineRowWhatsappOtp('${uNoEsc}', '${sid}')" title="மீண்டும் WhatsApp OTP அனுப்பு" style="background:#fff; color:#15803d; border:1px solid #86efac; border-radius:5px; padding:1px 5px; font-size:0.66rem; font-weight:900; cursor:pointer;">🔄</button>`
-              : `<button type="button" id="inlineWaBtn_${sid}" onclick="sendInlineRowWhatsappOtp('${uNoEsc}', '${sid}')" style="background:#16a34a; color:#fff; border:none; border-radius:5px; padding:2px 8px; font-size:0.69rem; font-weight:900; cursor:pointer; white-space:nowrap;">${activeWaSess ? "🔄 மறு-OTP" : "📲 OTP"}</button>`
+                : `<button type="button" id="inlineWaBtn_${sid}" onclick="sendInlineRowWhatsappOtp('${uNoEsc}', '${sid}')" style="background:#16a34a; color:#fff; border:none; border-radius:5px; padding:2px 8px; font-size:0.69rem; font-weight:900; cursor:pointer; white-space:nowrap;">${activeWaSess ? "🔄 மறு-OTP" : "📲 OTP"}</button>`
+              )
             }
           </div>
         </div>
@@ -22113,12 +22116,12 @@ ${mainSubOpts}
             <label class="form-label" style="font-size:0.76rem; font-weight:900; color:#15803d;">Mobile Number (WhatsApp) <span style="font-weight:700; color:#64748b; font-size:0.70rem;">(OTP கட்டாயமல்ல)</span></label>
             <div style="display:flex; gap:5px; align-items:center;">
               <input type="text" id="ebsStfMobile" maxlength="10" inputmode="numeric" class="form-control" value="${escapeHtmlAttr(cleanInitStaffMob)}" placeholder="10-Digit WhatsApp" oninput="this.value=this.value.replace(/\D/g,'').slice(0,10); onEbsStfMobileInput();" style="flex:1; font-weight:900; border-color:${isWhatsappOtpVerifiedInitial ? "#16a34a" : "#15803d"};">
-              <button type="button" id="ebsStfSendWaOtpBtn" onclick="sendEbsStaffWhatsappOtp()" class="btn btn-primary btn-sm" style="background:${isWhatsappOtpVerifiedInitial ? "#15803d" : "#16a34a"}; border-color:#15803d; white-space:nowrap; font-weight:900; font-size:0.72rem; padding:7px 10px;">
+              <button type="button" id="ebsStfSendWaOtpBtn" onclick="sendEbsStaffWhatsappOtp()" class="btn btn-primary btn-sm" style="${window.CEOSVG_WHATSAPP_OTP_ENABLED === false ? "display:none;" : ""} background:${isWhatsappOtpVerifiedInitial ? "#15803d" : "#16a34a"}; border-color:#15803d; white-space:nowrap; font-weight:900; font-size:0.72rem; padding:7px 10px;">
                 ${isWhatsappOtpVerifiedInitial ? "🔄 மறு-OTP" : "📲 OTP அனுப்பு"}
               </button>
             </div>
             <div style="margin-top:5px; display:flex; align-items:center; justify-content:flex-start;">
-              <span id="ebsStfWaOtpBadge" style="display:inline-flex; align-items:center; gap:4px; font-size:0.70rem; font-weight:900; padding:2px 9px; border-radius:999px; background:${isWhatsappOtpVerifiedInitial ? "#dcfce7" : "#fef3c7"}; color:${isWhatsappOtpVerifiedInitial ? "#166534" : "#92400e"}; border:1px solid ${isWhatsappOtpVerifiedInitial ? "#86efac" : "#fde68a"};">
+              <span id="ebsStfWaOtpBadge" style="display:${window.CEOSVG_WHATSAPP_OTP_ENABLED === false ? "none" : "inline-flex"}; align-items:center; gap:4px; font-size:0.70rem; font-weight:900; padding:2px 9px; border-radius:999px; background:${isWhatsappOtpVerifiedInitial ? "#dcfce7" : "#fef3c7"}; color:${isWhatsappOtpVerifiedInitial ? "#166534" : "#92400e"}; border:1px solid ${isWhatsappOtpVerifiedInitial ? "#86efac" : "#fde68a"};">
                 ${isWhatsappOtpVerifiedInitial ? "✅ OTPக்கப்பட்டது" : "ℹ️ OTP கட்டாயமல்ல (விருப்பத்தேர்வு)"}
               </span>
             </div>
@@ -29556,10 +29559,10 @@ async function inspectSingleSchoolRaInD1V1023(prefillUNo) {
         if (typeof showToast === "function") showToast(`✅ U.No ${uNo} தரவு காப்பு நகலிலிருந்து D1-க்கு பாதுகாப்பாக மீட்டெடுக்கப்பட்டது!`, "#16a34a", true);
       }
     } else {
-      showPortalAlertToastV1131(lines.join("\n"));
+      alert(lines.join("\n"));
     }
   } catch (e) {
-    showPortalAlertToastV1131("⚠️ D1 ஆய்வுப் பிழை: " + (e && e.message ? e.message : e));
+    alert("⚠️ D1 ஆய்வுப் பிழை: " + (e && e.message ? e.message : e));
   }
 }
 
@@ -29769,7 +29772,7 @@ async function handleStreamingJsonBackupFileV1025(inputEl) {
       if (btn) btn.textContent = `⏳ ${pct}% ஆய்வு...`;
     });
     if (!pkt || typeof pkt !== "object") {
-      showPortalAlertToastV1131(`❌ "${file.name}" கோப்பில் U.No ${uNo} பள்ளியின் exam_result_analysis_by_uno தரவு கிடைக்கவில்லை.`);
+      alert(`❌ "${file.name}" கோப்பில் U.No ${uNo} பள்ளியின் exam_result_analysis_by_uno தரவு கிடைக்கவில்லை.`);
       return;
     }
     if (!pkt.cm10 && pkt.classMaster) pkt.cm10 = pkt.classMaster;
@@ -29833,9 +29836,9 @@ async function handleStreamingJsonBackupFileV1025(inputEl) {
     if (window.__ceosvgD1CollCacheV982) window.__ceosvgD1CollCacheV982.clear();
     if (typeof renderAdminMidTermDashboard === "function") renderAdminMidTermDashboard();
     if (typeof showToast === "function") showToast(`✅ U.No ${uNo} (${totalMarked} மதிப்பெண் பதிவுகள்) Cloudflare D1-க்கு வெற்றிகரமாக மீட்டெடுக்கப்பட்டது!`, "#16a34a", true);
-    showPortalAlertToastV1131(`✅ மீட்பு நிறைவடைந்தது!\n\nU.No ${uNo} தரவு (${termLines.length} தேர்வுகள், ${totalMarked} மாணவர் மதிப்பெண் பதிவுகள்) Cloudflare D1-இல் வெற்றிகரமாகப் பதிவேற்றப்பட்டுவிட்டது.`);
+    alert(`✅ மீட்பு நிறைவடைந்தது!\n\nU.No ${uNo} தரவு (${termLines.length} தேர்வுகள், ${totalMarked} மாணவர் மதிப்பெண் பதிவுகள்) Cloudflare D1-இல் வெற்றிகரமாகப் பதிவேற்றப்பட்டுவிட்டது.`);
   } catch (e) {
-    showPortalAlertToastV1131("⚠️ JSON Backup மீட்புப் பிழை: " + (e && e.message ? e.message : e));
+    alert("⚠️ JSON Backup மீட்புப் பிழை: " + (e && e.message ? e.message : e));
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = origTxt; }
     if (inputEl) inputEl.value = "";
@@ -30083,7 +30086,7 @@ async function handleStreamingEbsJsonFileV1027(inputEl) {
 
     const bEbsObj = (bEbsPkt && bEbsPkt.ebs2026) ? bEbsPkt.ebs2026 : ((bExtPkt && bExtPkt.ebs2026) ? bExtPkt.ebs2026 : null);
     if (!bEbsObj || typeof bEbsObj !== "object") {
-      showPortalAlertToastV1131(`❌ "${file.name}" கோப்பில் U.No ${uNo} பள்ளியின் EBS 2026-27 தரவு கிடைக்கவில்லை.`);
+      alert(`❌ "${file.name}" கோப்பில் U.No ${uNo} பள்ளியின் EBS 2026-27 தரவு கிடைக்கவில்லை.`);
       return;
     }
 
@@ -30113,7 +30116,7 @@ async function handleStreamingEbsJsonFileV1027(inputEl) {
     const schName = sch ? `${sch.nameTa || sch.nameEn} (U.No ${uNo})` : `U.No ${uNo}`;
 
     if (totalNewItems === 0) {
-      showPortalAlertToastV1131(`ℹ️ ${schName}\n\nதற்போதைய D1-இல் உள்ள EBS பணியாளர் பதிவுகள்: ${liveCnt}\nBackup கோப்பில் உள்ளவை: ${backupCnt}\n\nBackup கோப்பில் கூடுதலாக விடுபட்ட புதிய பதிவுகள் எதுவும் இல்லை (தற்போதைய D1 தரவு ஏற்கனவே முழுமையாக உள்ளது).`);
+      alert(`ℹ️ ${schName}\n\nதற்போதைய D1-இல் உள்ள EBS பணியாளர் பதிவுகள்: ${liveCnt}\nBackup கோப்பில் உள்ளவை: ${backupCnt}\n\nBackup கோப்பில் கூடுதலாக விடுபட்ட புதிய பதிவுகள் எதுவும் இல்லை (தற்போதைய D1 தரவு ஏற்கனவே முழுமையாக உள்ளது).`);
       return;
     }
 
@@ -30158,9 +30161,9 @@ async function handleStreamingEbsJsonFileV1027(inputEl) {
     }
     if (typeof renderAdminEbsMasterDashboard === "function") renderAdminEbsMasterDashboard();
     if (typeof showToast === "function") showToast(`✅ ${schName}: +${stats.addedProfiles} விடுபட்ட EBS பதிவுகள் பாதுகாப்பாக மீட்கப்பட்டன!`, "#16a34a", true);
-    showPortalAlertToastV1131(`✅ மீட்பு நிறைவடைந்தது!\n\n${schName} பள்ளியின் தற்போதைய பதிவுகளுக்கு எந்தப் பாதிப்பும் இன்றி, விடுபட்ட +${stats.addedProfiles} பணியாளர் பதிவுகள் (+${stats.filledProfileFields} விடுபட்ட புலங்கள்) Cloudflare D1-இல் இணைக்கப்பட்டுவிட்டன.`);
+    alert(`✅ மீட்பு நிறைவடைந்தது!\n\n${schName} பள்ளியின் தற்போதைய பதிவுகளுக்கு எந்தப் பாதிப்பும் இன்றி, விடுபட்ட +${stats.addedProfiles} பணியாளர் பதிவுகள் (+${stats.filledProfileFields} விடுபட்ட புலங்கள்) Cloudflare D1-இல் இணைக்கப்பட்டுவிட்டன.`);
   } catch (e) {
-    showPortalAlertToastV1131("⚠️ EBS JSON மீட்புப் பிழை: " + (e && e.message ? e.message : e));
+    alert("⚠️ EBS JSON மீட்புப் பிழை: " + (e && e.message ? e.message : e));
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = origTxt; }
     if (inputEl) inputEl.value = "";
@@ -30192,9 +30195,9 @@ async function runAdminRaPerTermSplitMigrationV1029() {
     }
     if (window.__ceosvgD1CollCacheV982) window.__ceosvgD1CollCacheV982.clear();
     if (typeof showToast === "function") showToast(`✅ ${totalMigrated} பள்ளிகள் தேர்வு வாரியான சிறு D1 கோப்புகளாகப் பிரிக்கப்பட்டன!`, "#16a34a", true);
-    showPortalAlertToastV1131(`✅ தேர்வு வாரியான பிரிப்பு நிறைவடைந்தது!\n\nமொத்தம் ${totalMigrated} பள்ளிகள் தனித்தனிச் சிறு தேர்வுக் கோப்புகளாக மாற்றப்பட்டுள்ளன.`);
+    alert(`✅ தேர்வு வாரியான பிரிப்பு நிறைவடைந்தது!\n\nமொத்தம் ${totalMigrated} பள்ளிகள் தனித்தனிச் சிறு தேர்வுக் கோப்புகளாக மாற்றப்பட்டுள்ளன.`);
   } catch (e) {
-    showPortalAlertToastV1131("⚠️ D1 Split பிழை: " + (e && e.message ? e.message : e));
+    alert("⚠️ D1 Split பிழை: " + (e && e.message ? e.message : e));
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = origTxt; }
   }
