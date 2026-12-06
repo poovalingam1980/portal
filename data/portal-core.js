@@ -11339,43 +11339,32 @@ async function testAppsScriptOtpAndSheet() {
     alertBox.style.background = "#fef9c3";
     alertBox.style.border = "1px solid #facc15";
     alertBox.style.color = "#854d0e";
-    alertBox.textContent = `⏳ சோதனை OTP (${testOtp}) ceosvgweb@gmail.com மற்றும் WhatsApp API-க்கு அனுப்பப்படுகிறது...`;
+    alertBox.textContent = `⏳ சோதனை Email OTP (${testOtp}) ceosvgweb@gmail.com முகவரிக்கு அனுப்பப்படுகிறது...`;
   }
-  const testPhone = (document.getElementById("cfgWaTestRecipientPhone")?.value || "9626471035").trim();
-  const [emRes, waRes] = await Promise.all([
-    dispatchEmailOtpMessage("ceosvgweb@gmail.com", testOtp, { uNo: "ADMIN", udiseNo: "33230000001", nameEn: "CEO OFFICE SIVAGANGAI", nameTa: "முதன்மைக் கல்வி அலுவலகம் சிவகங்கை" }, "Google Sheet & Email OTP Live Test"),
-    dispatchWhatsappOtpMessage(testPhone, testOtp, { uNo: "ADMIN", udiseNo: "33230000001", nameEn: "CEO OFFICE SIVAGANGAI", nameTa: "முதன்மைக் கல்வி அலுவலகம் சிவகங்கை" }, "WhatsApp Cloud API Live Test")
-  ]);
-  const directWaUrl = buildDirectWhatsappClickUrl(testPhone, testOtp, { uNo: "ADMIN", nameEn: "CEO OFFICE SIVAGANGAI" }, "WhatsApp Cloud API Live Test");
+  const emRes = await dispatchEmailOtpMessage(
+    "ceosvgweb@gmail.com",
+    testOtp,
+    { uNo: "ADMIN", udiseNo: "33230000001", nameEn: "CEO OFFICE SIVAGANGAI", nameTa: "முதன்மைக் கல்வி அலுவலகம் சிவகங்கை" },
+    "Google Sheet & Email OTP Live Test"
+  );
   const emailOk = Boolean(emRes && emRes.emailSent);
-  const waOk = Boolean(waRes && waRes.apiDispatched);
   if (alertBox) {
-    if (emailOk && waOk) {
+    if (emailOk) {
       alertBox.style.background = "#dcfce7";
       alertBox.style.border = "1px solid #86efac";
       alertBox.style.color = "#14532d";
-      alertBox.innerHTML = `✅ சோதனை OTP (<strong>${testOtp}</strong>) Email (<code>ceosvgweb@gmail.com</code>) மற்றும் WhatsApp API (+${waRes.toPhone}) இரண்டிற்கும் வெற்றிகரமாக அனுப்பப்பட்டது!`;
+      alertBox.innerHTML = `✅ சோதனை Email OTP (<strong>${testOtp}</strong>) <code>ceosvgweb@gmail.com</code> முகவரிக்கு வெற்றிகரமாக அனுப்பப்பட்டது!`;
     } else {
-      alertBox.style.background = "#fffbeb";
-      alertBox.style.border = "1px solid #f59e0b";
-      alertBox.style.color = "#78350f";
-      const emStatusLine = emailOk
-        ? `✅ <strong>Email OTP (${testOtp}):</strong> <code>ceosvgweb@gmail.com</code> முகவரிக்கு வெற்றிகரமாக அனுப்பப்பட்டது!`
-        : `⚠️ <strong>Email OTP நிலை:</strong> <code>${(emRes && (emRes.error || emRes.detail)) || "Google Apps Script Web App-ல் புதிய Code.gs பதிப்பித்து Deploy (New Version) செய்யவும் அல்லது Gmail Daily Quota (100/நாள்) சரிபார்க்கவும்"}</code>`;
-      const waStatusLine = waOk
-        ? `✅ <strong>WhatsApp Cloud API (${testOtp}):</strong> +${waRes.toPhone} எண்ணிற்கு வெற்றிகரமாக அனுப்பப்பட்டது! (${waRes.proxyUsed})`
-        : `⚠️ <strong>WhatsApp Cloud API நிலை:</strong> <code>${(waRes && waRes.apiErrorNote) || "HTTP 401: Meta Access Token காலாவதியானது (Code 190)"}</code> — மேலே பெட்டி எண் 4-ல் புதிய Permanent Access Token உள்ளிட்டு <strong>Save &amp; Connect</strong> அழுத்தவும் அல்லது <a href="${directWaUrl}" target="_blank" rel="noopener" style="color:#15803d; font-weight:900; text-decoration:underline;">📲 இங்கே கிளிக் செய்து 1-Click WhatsApp வழியாக அனுப்பவும் ↗</a>.`;
-      alertBox.innerHTML = `${emStatusLine}<br>${waStatusLine}`;
+      alertBox.style.background = "#fef2f2";
+      alertBox.style.border = "1px solid #fca5a5";
+      alertBox.style.color = "#991b1b";
+      alertBox.innerHTML = `⚠️ <strong>Email OTP நிலை:</strong> <code>${(emRes && (emRes.error || emRes.detail)) || "Apps Script Web App URL அல்லது Gmail Daily Quota (100/நாள்) சரிபார்க்கவும்"}</code>`;
     }
   }
-  if (emailOk && waOk) {
-    showToast(`✅ Email & WhatsApp OTP (${testOtp}) வெற்றிகரமாக அனுப்பப்பட்டது!`, "#16a34a");
-  } else if (emailOk) {
-    showToast(`✅ Email OTP அனுப்பப்பட்டது! WhatsApp Token சரிபார்க்கவும்.`, "#0284c7");
-  } else if (waOk) {
-    showToast(`✅ WhatsApp OTP அனுப்பப்பட்டது! Email Script/Quota சரிபார்க்கவும்.`, "#0284c7");
+  if (emailOk) {
+    showToast(`✅ Email OTP (${testOtp}) வெற்றிகரமாக அனுப்பப்பட்டது!`, "#16a34a");
   } else {
-    showToast(`⚠️ OTP சோதனை: விவரங்களை கீழேயுள்ள பெட்டியில் காண்க.`, "#d97706");
+    showToast("⚠️ Email OTP சோதனையில் பிழை — விவரங்களைக் கீழே காண்க.", "#dc2626");
   }
 }
 let districtFlattenedStaffCache = null;
