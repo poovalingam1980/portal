@@ -15185,7 +15185,155 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
           );
           if (d1Put && d1Put.status === 409) {
             const gj = await d1Put.json().catch(() => ({}));
-            console.warn("[CEOSVG Shrink Guard Blocked Write]", cleanPath, gj);
+            console.warn("[CEOSVG Shrink Guard 409 -> Starting Auto-Merge Recovery v11.34]", cleanPath, gj);
+
+            // === CEOSVG v11.34: AUTO-MERGE RECOVERY ON HTTP 409 ===
+            // Fetches full latest document from D1, deep-merges local edits without dropping
+            // any existing remote keys/students/marks, and automatically retries D1 upsert!
+            let autoMergedOk = false;
+            let mergedResultStr = "";
+            try {
+              const deepMergeSafeV1134 = function(remoteVal, localVal, depth) {
+                if ((depth || 0) > 14) return (localVal !== undefined && localVal !== null) ? localVal : remoteVal;
+                if (remoteVal === null || remoteVal === undefined) return localVal;
+                if (localVal === null || localVal === undefined) return remoteVal;
+                if (typeof localVal === "string" && localVal.trim() === "" && typeof remoteVal === "string" && remoteVal.trim() !== "") {
+                  return remoteVal;
+                }
+                if (Array.isArray(remoteVal) && Array.isArray(localVal)) {
+                  if (localVal.length === 0) return remoteVal.slice();
+                  if (remoteVal.length === 0) return localVal.slice();
+                  const idKeys = ["emisId", "studentId", "staffId", "id", "uNo", "rollNo", "centreCode"];
+                  const sampleObj = remoteVal.find(x => x && typeof x === "object" && !Array.isArray(x))
+                    || localVal.find(x => x && typeof x === "object" && !Array.isArray(x));
+                  const matchedKey = sampleObj ? idKeys.find(k => sampleObj[k] !== undefined && sampleObj[k] !== null && String(sampleObj[k]).trim() !== "") : null;
+                  if (matchedKey) {
+                    const outArr = remoteVal.map(item => (item && typeof item === "object") ? Object.assign({}, item) : item);
+                    const idxMap = new Map();
+                    outArr.forEach((item, idx) => {
+                      if (item && typeof item === "object" && item[matchedKey] !== undefined && item[matchedKey] !== null) {
+                        idxMap.set(String(item[matchedKey]).trim(), idx);
+                      }
+                    });
+                    localVal.forEach(lItem => {
+                      if (!lItem || typeof lItem !== "object") { outArr.push(lItem); return; }
+                      const kv = lItem[matchedKey] !== undefined && lItem[matchedKey] !== null ? String(lItem[matchedKey]).trim() : "";
+                      if (kv && idxMap.has(kv)) {
+                        const rIdx = idxMap.get(kv);
+                        outArr[rIdx] = deepMergeSafeV1134(outArr[rIdx], lItem, (depth || 0) + 1);
+                      } else {
+                        outArr.push(lItem);
+                      }
+                    });
+                    return outArr;
+                  }
+                  // Primitive array (e.g. tombstones / IDs): union without duplicates
+                  if (remoteVal.every(x => typeof x !== "object") && localVal.every(x => typeof x !== "object")) {
+                    return Array.from(new Set([...remoteVal, ...localVal]));
+                  }
+                  return localVal.length >= remoteVal.length ? localVal : remoteVal;
+                }
+                if (typeof remoteVal === "object" && typeof localVal === "object" && !Array.isArray(remoteVal) && !Array.isArray(localVal)) {
+                  const out = {};
+                  Object.keys(remoteVal).forEach(k => { out[k] = remoteVal[k]; });
+                  Object.keys(localVal).forEach(k => {
+                    if (Object.prototype.hasOwnProperty.call(out, k)) {
+                      out[k] = deepMergeSafeV1134(out[k], localVal[k], (depth || 0) + 1);
+                    } else {
+                      out[k] = localVal[k];
+                    }
+                  });
+                  return out;
+                }
+                return localVal;
+              };
+
+              // Step 1: Fetch full latest record from D1
+              let remoteResp = await fetchWithAbortTimeout(
+                `${workerBase}/__d1/node?k=${encodeURIComponent(cleanPath)}`,
+                { method: "GET", headers: workerHeaders },
+                20000
+              );
+              if (remoteResp && (remoteResp.status === 401 || remoteResp.status === 403) && typeof refreshAuthHeadersOn403V1022 === "function") {
+                const refOk = await refreshAuthHeadersOn403V1022();
+                if (refOk) {
+                  remoteResp = await fetchWithAbortTimeout(
+                    `${workerBase}/__d1/node?k=${encodeURIComponent(cleanPath)}`,
+                    { method: "GET", headers: workerHeaders },
+                    20000
+                  );
+                }
+              }
+              if (remoteResp && remoteResp.ok) {
+                const rj = await remoteResp.json().catch(() => null);
+                const remoteVal = (rj && typeof rj === "object" && rj.ok === true && "found" in rj && "value" in rj)
+                  ? (rj.found ? rj.value : null)
+                  : rj;
+                if (remoteVal && typeof remoteVal === "object" && parsedBody && typeof parsedBody === "object") {
+                  const mergedObj = deepMergeSafeV1134(remoteVal, parsedBody, 0);
+                  const remoteLen = JSON.stringify(remoteVal).length;
+                  mergedResultStr = JSON.stringify(mergedObj);
+                  // Safety sanity check: merged payload must preserve >= 90% of remote size
+                  if (mergedResultStr.length >= Math.floor(remoteLen * 0.90)) {
+                    const retryPut = await fetchWithAbortTimeout(
+                      `${workerBase}/__d1/upsert`,
+                      {
+                        method: "POST",
+                        headers: Object.assign({ "Content-Type": "application/json" }, workerHeaders),
+                        body: JSON.stringify({ items: [{ k: cleanPath, v: mergedObj }], fbBackup: true })
+                      },
+                      20000
+                    );
+                    if (retryPut && retryPut.ok) {
+                      autoMergedOk = true;
+                      if (window.__ceosvgD1CollCacheV982) {
+                        const parentCol = cleanPath.split("/").slice(0, 2).join("/");
+                        window.__ceosvgD1CollCacheV982.delete(parentCol);
+                        window.__ceosvgD1CollCacheV982.delete(cleanPath);
+                      }
+                      stats.d1PrimaryHits++;
+                      stats.d1Writes = (stats.d1Writes || 0) + 1;
+                      stats.fbSilentBackups = (stats.fbSilentBackups || 0) + 1;
+                      stats.autoMergeRecoveries = (stats.autoMergeRecoveries || 0) + 1;
+                      // Hydrate merged full object back into live memory stores so UI stays 100% in sync
+                      try {
+                        const parts = cleanPath.split("/");
+                        const uKey = parts[2];
+                        if (parts[1] === "school_extra" && uKey && parts.length === 3 && typeof schoolExtraDataStore === "object" && schoolExtraDataStore) {
+                          schoolExtraDataStore[uKey] = mergedObj;
+                        } else if (parts[1] === "exam_result_analysis_by_uno" && uKey && parts.length === 3 && typeof examResultAnalysisStore === "object" && examResultAnalysisStore) {
+                          examResultAnalysisStore[uKey] = mergedObj;
+                        }
+                      } catch (_hm) {}
+                      if (isCacheablePath(cleanPath)) {
+                        fetchWithAbortTimeout(`${workerBase}/__invalidate`, {
+                          method: "POST",
+                          headers: Object.assign({ "Content-Type": "application/json" }, workerHeaders),
+                          body: JSON.stringify({ path: cleanPath })
+                        }, 8000).catch(() => {});
+                      }
+                      syncUnifiedLiveStatsUI();
+                      console.info("[CEOSVG Auto-Merge Recovery v11.34 SUCCESS]", cleanPath, { remoteLen, mergedLen: mergedResultStr.length });
+                      try {
+                        if (typeof showToast === "function") {
+                          showToast("✅ Auto-Merge Recovery: D1 முழுத் தரவுடன் உங்கள் புதிய மாற்றங்கள் பாதுகாப்பாக இணைக்கப்பட்டு சேமிக்கப்பட்டன!", "#16a34a", true);
+                        }
+                      } catch (_tm) {}
+                    }
+                  }
+                }
+              }
+            } catch (mergeErr) {
+              console.warn("[CEOSVG Auto-Merge Recovery v11.34 Failed]", cleanPath, mergeErr);
+            }
+
+            if (autoMergedOk) {
+              return new Response(mergedResultStr || init.body, {
+                status: 200,
+                headers: { "Content-Type": "application/json", "X-CEOSVG-Source": "D1-AutoMerge-Recovery-V1134" }
+              });
+            }
+
             try {
               if (typeof showToast === "function") {
                 showToast("🛡️ Shrink Guard: பழைய மாணவர் மதிப்பெண் தரவு அழியாமல் பாதுகாக்கப்பட்டது! பக்கத்தைப் புதுப்பித்து (Refresh) முயற்சிக்கவும்.", "#d97706", true);
