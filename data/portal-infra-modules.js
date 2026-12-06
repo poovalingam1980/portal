@@ -6112,3 +6112,346 @@
   window.addEventListener("hashchange", () => setTimeout(() => window.applyCentresCleanHeaderModeV1127(), 80));
   [300, 1200, 2600].forEach(ms => setTimeout(() => window.applyCentresCleanHeaderModeV1127(), ms));
 })();
+
+
+/* ============================================================================
+ * CEOSVG v11.29: PASSWORD RESET VIA REGISTERED SCHOOL EMAIL OTP
+ * (Placed in lightweight portal-infra-modules.js so 2MB portal-core.js stays untouched)
+ * ============================================================================ */
+(function initCeosvgEmailPasswordResetOtpV1129() {
+  window.onResetIdType = function(val) {
+    const s = (typeof findSchoolByUNoOrUdise === "function") ? findSchoolByUNoOrUdise(val) : null;
+    const el = document.getElementById("resetSchoolPreview");
+    const otpWrap = document.getElementById("resetOtpSectionWrap");
+    const passWrap = document.getElementById("resetNewPassWrap");
+    if (typeof _resetOtpSession !== "undefined") {
+      _resetOtpSession = { uNo: "", otpCode: "", channel: "email", target: "", verified: false, sentAt: 0 };
+    }
+    if (passWrap) { passWrap.style.opacity = "1"; passWrap.style.pointerEvents = "auto"; }
+    const vBadge = document.getElementById("resetOtpVerifiedBadge");
+    if (vBadge) vBadge.style.display = "none";
+    const inpBox = document.getElementById("resetOtpInputBox");
+    if (inpBox) inpBox.style.display = "none";
+    const msgEl = document.getElementById("resetOtpStatusMsg");
+    if (msgEl) msgEl.style.display = "none";
+    if (!s) {
+      if (el) el.textContent = "";
+      if (otpWrap) otpWrap.style.display = "none";
+      return;
+    }
+    if (el) el.textContent = `🏫 ${s.nameEn} (U.NO: ${s.uNo})`;
+    const authRec = (typeof schoolAuthStore !== "undefined" && schoolAuthStore[s.uNo]) ? schoolAuthStore[s.uNo] : {};
+    const phone = authRec.phone || s.mobile || "";
+    const rawEmail = (typeof getSchoolRegisteredEmailAddress === "function" ? getSchoolRegisteredEmailAddress(s) : "") || authRec.email || s.email || "";
+    const email = (typeof normalizeAndRepairSchoolEmail === "function") ? normalizeAndRepairSchoolEmail(rawEmail) : String(rawEmail || "").trim();
+    const phSpan = document.getElementById("resetMaskedPhone");
+    const emSpan = document.getElementById("resetMaskedEmail");
+    if (phSpan) phSpan.textContent = phone && typeof maskPhoneForDisplay === "function" ? maskPhoneForDisplay(phone) : "பதிவு செய்யப்படவில்லை";
+    if (emSpan) emSpan.textContent = email && typeof maskEmailForDisplay === "function" ? maskEmailForDisplay(email) : (email || "பதிவு செய்யப்படவில்லை");
+    if (otpWrap) otpWrap.style.display = "block";
+  };
+
+  window.sendPasswordResetOtp = async function() {
+    const q = (document.getElementById("resetSchoolIdInput")?.value || "").trim();
+    const s = (typeof findSchoolByUNoOrUdise === "function") ? findSchoolByUNoOrUdise(q) : null;
+    if (!s) {
+      if (typeof showToast === "function") showToast("⚠️ முதலில் பள்ளியின் U.NO அல்லது UDISE எண்ணை உள்ளிடவும்!", "#f59e0b");
+      return;
+    }
+    const authRec = (typeof schoolAuthStore !== "undefined" && schoolAuthStore[s.uNo]) ? schoolAuthStore[s.uNo] : {};
+    const rawEmail = (typeof getSchoolRegisteredEmailAddress === "function" ? getSchoolRegisteredEmailAddress(s) : "") || authRec.email || s.email || "";
+    const resetEmail = (typeof normalizeAndRepairSchoolEmail === "function") ? normalizeAndRepairSchoolEmail(rawEmail) : String(rawEmail || "").trim().toLowerCase();
+    if (!resetEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resetEmail)) {
+      if (typeof showToast === "function") showToast("⚠️ இப்பள்ளிக்கு மின்னஞ்சல் முகவரி (Email) இன்னும் பதிவு செய்யப்படவில்லை! முதலில் 'Sign Up / புதிய பதிவு' அல்லது மாவட்ட நிர்வாகியை அணுகவும்.", "#ef4444");
+      return;
+    }
+    const otp = (typeof generateSixDigitOtp === "function") ? generateSixDigitOtp() : String(Math.floor(100000 + Math.random() * 900000));
+    if (typeof _resetOtpSession !== "undefined") {
+      _resetOtpSession = { uNo: s.uNo, otpCode: otp, channel: "email", target: resetEmail, verified: false, sentAt: Date.now() };
+    }
+    const inpBox = document.getElementById("resetOtpInputBox");
+    if (inpBox) inpBox.style.display = "flex";
+    const msgEl = document.getElementById("resetOtpStatusMsg");
+    const targetDesc = (typeof maskEmailForDisplay === "function") ? maskEmailForDisplay(resetEmail) : resetEmail;
+    const renderResetMsg = (prefixText, suffixText) => {
+      if (!msgEl) return;
+      msgEl.style.display = "block";
+      msgEl.innerHTML = `${prefixText} <strong>${targetDesc}</strong> ${suffixText}`;
+    };
+    renderResetMsg("📡 உங்கள் பள்ளி மின்னஞ்சல்", "முகவரிக்கு 6-இலக்க Email OTP அனுப்பப்படுகிறது...");
+    document.getElementById("resetOtpCodeInput")?.focus();
+    if (typeof showToast === "function") showToast("📧 கடவுச்சொல் மீட்பு Email OTP அனுப்பப்படுகிறது!", "#2563eb");
+    let dispatchRes = null;
+    try {
+      dispatchRes = await Promise.race([
+        dispatchEmailOtpMessage(resetEmail, otp, s, "Password Reset OTP"),
+        new Promise(resolve => setTimeout(() => resolve({ ok: true, timedOut: true }), 12000))
+      ]);
+    } catch (e) {
+      dispatchRes = { ok: false, error: e && e.message ? e.message : "NETWORK_ERROR" };
+    }
+    if (dispatchRes && dispatchRes.ok === false) {
+      renderResetMsg("⚠️ மின்னஞ்சல்", "முகவரிக்கு OTP அனுப்புவதில் தாமதம்/பிழை ஏற்பட்டது. மீண்டும் முயற்சிக்கவும்.");
+      if (typeof showToast === "function") showToast("⚠️ Email OTP அனுப்புவதில் பிழை! மீண்டும் முயற்சிக்கவும்.", "#dc2626");
+    } else {
+      renderResetMsg("✅ உங்கள் பள்ளி மின்னஞ்சல்", "முகவரிக்கு 6-இலக்க Email OTP அனுப்பப்பட்டுள்ளது! Inbox / Spam-ஐச் சரிபார்த்து கீழே உள்ளிடவும்.");
+      if (typeof showToast === "function") showToast("✅ Email OTP வெற்றிகரமாக அனுப்பப்பட்டது!", "#16a34a");
+    }
+  };
+
+  window.verifyPasswordResetOtp = function() {
+    const code = (document.getElementById("resetOtpCodeInput")?.value || "").replace(/\D/g, "").trim();
+    if (typeof _resetOtpSession === "undefined" || !_resetOtpSession.otpCode || code !== _resetOtpSession.otpCode) {
+      if (typeof showToast === "function") showToast("❌ Email OTP எண் தவறானது! மீண்டும் சரிபார்க்கவும்.", "#ef4444");
+      return;
+    }
+    if (_resetOtpSession.sentAt && (Date.now() - _resetOtpSession.sentAt) > 10 * 60 * 1000) {
+      if (typeof showToast === "function") showToast("⚠️ OTP காலாவதியாகிவிட்டது (10 நிமிடங்கள்)! மீண்டும் புதிய Email OTP பெறவும்.", "#f59e0b");
+      return;
+    }
+    _resetOtpSession.verified = true;
+    const inpBox = document.getElementById("resetOtpInputBox");
+    if (inpBox) inpBox.style.display = "none";
+    const vBadge = document.getElementById("resetOtpVerifiedBadge");
+    if (vBadge) vBadge.style.display = "block";
+    const passWrap = document.getElementById("resetNewPassWrap");
+    if (passWrap) { passWrap.style.opacity = "1"; passWrap.style.pointerEvents = "auto"; }
+    document.getElementById("resetNewPassInput")?.focus();
+    if (typeof showToast === "function") showToast("✅ Email OTP சரிபார்க்கப்பட்டது! புதிய கடவுச்சொல்லை உள்ளிடவும்.", "#22c55e");
+  };
+})();
+
+
+/* ============================================================================
+ * CEOSVG v11.30: ADMIN WHATSAPP OTP LIVE DIAGNOSTIC TESTER MODAL
+ * - Tests every configured WhatsApp OTP route step-by-step (Config, Cloudflare
+ *   Worker Proxy, Apps Script POST Relay, Apps Script GET Relay)
+ * - Captures exact HTTP status, raw JSON/text error, Meta error code (190,
+ *   131030, 131042, 132001, etc.) + plain-Tamil root-cause diagnosis
+ * ============================================================================ */
+(function initAdminWhatsappOtpDiagnosticTesterV1130() {
+  function esc30(v) {
+    return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function diagnoseMetaErrorV1130(rawText) {
+    const s = String(rawText || "");
+    if (/\"code\"\s*:\s*190\b|OAuthException|Session has expired|Error validating access token/i.test(s)) {
+      return "🔴 Meta Access Token காலாவதியாகிவிட்டது (Error 190)! Cloudflare Worker / Apps Script-இல் புதிய Permanent System User Token-ஐப் புதுப்பிக்க வேண்டும்.";
+    }
+    if (/\"code\"\s*:\s*131042\b|payment|billing|business eligibility/i.test(s)) {
+      return "🔴 Meta WhatsApp கணக்கில் கட்டண/Billing சிக்கல் (Error 131042)! Meta Business Manager-இல் Payment Method சரிபார்க்க வேண்டும்.";
+    }
+    if (/\"code\"\s*:\s*132001\b|Template name does not exist/i.test(s)) {
+      return "🔴 WhatsApp Template பெயர் / மொழி பொருந்தவில்லை (Error 132001)! Meta-இல் template approved ஆகியுள்ளதா மற்றும் language (en / en_US) சரியாக உள்ளதா எனப் பார்க்கவும்.";
+    }
+    if (/\"code\"\s*:\s*131030\b|Recipient phone number not in allowed list/i.test(s)) {
+      return "🟡 இந்த எண் Meta Test Allowed List-இல் இல்லை (Error 131030)! Meta App Live mode-இல் உள்ளதா எனச் சரிபார்க்கவும்.";
+    }
+    if (/\"code\"\s*:\s*131047\b|Re-engagement/i.test(s)) {
+      return "🟡 24 மணி நேர விண்டோ முடிந்ததால் சாதாரண Text அனுப்ப முடியாது (Error 131047) — Approved Template வழியே மட்டுமே அனுப்ப முடியும்.";
+    }
+    if (/\"code\"\s*:\s*100\b|Unsupported post request|does not exist/i.test(s)) {
+      return "🔴 Phone Number ID தவறானது அல்லது அனுமதி இல்லை (Error 100)!";
+    }
+    if (/401|403|Unauthorized|Forbidden/i.test(s)) {
+      return "🔴 அங்கீகாரப் பிழை (401/403) — Cloudflare Worker அல்லது Meta API Token / Signature சரிபார்க்கவும்.";
+    }
+    if (/404|Not Found/i.test(s)) {
+      return "🔴 Endpoint முகவரி கிடைக்கவில்லை (404 Not Found) — Worker URL அல்லது Apps Script URL-ஐச் சரிபார்க்கவும்.";
+    }
+    if (/Failed to fetch|NetworkError|CORS|Timeout|AbortError/i.test(s)) {
+      return "🟠 நெட்வொர்க் / CORS / Timeout பிழை — சேவையகம் பதிலளிக்கவில்லை அல்லது CORS அனுமதி இல்லை.";
+    }
+    return "";
+  }
+
+  window.openAdminWhatsappOtpTestModalV1130 = function() {
+    let modal = document.getElementById("admWaOtpDiagModalV1130");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "admWaOtpDiagModalV1130";
+      modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.78);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;";
+      modal.innerHTML = `
+        <div style="background:#fff;width:100%;max-width:860px;max-height:92vh;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.45);">
+          <div style="background:linear-gradient(135deg,#15803d,#0f766e);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-size:1.02rem;font-weight:900;">🧪 WhatsApp OTP Live Diagnostic Tester (பிழைக் கண்டறிதல் கருவி)</div>
+              <div style="font-size:0.75rem;opacity:0.93;">Cloudflare Worker Proxy, Google Apps Script POST/GET Relay மற்றும் Meta Cloud API பதில்களை நேரடியாகச் சோதித்து துல்லியமான பிழைச் செய்தியைக் காட்டும்.</div>
+            </div>
+            <button type="button" onclick="document.getElementById('admWaOtpDiagModalV1130').style.display='none'" style="background:rgba(255,255,255,0.22);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-weight:900;cursor:pointer;">✕ Close</button>
+          </div>
+          <div style="padding:14px 16px;overflow-y:auto;flex:1;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:12px;margin-bottom:12px;">
+              <div style="flex:1;min-width:210px;">
+                <label style="font-size:0.76rem;font-weight:900;color:#14532d;display:block;margin-bottom:4px;">📱 சோதனை WhatsApp எண் (10 இலக்க எண்)</label>
+                <input type="tel" id="admWaTestPhoneInputV1130" value="9626471025" maxlength="13" placeholder="எ.கா: 9626471025" style="width:100%;padding:8px 10px;border:1.5px solid #22c55e;border-radius:8px;font-size:0.9rem;font-weight:900;letter-spacing:1px;">
+              </div>
+              <div style="width:150px;">
+                <label style="font-size:0.76rem;font-weight:900;color:#14532d;display:block;margin-bottom:4px;">🔢 சோதனை OTP</label>
+                <input type="text" id="admWaTestOtpInputV1130" value="" maxlength="6" placeholder="தானாக வரும்" style="width:100%;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.9rem;font-weight:900;text-align:center;letter-spacing:2px;">
+              </div>
+              <button type="button" id="admWaTestRunBtnV1130" onclick="window.runAdminWhatsappOtpDiagnosticTestV1130()" class="btn btn-success btn-sm" style="padding:9px 16px;font-weight:900;background:#16a34a;border-color:#15803d;">🚀 Run WhatsApp OTP Test</button>
+            </div>
+            <div id="admWaTestDiagOutputV1130" style="font-size:0.8rem;color:#334155;">
+              <div style="padding:14px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;text-align:center;color:#64748b;font-weight:700;">
+                மேலே உங்கள் 10-இலக்க WhatsApp எண்ணை உள்ளிட்டு <strong>🚀 Run WhatsApp OTP Test</strong> பொத்தானைக் கிளிக் செய்யவும்.
+              </div>
+            </div>
+          </div>
+          <div style="padding:10px 16px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button type="button" onclick="window.copyAdminWhatsappDiagReportV1130()" class="btn btn-outline btn-sm" style="font-weight:800;border-color:#0284c7;color:#0369a1;background:#f0f9ff;">📋 பிழை அறிக்கையை நகலெடு (Copy Report)</button>
+            <button type="button" onclick="document.getElementById('admWaOtpDiagModalV1130').style.display='none'" class="btn btn-outline btn-sm" style="font-weight:800;">✕ Close</button>
+          </div>
+        </div>`;
+      document.body.appendChild(modal);
+    }
+    const otpInp = document.getElementById("admWaTestOtpInputV1130");
+    if (otpInp) otpInp.value = String(Math.floor(100000 + Math.random() * 900000));
+    modal.style.display = "flex";
+  };
+
+  window._lastWaDiagPlainTextV1130 = "";
+
+  window.copyAdminWhatsappDiagReportV1130 = function() {
+    const txt = window._lastWaDiagPlainTextV1130 || "";
+    if (!txt) return alert("முதலில் Run WhatsApp OTP Test இயக்கவும்.");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => {
+        if (typeof showToast === "function") showToast("📋 WhatsApp OTP பிழை அறிக்கை நகலெடுக்கப்பட்டது!", "#0284c7");
+      }).catch(() => prompt("Copy report:", txt));
+    } else {
+      prompt("Copy report:", txt);
+    }
+  };
+
+  window.runAdminWhatsappOtpDiagnosticTestV1130 = async function() {
+    const out = document.getElementById("admWaTestDiagOutputV1130");
+    const runBtn = document.getElementById("admWaTestRunBtnV1130");
+    const rawPhone = (document.getElementById("admWaTestPhoneInputV1130")?.value || "").replace(/\D/g, "");
+    const otpCode = ((document.getElementById("admWaTestOtpInputV1130")?.value || "").replace(/\D/g, "") || String(Math.floor(100000 + Math.random() * 900000))).slice(0, 6);
+    if (rawPhone.length < 10) return alert("சரியான 10-இலக்க WhatsApp எண்ணை உள்ளிடவும்!");
+
+    const toPhone = (typeof formatIndianWhatsappRecipient === "function") ? formatIndianWhatsappRecipient(rawPhone) : ("91" + rawPhone.slice(-10));
+    const creds = (typeof getWhatsappApiCredentials === "function") ? getWhatsappApiCredentials() : {};
+    const targetAppsUrl = (typeof appsScriptUrl === "string" && appsScriptUrl.trim().startsWith("http"))
+      ? appsScriptUrl.trim()
+      : "https://script.google.com/macros/s/AKfycbzuu9CZez1T8Sam8ofLAJHIF8Jp-jgkgd3ErxuhiD9OtiFrSd-RbInw9393pWaqKPFC/exec";
+    const cfWorkerUrl = (creds.cloudflareWorkerUrl || "").trim();
+    const primaryTpl = (creds.templateName || "ceosivagangai").trim();
+    const tplLang = (creds.templateLang || "en_US").trim();
+    const pid = (creds.phoneNumberId || "1307132059159317").trim();
+
+    if (runBtn) { runBtn.disabled = true; runBtn.textContent = "⏳ சோதிக்கப்படுகிறது..."; }
+    const steps = [];
+    const renderSteps = () => {
+      const diagLines = [];
+      const cardsHtml = steps.map(st => {
+        const bg = st.status === "OK" ? "#f0fdf4" : (st.status === "ERR" ? "#fef2f2" : "#fffbeb");
+        const bd = st.status === "OK" ? "#22c55e" : (st.status === "ERR" ? "#ef4444" : "#f59e0b");
+        const badge = st.status === "OK" ? "✅ SUCCESS" : (st.status === "ERR" ? "❌ FAILED" : "ℹ️ INFO");
+        const hint = st.hint ? `<div style="margin-top:6px;padding:6px 8px;background:#fff;border-left:4px solid ${bd};border-radius:4px;font-weight:900;color:#7f1d1d;">${esc30(st.hint)}</div>` : "";
+        diagLines.push(`[${st.title}] ${badge} (${st.ms || 0}ms)\n${st.detail}\n${st.raw ? "RAW: " + st.raw : ""}\n${st.hint || ""}\n`);
+        return `<div style="background:${bg};border:1.5px solid ${bd};border-radius:10px;padding:10px 12px;margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong style="color:#0f294a;font-size:0.84rem;">${esc30(st.title)}</strong>
+            <span style="font-size:0.72rem;font-weight:900;color:#0f294a;">${badge} ${st.ms != null ? "(" + st.ms + " ms)" : ""}</span>
+          </div>
+          <div style="font-size:0.76rem;color:#334155;margin-top:4px;">${esc30(st.detail)}</div>
+          ${st.raw ? `<pre style="margin:6px 0 0;padding:8px;background:#0f172a;color:#e2e8f0;border-radius:6px;font-size:0.72rem;overflow:auto;max-height:160px;white-space:pre-wrap;word-break:break-all;">${esc30(st.raw)}</pre>` : ""}
+          ${hint}
+        </div>`;
+      }).join("");
+      window._lastWaDiagPlainTextV1130 = `=== CEOSVG WhatsApp OTP Diagnostic (${new Date().toLocaleString("en-IN")}) ===\nTo: ${toPhone} | OTP: ${otpCode}\n\n` + diagLines.join("\n");
+      if (out) out.innerHTML = cardsHtml;
+    };
+
+    // STEP 1: Configuration Snapshot
+    steps.push({
+      title: "1. கட்டமைப்பு விவரம் (Active Config)",
+      status: "INFO",
+      detail: `Recipient: ${toPhone} | PhoneNumberID: ${pid} | Template: ${primaryTpl} (${tplLang}) | ClientToken: ${creds.accessToken ? "Present" : "None (Server Proxy Only)"} | CF Worker: ${cfWorkerUrl || "NOT SET"} | Apps Script: ${targetAppsUrl.slice(0, 62)}...`
+    });
+    renderSteps();
+
+    // STEP 2: Cloudflare Worker Proxy Test
+    if (cfWorkerUrl && cfWorkerUrl.startsWith("http")) {
+      const t0 = Date.now();
+      try {
+        const nowIso = new Date().toISOString();
+        const clientSig = (typeof computeClientProxySignature === "function") ? await computeClientProxySignature(toPhone, otpCode, nowIso) : "";
+        const res = await fetch(cfWorkerUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "send_whatsapp_otp",
+            toPhone, otp: otpCode,
+            supportContact: creds.supportContact || "04575-240408",
+            phoneNumberId: pid, templateName: primaryTpl, templateLang: tplLang,
+            uNo: "ADMIN_TEST", schoolName: "CEO Sivagangai Admin Test",
+            purpose: "ADMIN_DIAGNOSTIC_TEST", timestamp: nowIso, clientSignature: clientSig
+          })
+        });
+        const raw = await res.text();
+        const ok = res.ok && /\"whatsappSent\"\s*:\s*true|\"messages\"\s*:\s*\[/i.test(raw);
+        steps.push({
+          title: "2. Cloudflare Worker Proxy சோதனை",
+          status: ok ? "OK" : "ERR",
+          ms: Date.now() - t0,
+          detail: `HTTP ${res.status} ${res.statusText} (${cfWorkerUrl})`,
+          raw: raw.slice(0, 1200),
+          hint: ok ? "" : diagnoseMetaErrorV1130(raw + " HTTP " + res.status)
+        });
+      } catch (e) {
+        const msg = String(e && e.message || e);
+        steps.push({
+          title: "2. Cloudflare Worker Proxy சோதனை",
+          status: "ERR",
+          ms: Date.now() - t0,
+          detail: `URL: ${cfWorkerUrl}`,
+          raw: msg,
+          hint: diagnoseMetaErrorV1130(msg)
+        });
+      }
+    } else {
+      steps.push({
+        title: "2. Cloudflare Worker Proxy சோதனை",
+        status: "INFO",
+        detail: "Cloudflare Worker URL கட்டமைக்கப்படவில்லை — Apps Script Relay வழியே சோதிக்கப்படுகிறது."
+      });
+    }
+    renderSteps();
+
+    // STEP 3: Google Apps Script GET Relay Test (returns full readable JSON!)
+    const t1 = Date.now();
+    try {
+      const effectiveMasterId = (typeof masterSheetId === "string" && masterSheetId.trim()) ? masterSheetId.trim() : "1ZOJdxEqJbsxb5pRnkWOgczB0iWBLIo3ZYX0jXnnesmQ";
+      const sep = targetAppsUrl.includes("?") ? "&" : "?";
+      const waGetUrl = `${targetAppsUrl}${sep}action=send_whatsapp_otp&masterSheetId=${encodeURIComponent(effectiveMasterId)}&phone=${encodeURIComponent(toPhone)}&otp=${encodeURIComponent(otpCode)}&whatsappOtp=${encodeURIComponent(otpCode)}&uNo=ADMIN_TEST&schoolNameEn=${encodeURIComponent("CEO Sivagangai Admin Test")}&purpose=ADMIN_DIAGNOSTIC_TEST&t=${Date.now()}`;
+      const gRes = await fetch(waGetUrl, { method: "GET", redirect: "follow" });
+      const gRaw = await gRes.text();
+      const gOk = gRes.ok && /\"whatsappSent\"\s*:\s*true/i.test(gRaw);
+      steps.push({
+        title: "3. Google Apps Script Relay சோதனை (Live Meta Response)",
+        status: gOk ? "OK" : "ERR",
+        ms: Date.now() - t1,
+        detail: `HTTP ${gRes.status} ${gRes.statusText}`,
+        raw: gRaw.slice(0, 1500),
+        hint: gOk ? "" : diagnoseMetaErrorV1130(gRaw + " HTTP " + gRes.status)
+      });
+    } catch (e) {
+      const msg = String(e && e.message || e);
+      steps.push({
+        title: "3. Google Apps Script Relay சோதனை",
+        status: "ERR",
+        ms: Date.now() - t1,
+        detail: "Apps Script GET அழைப்பு தோல்வி",
+        raw: msg,
+        hint: diagnoseMetaErrorV1130(msg)
+      });
+    }
+    renderSteps();
+
+    if (runBtn) { runBtn.disabled = false; runBtn.textContent = "🚀 Run WhatsApp OTP Test"; }
+  };
+})();
