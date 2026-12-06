@@ -2688,60 +2688,10 @@
         return;
       }
 
-      // PDF Parsing (Text extraction first, auto-fallback to Tesseract.js OCR for scanned PDFs like SIVAGANGAI.pdf!)
-      setSt("⏳ PDF.js நூலகம் ஏற்றப்படுகிறது...");
-      await loadExtScriptOnceV1119("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", () => typeof window.pdfjsLib !== "undefined");
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-
-      const arrayBuf = await file.arrayBuffer();
-      const pdf = await window.pdfjsLib.getDocument({ data: arrayBuf }).promise;
-      const numPages = pdf.numPages;
-      setSt(`⏳ PDF (${numPages} பக்கங்கள்) உரை பரிசோதிக்கப்படுகிறது...`);
-
-      let combinedText = "";
-      for (let p = 1; p <= numPages; p++) {
-        const page = await pdf.getPage(p);
-        const tc = await page.getTextContent();
-        // Group items by Y coordinate to preserve table lines
-        const byY = {};
-        (tc.items || []).forEach(it => {
-          const y = Math.round((it.transform && it.transform[5]) || 0);
-          if (!byY[y]) byY[y] = [];
-          byY[y].push({ x: (it.transform && it.transform[4]) || 0, str: it.str || "" });
-        });
-        const ys = Object.keys(byY).map(Number).sort((a, b) => b - a);
-        ys.forEach(y => {
-          const line = byY[y].sort((a, b) => a.x - b.x).map(i => i.str).join(" ").trim();
-          if (line) combinedText += line + "\n";
-        });
-      }
-
-      if (combinedText.replace(/\s+/g, "").length < 60) {
-        // Scanned / Image-based PDF -> Automatic high-DPI OCR using Tesseract.js!
-        setSt(`🔍 Scanned PDF (${numPages} பக்கங்கள்) கண்டறியப்பட்டது — OCR இயந்திரம் ஏற்றப்படுகிறது...`);
-        await loadExtScriptOnceV1119("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js", () => typeof window.Tesseract !== "undefined");
-        const worker = await window.Tesseract.createWorker("eng", 1, {
-          workerPath: "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js",
-          corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@5/tesseract-core.wasm.js",
-          langPath: "https://tessdata.projectnaptha.com/4.0.0",
-          workerBlobURL: true
-        });
-        combinedText = "";
-        for (let p = 1; p <= numPages; p++) {
-          setSt(`🔍 OCR பக்கம் ${p} / ${numPages} படிக்கப்படுகிறது... (தயவுசெய்து காத்திருக்கவும்)`);
-          const page = await pdf.getPage(p);
-          const viewport = page.getViewport({ scale: 2.0 });
-          const canvas = document.createElement("canvas");
-          canvas.width = viewport.width;
-          canvas.height = viewport.height;
-          const ctx = canvas.getContext("2d");
-          await page.render({ canvasContext: ctx, viewport }).promise;
-          const res = await worker.recognize(canvas);
-          combinedText += "\n" + ((res && res.data && res.data.text) || "");
-        }
-        await worker.terminate();
-      }
-
+      // v11.30: Bulletproof Blob-Worker PDF Text + Scanned PDF OCR Engine
+      const ocrResult = await window.extractTextFromPdfWithBulletproofOcrV1130(file, setSt);
+      const combinedText = ocrResult.text || "";
+      const numPages = ocrResult.numPages || 1;
       const parsedCentres = parseDcsTextToCentresV1119(combinedText);
       const enriched = enrichCentresWithPortalSchoolsV1119(parsedCentres);
       setSt(`✅ ${numPages} பக்கங்களும் படிக்கப்பட்டன — ${enriched.stats.totalCentres} தேர்வு மையங்கள், ${enriched.stats.matchedAttached}/${enriched.stats.totalAttached} இணைப்புப் பள்ளிகள் கண்டறியப்பட்டன!`);
@@ -6453,5 +6403,255 @@
     renderSteps();
 
     if (runBtn) { runBtn.disabled = false; runBtn.textContent = "🚀 Run WhatsApp OTP Test"; }
+  };
+})();
+
+
+/* ============================================================================
+ * CEOSVG v11.30: BULLETPROOF SAME-ORIGIN BLOB-WORKER SCANNED PDF OCR ENGINE
+ * - Fixes Tesseract.js v5 corePath directory bug & cross-origin Worker errors
+ * - Fetches pdf.worker.min.js & tesseract worker.min.js into same-origin Blob
+ *   URLs with multi-CDN fallback (jsdelivr -> unpkg -> cdnjs)
+ * - Supports BOTH 10th DCS & 12th DCS Scanned PDF direct uploads in-browser!
+ * ============================================================================ */
+(function initCeosvgBulletproofPdfOcrV1130() {
+  async function loadScriptMultiCdnV1130(urls, checkFn) {
+    if (checkFn()) return true;
+    let lastErr = null;
+    for (const url of urls) {
+      try {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement("script");
+          s.src = url;
+          s.async = true;
+          s.onload = () => resolve(true);
+          s.onerror = () => reject(new Error("Script load failed: " + url));
+          document.head.appendChild(s);
+        });
+        if (checkFn()) return true;
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error("OCR நூலகம் ஏற்ற முடியவில்லை.");
+  }
+
+  async function fetchWorkerAsSameOriginBlobUrlV1130(urls) {
+    for (const url of urls) {
+      try {
+        const res = await fetch(url, { mode: "cors", credentials: "omit" });
+        if (res && res.ok) {
+          const code = await res.text();
+          if (code && code.length > 500) {
+            return URL.createObjectURL(new Blob([code], { type: "application/javascript" }));
+          }
+        }
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  window.extractTextFromPdfWithBulletproofOcrV1130 = async function(file, onProgress) {
+    const progress = (msg) => { try { if (typeof onProgress === "function") onProgress(msg); } catch (e) {} };
+
+    // Step 1: Load PDF.js + Same-origin Blob Worker
+    progress("⏳ PDF.js நூலகம் ஏற்றப்படுகிறது...");
+    await loadScriptMultiCdnV1130([
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
+      "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"
+    ], () => typeof window.pdfjsLib !== "undefined");
+
+    if (!window._ceosvgPdfWorkerBlobUrlV1130) {
+      window._ceosvgPdfWorkerBlobUrlV1130 = await fetchWorkerAsSameOriginBlobUrlV1130([
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js",
+        "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"
+      ]);
+    }
+    if (window._ceosvgPdfWorkerBlobUrlV1130) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = window._ceosvgPdfWorkerBlobUrlV1130;
+    }
+
+    const arrayBuf = await file.arrayBuffer();
+    let pdf = null;
+    try {
+      pdf = await window.pdfjsLib.getDocument({ data: arrayBuf.slice(0) }).promise;
+    } catch (e) {
+      // Fallback without web worker if browser blocks workers
+      pdf = await window.pdfjsLib.getDocument({ data: arrayBuf.slice(0), disableWorker: true }).promise;
+    }
+    const numPages = pdf.numPages;
+    progress(`⏳ PDF (${numPages} பக்கங்கள்) உரை பரிசோதிக்கப்படுகிறது...`);
+
+    // Step 2: Try fast native text extraction first
+    let combinedText = "";
+    for (let p = 1; p <= numPages; p++) {
+      const page = await pdf.getPage(p);
+      const tc = await page.getTextContent();
+      const byY = {};
+      (tc.items || []).forEach(it => {
+        const y = Math.round((it.transform && it.transform[5]) || 0);
+        if (!byY[y]) byY[y] = [];
+        byY[y].push({ x: (it.transform && it.transform[4]) || 0, str: it.str || "" });
+      });
+      const ys = Object.keys(byY).map(Number).sort((a, b) => b - a);
+      ys.forEach(y => {
+        const line = byY[y].sort((a, b) => a.x - b.x).map(i => i.str).join(" ").trim();
+        if (line) combinedText += line + "\n";
+      });
+    }
+
+    if (combinedText.replace(/\s+/g, "").length >= 60) {
+      return { text: combinedText, numPages, usedOcr: false };
+    }
+
+    // Step 3: Scanned PDF -> Bulletproof Same-Origin Blob Worker Tesseract.js v5!
+    progress(`🔍 Scanned PDF (${numPages} பக்கங்கள்) கண்டறியப்பட்டது — Blob OCR இயந்திரம் தயாராகிறது...`);
+    await loadScriptMultiCdnV1130([
+      "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js",
+      "https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js"
+    ], () => typeof window.Tesseract !== "undefined");
+
+    if (!window._ceosvgTessWorkerBlobUrlV1130) {
+      window._ceosvgTessWorkerBlobUrlV1130 = await fetchWorkerAsSameOriginBlobUrlV1130([
+        "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js",
+        "https://unpkg.com/tesseract.js@5.1.1/dist/worker.min.js"
+      ]);
+    }
+
+    let currentPageLabel = "";
+    const loggerFn = (m) => {
+      if (m && m.status === "recognizing text" && typeof m.progress === "number" && currentPageLabel) {
+        const pct = Math.round(m.progress * 100);
+        progress(`🔍 OCR ${currentPageLabel} — ${pct}% படிக்கப்படுகிறது...`);
+      }
+    };
+
+    // Try fast traineddata + base corePath directory (NOT a single .wasm.js file!)
+    const workerConfigs = [
+      {
+        workerPath: window._ceosvgTessWorkerBlobUrlV1130 || "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js",
+        corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0",
+        langPath: "https://tessdata.projectnaptha.com/4.0.0_fast",
+        workerBlobURL: true,
+        logger: loggerFn
+      },
+      {
+        workerPath: window._ceosvgTessWorkerBlobUrlV1130 || "https://unpkg.com/tesseract.js@5.1.1/dist/worker.min.js",
+        corePath: "https://unpkg.com/tesseract.js-core@5.1.0",
+        langPath: "https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng/4.0.0_fast",
+        workerBlobURL: true,
+        logger: loggerFn
+      }
+    ];
+
+    let worker = null;
+    let initErr = null;
+    for (const cfg of workerConfigs) {
+      try {
+        worker = await window.Tesseract.createWorker("eng", 1, cfg);
+        if (worker) break;
+      } catch (e) { initErr = e; }
+    }
+    if (!worker) {
+      throw new Error("Tesseract OCR தொடங்க முடியவில்லை: " + (initErr && initErr.message ? initErr.message : String(initErr || "CDN blocked")));
+    }
+
+    try {
+      combinedText = "";
+      for (let p = 1; p <= numPages; p++) {
+        currentPageLabel = `பக்கம் ${p} / ${numPages}`;
+        progress(`🔍 OCR ${currentPageLabel} தயாராகிறது...`);
+        const page = await pdf.getPage(p);
+        const viewport = page.getViewport({ scale: 2.3 });
+        const canvas = document.createElement("canvas");
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        const res = await worker.recognize(canvas);
+        combinedText += "\n" + ((res && res.data && res.data.text) || "");
+      }
+    } finally {
+      try { await worker.terminate(); } catch (e) {}
+    }
+
+    return { text: combinedText, numPages, usedOcr: true };
+  };
+
+  // Also upgrade 12th DCS file selector so it accepts Scanned PDFs directly via our v11.30 OCR engine!
+  const _origDcs12FileSelect = window.handleAdmin12thDcsFileSelectV1122;
+  window.handleAdmin12thDcsFileSelectV1122 = async function(ev) {
+    const file = ev && ev.target && ev.target.files && ev.target.files[0];
+    if (!file || !/\.pdf$/i.test(file.name || "")) {
+      if (typeof _origDcs12FileSelect === "function") return _origDcs12FileSelect.apply(this, arguments);
+      return;
+    }
+    const prev = document.getElementById("admDcs12PreviewAreaV1122");
+    const foot = document.getElementById("admDcs12FooterProgV1122");
+    const saveBtn = document.getElementById("admDcs12SaveBtnV1122");
+    const setF = (m) => { if (foot) foot.textContent = m; };
+    if (saveBtn) saveBtn.disabled = true;
+    if (prev) prev.innerHTML = `<div style="padding:18px;text-align:center;color:#4c1d95;font-weight:800;">⏳ 12th Scanned PDF படிக்கப்படுகிறது... (தயவுசெய்து காத்திருக்கவும்)</div>`;
+
+    try {
+      const ocrRes = await window.extractTextFromPdfWithBulletproofOcrV1130(file, setF);
+      const lines = (ocrRes.text || "").split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+      const msList = (typeof masterSchools !== "undefined" && Array.isArray(masterSchools)) ? masterSchools : [];
+      const byDge = {};
+      msList.forEach(s => { if (s && s.dgeNo) byDge[String(s.dgeNo).toUpperCase().replace(/[^A-Z0-9]/g, "")] = s; });
+
+      const centres = [];
+      let cur = null;
+      lines.forEach(ln => {
+        const cm = ln.match(/\b(208\d{3})\b/);
+        const dm = ln.match(/\b(208[A-Z]{4}\d{4})\b/i);
+        if (cm && !dm) {
+          const code = cm[1];
+          const cname = ln.replace(code, "").replace(/^\s*[-:.)]+\s*/, "").trim() || ("Centre " + code);
+          cur = { centreCode: code, centreName: cname, hostUNo: "", hostNameTa: cname, block: "", schools: [] };
+          centres.push(cur);
+        } else if (dm) {
+          const dge = dm[1].toUpperCase();
+          if (!cur) {
+            cur = { centreCode: "208000", centreName: "Detected Centre", hostUNo: "", hostNameTa: "Detected Centre", block: "", schools: [] };
+            centres.push(cur);
+          }
+          const m = byDge[dge] || null;
+          const cntM = ln.match(/\b(\d{1,4})\s*$/);
+          const cnt = cntM ? Number(cntM[1]) : 0;
+          const sObj = {
+            dgeCode: dge,
+            uNo: m ? String(m.uNo) : "",
+            schoolName: m ? m.nameEn : ln.replace(dm[0], "").trim(),
+            nameTa: m ? (m.nameTa || m.nameEn) : ln.replace(dm[0], "").trim(),
+            count: cnt,
+            liveCount: typeof window.getPortalLiveExamStrengthV1126 === "function" ? window.getPortalLiveExamStrengthV1126(m ? m.uNo : "", "12", cnt) : cnt,
+            matched: Boolean(m)
+          };
+          if (!cur.hostUNo && m) { cur.hostUNo = String(m.uNo); cur.hostNameTa = m.nameTa || m.nameEn; cur.block = m.block || ""; }
+          cur.schools.push(sObj);
+        }
+      });
+
+      if (!centres.length) throw new Error("PDF-இல் 12th தேர்வு மையம் (208xxx) அல்லது DGE பள்ளி எண் கண்டறியப்படவில்லை.");
+      window._ceosvgDcs12DraftV1122 = {
+        sourceFile: file.name,
+        uploadedAt: new Date().toISOString(),
+        centres
+      };
+      const totalAtt = centres.reduce((a, c) => a + (c.schools || []).length, 0);
+      const matchedAtt = centres.reduce((a, c) => a + (c.schools || []).filter(s => s.matched).length, 0);
+      setF(`✅ ${ocrRes.numPages} பக்கங்களும் படிக்கப்பட்டன — ${centres.length} மையங்கள், ${matchedAtt}/${totalAtt} பள்ளிகள் பொருந்தின!`);
+      if (prev) {
+        prev.innerHTML = `<div style="background:#f0fdf4;border:1.5px solid #22c55e;border-radius:10px;padding:12px;text-align:left;font-size:0.82rem;color:#14532d;font-weight:800;">
+          ✅ Scanned PDF OCR முடிந்தது: <strong>${centres.length}</strong> 12th தேர்வு மையங்கள், <strong>${matchedAtt} / ${totalAtt}</strong> பள்ளிகள் போர்டலில் பொருந்தின. <strong>💾 Save &amp; Link to Schools</strong> கிளிக் செய்யவும்.
+        </div>`;
+      }
+      if (saveBtn) saveBtn.disabled = false;
+    } catch (err) {
+      const msg = err && err.message ? err.message : String(err || "Unknown OCR Error");
+      setF("❌ PDF OCR பிழை");
+      if (prev) prev.innerHTML = `<div style="background:#fef2f2;border:1.5px solid #fca5a5;color:#991b1b;padding:12px;border-radius:10px;font-weight:800;">⚠️ PDF OCR பிழை: ${msg}</div>`;
+    }
   };
 })();
