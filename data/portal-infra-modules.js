@@ -440,7 +440,8 @@
             <option value="PENDING" ${window._admAltClsStatusFilterV1098 === "PENDING" ? "selected" : ""}>நிலுவைப் பள்ளிகள் (${allRows.length - subCnt})</option>
           </select>
         </div>
-        <div style="display:flex;gap:6px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.openAdminAltClsPendingBulkEmailModalV1130()" style="font-weight:900;background:linear-gradient(135deg,#dc2626,#b91c1c);border:none;color:#fff;box-shadow:0 2px 8px rgba(220,38,38,0.28);">📧 நிலுவைப் பள்ளிகளுக்கு Bulk Email (${allRows.length - subCnt})</button>
           <button type="button" class="btn btn-outline btn-sm" onclick="window.openAdminAltClassroomReportModalV1098()" style="font-weight:900;">🔄 Refresh D1</button>
           <button type="button" class="btn btn-success btn-sm" onclick="window.exportAdminAltClassroomCsvV1098()" style="background:#15803d;border-color:#166534;font-weight:900;">📥 Export Excel (.csv)</button>
           <button type="button" class="btn btn-primary btn-sm" onclick="window.print()" style="background:#0f294a;border-color:#0f294a;font-weight:900;">🖨️ Print A4</button>
@@ -6652,6 +6653,280 @@
       const msg = err && err.message ? err.message : String(err || "Unknown OCR Error");
       setF("❌ PDF OCR பிழை");
       if (prev) prev.innerHTML = `<div style="background:#fef2f2;border:1.5px solid #fca5a5;color:#991b1b;padding:12px;border-radius:10px;font-weight:800;">⚠️ PDF OCR பிழை: ${msg}</div>`;
+    }
+  };
+})();
+
+
+/* ============================================================================
+ * CEOSVG v11.30: BULK EMAIL REMINDER FOR PENDING ALTERNATE CLASSROOMS SCHOOLS
+ * - Automatically detects all 1G Govt High/HSS schools that have NOT submitted
+ *   the Alternate Arrangement Classrooms form (altClassroomForm2026)
+ * - Resolves official registered school emails via getSchoolRegisteredEmailAddress()
+ * - Supports Block filter, checkboxes, editable official Tamil reminder,
+ *   Direct Batched Bulk Send via Apps Script (send_circular_emails),
+ *   Copy All Emails, and Open in Gmail BCC fallback
+ * ============================================================================ */
+(function initAltClsPendingBulkEmailV1130() {
+  function esc30(v) {
+    return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function isSchoolAltSubmittedV1130(uNo) {
+    const u = String(uNo || "").trim();
+    if (window._altClassroomLiveD1MapV1101 && window._altClassroomLiveD1MapV1101[u] && window._altClassroomLiveD1MapV1101[u].updatedAt) return true;
+    if (typeof schoolExtraDataStore !== "undefined" && schoolExtraDataStore && schoolExtraDataStore[u] && schoolExtraDataStore[u].altClassroomForm2026 && schoolExtraDataStore[u].altClassroomForm2026.updatedAt) return true;
+    return false;
+  }
+
+  function getPendingAltSchoolsV1130(blockFilter) {
+    const list = (typeof masterSchools !== "undefined" && Array.isArray(masterSchools))
+      ? masterSchools.filter(s => s && String(s.mgmt1 || "").trim().toUpperCase() === "1G")
+      : [];
+    const pending = [];
+    list.forEach(s => {
+      const uNo = String(s.uNo || "").trim();
+      if (!uNo || isSchoolAltSubmittedV1130(uNo)) return;
+      const blk = String(s.block || "-").trim();
+      if (blockFilter && blockFilter !== "ALL" && blk !== blockFilter) return;
+      let email = "";
+      try {
+        if (typeof getSchoolRegisteredEmailAddress === "function") email = getSchoolRegisteredEmailAddress(s) || "";
+      } catch (e) {}
+      if (!email) {
+        const auth = (typeof schoolAuthStore !== "undefined" && schoolAuthStore[uNo]) ? schoolAuthStore[uNo] : {};
+        email = String(auth.email || s.email || "").trim();
+      }
+      if (email && typeof normalizeAndRepairSchoolEmail === "function") email = normalizeAndRepairSchoolEmail(email);
+      const validEmail = Boolean(email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email));
+      pending.push({
+        uNo,
+        udiseNo: s.udiseNo || "-",
+        block: blk,
+        nameTa: s.nameTa || s.nameEn || "-",
+        nameEn: s.nameEn || "",
+        mobile: (typeof schoolAuthStore !== "undefined" && schoolAuthStore[uNo] && schoolAuthStore[uNo].phone) || s.mobile || "-",
+        email: validEmail ? email : "",
+        hasEmail: validEmail
+      });
+    });
+    return pending.sort((a, b) => a.block.localeCompare(b.block) || Number(a.uNo) - Number(b.uNo));
+  }
+
+  window._altClsBulkEmailBlockV1130 = "ALL";
+
+  window.openAdminAltClsPendingBulkEmailModalV1130 = function() {
+    window._altClsBulkEmailBlockV1130 = window._admAltClsBlockFilterV1098 || "ALL";
+    const old = document.getElementById("admAltClsBulkEmailModalV1130");
+    if (old) old.remove();
+
+    const allPending = getPendingAltSchoolsV1130("ALL");
+    const blocks = Array.from(new Set(allPending.map(p => p.block))).sort();
+    const blkOpts = [`<option value="ALL">அனைத்து வட்டாரங்களும் (${allPending.length} நிலுவை)</option>`]
+      .concat(blocks.map(b => {
+        const cnt = allPending.filter(p => p.block === b).length;
+        const lbl = typeof window.formatBlockBilingualV1104 === "function" ? window.formatBlockBilingualV1104(b) : b;
+        return `<option value="${esc30(b)}" ${window._altClsBulkEmailBlockV1130 === b ? "selected" : ""}>${esc30(lbl)} (${cnt})</option>`;
+      })).join("");
+
+    const defaultSubject = "அவசரம்: போதிய வகுப்பறைகள் இல்லாமல் மாற்று ஏற்பாட்டில் வகுப்புகள் நடைபெறும் விவரம் உடனடியாகப் பதிவு செய்ய அறிவுறுத்தல் – CEO சிவகங்கை";
+    const defaultBody = `அன்புள்ள தலைமையாசிரியர் அவர்களுக்கு,\n\nசிவகங்கை மாவட்ட அரசு உயர்நிலை மற்றும் மேல்நிலைப்பள்ளிகளில் போதிய வகுப்பறைகள் இல்லாமல் மாற்று ஏற்பாட்டில் (மரத்தடி / வராந்தா / கூட்டு வகுப்பு / சமுதாயக் கூடம் முதலியன) வகுப்புகள் நடைபெறும் விவரங்களை https://portal.ceosvg.in இணையதளத்தில் உடனடியாகப் பதிவு செய்ய அறிவுறுத்தப்படுகிறது.\n\nதங்கள் பள்ளி இதுவரை இவ்விவரத்தைப் பதிவு செய்யாமல் நிலுவையில் உள்ளது. மாற்று ஏற்பாடு இல்லாத பள்ளிகளும் '0' (இல்லை) எனப் பதிவு செய்து உடனடியாகச் சமர்ப்பிக்குமாறு கேட்டுக்கொள்ளப்படுகிறது.\n\nஇணையதள முகவரி: https://portal.ceosvg.in\n\nஇப்படிக்கு,\nமுதன்மைக் கல்வி அலுவலர்,\nசிவகங்கை மாவட்டம்.`;
+
+    const ov = document.createElement("div");
+    ov.id = "admAltClsBulkEmailModalV1130";
+    ov.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.78);z-index:100001;display:flex;align-items:center;justify-content:center;padding:12px;";
+    ov.innerHTML = `
+      <div style="background:#fff;width:100%;max-width:960px;max-height:92vh;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.45);border-top:5px solid #dc2626;">
+        <div style="background:linear-gradient(135deg,#991b1b,#dc2626);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:1.02rem;font-weight:900;">📧 மாற்று ஏற்பாட்டு வகுப்பறைகள் — பதிவு செய்யாத பள்ளிகளுக்கு Bulk Email அனுப்புதல்</div>
+            <div style="font-size:0.75rem;opacity:0.93;">நிலுவையில் உள்ள அரசுப்பள்ளிகளின் பதிவு செய்யப்பட்ட மின்னஞ்சல்களுக்கு ஒரே கிளிக்கில் நினைவூட்டல் மின்னஞ்சல் அனுப்பலாம்.</div>
+          </div>
+          <button type="button" onclick="document.getElementById('admAltClsBulkEmailModalV1130').remove()" style="background:rgba(255,255,255,0.22);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-weight:900;cursor:pointer;">✕ Close</button>
+        </div>
+        <div style="padding:14px 16px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:12px;">
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fef2f2;border:1.5px solid #fecaca;border-radius:10px;padding:10px 12px;">
+            <label style="font-size:0.8rem;font-weight:900;color:#991b1b;">வட்டாரம் (Block):</label>
+            <select id="altClsBulkBlkSelV1130" onchange="window._altClsBulkEmailBlockV1130=this.value; window.renderAltClsBulkEmailListV1130();" style="padding:6px 10px;border:1.5px solid #fca5a5;border-radius:8px;font-weight:800;font-size:0.8rem;">${blkOpts}</select>
+            <div id="altClsBulkCountsBadgeV1130" style="font-size:0.8rem;font-weight:800;color:#0f294a;margin-left:auto;"></div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr;gap:8px;">
+            <div>
+              <label style="font-size:0.78rem;font-weight:900;color:#0f294a;">மின்னஞ்சல் தலைப்பு (Subject) *</label>
+              <input type="text" id="altClsBulkSubjV1130" value="${esc30(defaultSubject)}" style="width:100%;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-weight:800;font-size:0.82rem;margin-top:3px;">
+            </div>
+            <div>
+              <label style="font-size:0.78rem;font-weight:900;color:#0f294a;">மின்னஞ்சல் செய்தி (Message Body) *</label>
+              <textarea id="altClsBulkBodyV1130" rows="5" style="width:100%;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.81rem;line-height:1.45;margin-top:3px;">${esc30(defaultBody)}</textarea>
+            </div>
+          </div>
+
+          <div id="altClsBulkRecipientsWrapV1130"></div>
+          <div id="altClsBulkSendProgressV1130" style="display:none;padding:10px 12px;border-radius:8px;font-size:0.82rem;font-weight:800;"></div>
+        </div>
+        <div style="padding:10px 16px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" onclick="window.copyAltClsPendingEmailsV1130()" class="btn btn-outline btn-sm" style="font-weight:800;border-color:#0284c7;color:#0369a1;background:#f0f9ff;">📋 அனைத்து Email Copy</button>
+            <button type="button" onclick="window.openAltClsPendingGmailBccV1130()" class="btn btn-outline btn-sm" style="font-weight:800;border-color:#ea580c;color:#c2410c;background:#fff7ed;">✉️ Gmail BCC-இல் திற</button>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" onclick="document.getElementById('admAltClsBulkEmailModalV1130').remove()" class="btn btn-outline btn-sm" style="font-weight:800;">✕ Close</button>
+            <button type="button" id="altClsBulkSendNowBtnV1130" onclick="window.executeAltClsPendingBulkEmailV1130()" class="btn btn-primary btn-sm" style="font-weight:900;background:#dc2626;border-color:#b91c1c;">🚀 தேர்ந்தெடுத்த பள்ளிகளுக்கு Bulk Email அனுப்புக</button>
+          </div>
+        </div>
+      </div>`;
+    document.body.appendChild(ov);
+    window.renderAltClsBulkEmailListV1130();
+  };
+
+  window.renderAltClsBulkEmailListV1130 = function() {
+    const wrap = document.getElementById("altClsBulkRecipientsWrapV1130");
+    const badge = document.getElementById("altClsBulkCountsBadgeV1130");
+    const sendBtn = document.getElementById("altClsBulkSendNowBtnV1130");
+    if (!wrap) return;
+
+    const rows = getPendingAltSchoolsV1130(window._altClsBulkEmailBlockV1130);
+    const withEm = rows.filter(r => r.hasEmail);
+    const noEm = rows.filter(r => !r.hasEmail);
+
+    if (badge) {
+      badge.innerHTML = `மொத்த நிலுவை: <strong style="color:#dc2626;">${rows.length}</strong> &nbsp;|&nbsp; Email உள்ளவை: <strong style="color:#15803d;">${withEm.length}</strong> &nbsp;|&nbsp; Email இல்லாதவை: <strong style="color:#d97706;">${noEm.length}</strong>`;
+    }
+    if (sendBtn) sendBtn.disabled = withEm.length === 0;
+
+    if (!rows.length) {
+      wrap.innerHTML = `<div style="padding:18px;text-align:center;background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;color:#15803d;font-weight:900;">🎉 இந்தப் பிரிவில் உள்ள அனைத்து அரசுப்பள்ளிகளும் மாற்று ஏற்பாட்டு வகுப்பறை விவரங்களைப் பதிவு செய்துவிட்டன!</div>`;
+      return;
+    }
+
+    const withEmRows = withEm.map((r, i) => `
+      <tr style="border-bottom:1px solid #e2e8f0;">
+        <td style="padding:5px 6px;text-align:center;"><input type="checkbox" class="altClsEmailChkV1130" value="${esc30(r.email)}" data-uno="${esc30(r.uNo)}" checked></td>
+        <td style="padding:5px 6px;text-align:center;font-weight:800;color:#64748b;">${i + 1}</td>
+        <td style="padding:5px 6px;font-weight:700;">${esc30(typeof window.getBlockTamilNameV1104 === "function" ? window.getBlockTamilNameV1104(r.block) : r.block)}</td>
+        <td style="padding:5px 6px;font-weight:800;color:#0f294a;">[U.${esc30(r.uNo)}] ${esc30(r.nameTa)}</td>
+        <td style="padding:5px 6px;font-weight:700;color:#0369a1;">${esc30(r.email)}</td>
+      </tr>`).join("");
+
+    const noEmHtml = noEm.length ? `
+      <div style="margin-top:10px;background:#fffbeb;border:1.5px solid #fcd34d;border-radius:8px;padding:8px 12px;">
+        <div style="font-size:0.78rem;font-weight:900;color:#92400e;margin-bottom:4px;">⚠️ மின்னஞ்சல் பதிவு இல்லாத நிலுவைப் பள்ளிகள் (${noEm.length}) — தொலைபேசியில் தொடர்பு கொள்ளவும்:</div>
+        <div style="font-size:0.74rem;color:#78350f;line-height:1.5;">
+          ${noEm.map(r => `• <strong>[U.${esc30(r.uNo)}]</strong> ${esc30(r.nameTa)} (${esc30(r.block)}) — 📞 ${esc30(r.mobile)}`).join("<br>")}
+        </div>
+      </div>` : "";
+
+    wrap.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <div style="font-size:0.8rem;font-weight:900;color:#15803d;">✅ மின்னஞ்சல் அனுப்பத் தயாராக உள்ள நிலுவைப் பள்ளிகள் (${withEm.length})</div>
+        <div style="display:flex;gap:8px;font-size:0.74rem;font-weight:800;">
+          <a href="javascript:void(0)" onclick="document.querySelectorAll('.altClsEmailChkV1130').forEach(c=>c.checked=true)" style="color:#0284c7;">அனைத்தும் தேர்வு</a> |
+          <a href="javascript:void(0)" onclick="document.querySelectorAll('.altClsEmailChkV1130').forEach(c=>c.checked=false)" style="color:#dc2626;">தேர்வு நீக்கு</a>
+        </div>
+      </div>
+      <div style="max-height:240px;overflow:auto;border:1.5px solid #cbd5e1;border-radius:8px;">
+        <table style="width:100%;border-collapse:collapse;font-size:0.76rem;">
+          <thead style="position:sticky;top:0;background:#1e293b;color:#fff;">
+            <tr><th style="padding:6px;width:32px;">✓</th><th style="padding:6px;width:38px;">#</th><th style="padding:6px;text-align:left;">வட்டாரம்</th><th style="padding:6px;text-align:left;">பள்ளியின் பெயர்</th><th style="padding:6px;text-align:left;">மின்னஞ்சல் (Email)</th></tr>
+          </thead>
+          <tbody>${withEmRows || '<tr><td colspan="5" style="padding:12px;text-align:center;color:#64748b;">மின்னஞ்சல் உள்ள நிலுவைப் பள்ளிகள் இல்லை.</td></tr>'}</tbody>
+        </table>
+      </div>
+      ${noEmHtml}`;
+  };
+
+  function getSelectedAltClsEmailsV1130() {
+    return Array.from(new Set(
+      Array.from(document.querySelectorAll(".altClsEmailChkV1130:checked"))
+        .map(c => String(c.value || "").trim())
+        .filter(Boolean)
+    ));
+  }
+
+  window.copyAltClsPendingEmailsV1130 = function() {
+    const emails = getSelectedAltClsEmailsV1130();
+    if (!emails.length) return alert("தேர்ந்தெடுக்கப்பட்ட மின்னஞ்சல்கள் இல்லை.");
+    const txt = emails.join(", ");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => {
+        if (typeof showToast === "function") showToast(`📋 ${emails.length} மின்னஞ்சல் முகவரிகள் Copy செய்யப்பட்டன!`, "#0284c7");
+      });
+    } else {
+      prompt("மின்னஞ்சல் முகவரிகளை Copy செய்யவும்:", txt);
+    }
+  };
+
+  window.openAltClsPendingGmailBccV1130 = function() {
+    const emails = getSelectedAltClsEmailsV1130();
+    if (!emails.length) return alert("தேர்ந்தெடுக்கப்பட்ட மின்னஞ்சல்கள் இல்லை.");
+    const subj = (document.getElementById("altClsBulkSubjV1130")?.value || "").trim();
+    const body = (document.getElementById("altClsBulkBodyV1130")?.value || "").trim();
+    const url = `https://mail.google.com/mail/?view=cm&fs=1&bcc=${encodeURIComponent(emails.join(","))}&su=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+    window.open(url, "_blank");
+  };
+
+  window.executeAltClsPendingBulkEmailV1130 = async function() {
+    const emails = getSelectedAltClsEmailsV1130();
+    const subj = (document.getElementById("altClsBulkSubjV1130")?.value || "").trim();
+    const body = (document.getElementById("altClsBulkBodyV1130")?.value || "").trim();
+    if (!emails.length) return alert("குறைந்தது ஒரு பள்ளியையாவது தேர்ந்தெடுக்கவும்.");
+    if (!subj || !body) return alert("மின்னஞ்சல் தலைப்பு மற்றும் செய்தியை உள்ளிடவும்.");
+    if (!confirm(`தேர்ந்தெடுக்கப்பட்ட ${emails.length} நிலுவைப் பள்ளிகளின் மின்னஞ்சல்களுக்கு நினைவூட்டல் அனுப்பவா?`)) return;
+
+    const btn = document.getElementById("altClsBulkSendNowBtnV1130");
+    const prog = document.getElementById("altClsBulkSendProgressV1130");
+    if (btn) btn.disabled = true;
+    if (prog) {
+      prog.style.display = "block";
+      prog.style.background = "#eff6ff";
+      prog.style.border = "1.5px solid #93c5fd";
+      prog.style.color = "#1e40af";
+    }
+
+    const batchSize = 25;
+    const totalBatches = Math.ceil(emails.length / batchSize);
+    let sentCount = 0;
+    let failedBatches = 0;
+
+    for (let b = 0; b < totalBatches; b++) {
+      const chunk = emails.slice(b * batchSize, (b + 1) * batchSize);
+      if (prog) prog.textContent = `📡 தொகுப்பு ${b + 1} / ${totalBatches} (${chunk.length} பள்ளிகள்) அனுப்பப்படுகிறது...`;
+      try {
+        if (typeof sendToAppsScript !== "function") throw new Error("Apps Script இணைப்பு கிடைக்கவில்லை.");
+        await sendToAppsScript({
+          action: "send_circular_emails",
+          circular: {
+            id: "ALT-REM-" + Date.now(),
+            category: "மாற்று ஏற்பாட்டு வகுப்பறைகள் – அவசர நினைவூட்டல்",
+            headline: subj,
+            desc: body,
+            link: "https://portal.ceosvg.in",
+            createdAt: new Date().toLocaleString("en-IN")
+          },
+          recipients: chunk
+        });
+        sentCount += chunk.length;
+      } catch (e) {
+        failedBatches++;
+      }
+      if (b < totalBatches - 1) await new Promise(r => setTimeout(r, 700));
+    }
+
+    if (btn) btn.disabled = false;
+    if (prog) {
+      if (failedBatches === 0) {
+        prog.style.background = "#f0fdf4";
+        prog.style.border = "1.5px solid #86efac";
+        prog.style.color = "#15803d";
+        prog.textContent = `✅ மொத்தம் ${sentCount} நிலுவைப் பள்ளிகளின் மின்னஞ்சல்களுக்கு நினைவூட்டல் வெற்றிகரமாக அனுப்பப்பட்டது!`;
+        if (typeof showToast === "function") showToast(`✅ ${sentCount} நிலுவைப் பள்ளிகளுக்கு Bulk Email அனுப்பப்பட்டது!`, "#15803d");
+      } else {
+        prog.style.background = "#fef2f2";
+        prog.style.border = "1.5px solid #fca5a5";
+        prog.style.color = "#991b1b";
+        prog.textContent = `⚠️ ${sentCount} பள்ளிகளுக்கு அனுப்பப்பட்டது; ${failedBatches} தொகுப்பில் தாமதம்/பிழை. தேவைப்பட்டால் 'Gmail BCC-இல் திற' பொத்தானைப் பயன்படுத்தலாம்.`;
+      }
     }
   };
 })();
