@@ -6815,7 +6815,7 @@ if (blk && s.block !== blk) return false;
 if (asm && s.assembly !== asm) return false;
 if (lvl && s.level !== lvl) return false;
 if (q) {
-const hay = `${s.uNo} ${s.udiseNo} ${s.dgeNo} ${s.centre10 || ""} ${s.centre12 || ""} ${s.nameTa} ${s.nameEn} ${s.block} ${s.assembly} ${s.hmName} ${s.hmTa} ${s.mobile}`.toLowerCase();
+const hay = `${s.uNo} ${s.udiseNo} ${s.dgeNo} ${s.centre10 || ""} ${s.centre12 || ""} ${s.nameTa} ${s.nameEn} ${s.block} ${s.assembly} ${s.hmName} ${s.hmTa} ${s.mobile} ${s.address || ""} ${s.pincode || ""}`.toLowerCase();
 if (!hay.includes(q)) return false;
 }
 return true;
@@ -6844,6 +6844,7 @@ tbody.innerHTML = list.map((s, idx) => `
         <td>
           <div style="font-weight:800; color:#0f294a;">${escapeHtmlAttr(s.nameTa)}</div>
           <div style="font-size:0.76rem; color:#475569;">${s.nameEn}</div>
+          ${(s.address || s.pincode || (s.latitude && s.longitude)) ? `<div style="font-size:0.71rem; color:#0f766e; margin-top:3px; line-height:1.35;">${s.address ? `<span>🏫 ${escapeHtmlAttr(s.address)}</span>` : ""}${s.pincode ? ` <span style="background:#fef3c7; color:#92400e; padding:0 5px; border-radius:4px; font-weight:800;">📮 ${escapeHtmlAttr(s.pincode)}</span>` : ""}${(s.latitude && s.longitude) ? ` <a href="https://www.google.com/maps?q=${encodeURIComponent(s.latitude + ',' + s.longitude)}" target="_blank" rel="noopener" style="display:inline-block; background:#e0f2fe; color:#0369a1; padding:0 6px; border-radius:4px; font-weight:800; text-decoration:none;">📍 ${Number(s.latitude).toFixed(5)}, ${Number(s.longitude).toFixed(5)}</a>` : ""}</div>` : ""}
         </td>
         <td style="font-size:0.8rem;">
           <strong>${s.block}</strong><br>
@@ -6962,10 +6963,14 @@ document.getElementById("admAddMgmt3").value = s.mgmt3 || "";
 document.getElementById("admAddHmEn").value = s.hmName || "";
 document.getElementById("admAddHmTa").value = s.hmTa || "";
 document.getElementById("admAddMobile").value = s.mobile || "";
+if (document.getElementById("admAddLat")) document.getElementById("admAddLat").value = s.latitude != null ? String(s.latitude) : "";
+if (document.getElementById("admAddLng")) document.getElementById("admAddLng").value = s.longitude != null ? String(s.longitude) : "";
+if (document.getElementById("admAddPincode")) document.getElementById("admAddPincode").value = s.pincode || "";
+if (document.getElementById("admAddAddress")) document.getElementById("admAddAddress").value = s.address || "";
 }
 function clearAdminAddSchoolForm() {
 document.getElementById("admSchoolFormHeading").textContent = "🏫 புதிய பள்ளி விவரங்களை உள்ளிடவும் (Add / Update School in Master List)";
-["admAddUNo", "admAddUdise", "admAddDge", "admAddNameTa", "admAddNameEn", "admAddEstDate", "admAddHssUpgradedDate", "admAddHssGoDetails", "admAddCentre10", "admAddCentre12", "admAddHmEn", "admAddHmTa", "admAddMobile"].forEach(id => {
+["admAddUNo", "admAddUdise", "admAddDge", "admAddNameTa", "admAddNameEn", "admAddEstDate", "admAddHssUpgradedDate", "admAddHssGoDetails", "admAddCentre10", "admAddCentre12", "admAddHmEn", "admAddHmTa", "admAddMobile", "admAddLat", "admAddLng", "admAddPincode", "admAddAddress"].forEach(id => {
 const el = document.getElementById(id);
 if (el) el.value = "";
 });
@@ -6995,6 +7000,10 @@ mgmt3: document.getElementById("admAddMgmt3").value,
 hmName: document.getElementById("admAddHmEn").value.trim(),
 hmTa: document.getElementById("admAddHmTa").value.trim(),
 mobile: document.getElementById("admAddMobile").value.trim(),
+latitude: (document.getElementById("admAddLat") ? document.getElementById("admAddLat").value.trim() : ""),
+longitude: (document.getElementById("admAddLng") ? document.getElementById("admAddLng").value.trim() : ""),
+pincode: (document.getElementById("admAddPincode") ? document.getElementById("admAddPincode").value.trim() : ""),
+address: (document.getElementById("admAddAddress") ? document.getElementById("admAddAddress").value.trim() : ""),
 adminEditedV1: true,
 updatedAt: Date.now()
 };
@@ -8914,14 +8923,18 @@ if (paneBox) paneBox.innerHTML = htmlList;
 }
 function exportFilteredSchoolsCsv() {
 const list = getFilteredAdminSchools();
-const headers = ["SN", "U.NO", "UDISE", "DGE NO", "Block", "Assembly", "School Name (English)", "பள்ளியின் பெயர் (தமிழ்)", "MANAGEMENT_1", "MANAGEMENT_2", "MANAGEMENT_3", "Level", "10th Centre No", "12th Centre No", "Headmaster Name", "Mobile"];
+const headers = ["SN", "U.NO", "UDISE", "DGE NO", "Block", "Assembly", "School Name (English)", "பள்ளியின் பெயர் (தமிழ்)", "MANAGEMENT_1", "MANAGEMENT_2", "MANAGEMENT_3", "Level", "10th Centre No", "12th Centre No", "Headmaster Name", "Mobile", "Latitude", "Longitude", "School Address", "Pincode"];
 const rows = list.map(s => [
 s.sn, s.uNo, s.udiseNo, s.dgeNo, s.block, s.assembly,
 `"${(s.nameEn || "").replace(/"/g, '""')}"`,
 `"${(s.nameTa || "").replace(/"/g, '""')}"`,
 s.mgmt1, s.mgmt2, s.mgmt3, s.level, s.centre10 || "", s.centre12 || "",
 `"${(s.hmTa || s.hmName || "").replace(/"/g, '""')}"`,
-s.mobile
+s.mobile,
+s.latitude != null ? s.latitude : "",
+s.longitude != null ? s.longitude : "",
+`"${(s.address || "").replace(/"/g, '""')}"`,
+s.pincode || ""
 ].join(","));
 const csvContent = "\uFEFF" + headers.join(",") + "\n" + rows.join("\n");
 const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });

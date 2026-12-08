@@ -7309,3 +7309,281 @@
     if (btn) btn.disabled = false;
   };
 })();
+
+
+/* ============================================================================
+ * CEOSVG v11.30: SCHOOL MASTER LOCATION EXCEL UPLOADER (25-SCHOOL-LOCATE.xlsx)
+ * - Auto-detects TN EMIS School Location Details header row (UDISE_Code,
+ *   Latitute/Latitude, Longitude, Address, optional Pincode)
+ * - Cleans literal \n / Null, auto-extracts 6-digit TN Pincode (6xxxxx)
+ * - Matches strictly against Portal masterSchools (309 schools) by UDISE/U.No
+ * - Saves to masterSchools + localStorage + Cloudflare D1
+ *   (ceosvg_live/stores/CEOSVG_SCHOOL_LOCATIONS_V1) & auto-hydrates on load
+ * ============================================================================ */
+(function initCeosvgSchoolLocationUploadV1130() {
+  const LOC_CLOUD_PATH = "ceosvg_live/stores/CEOSVG_SCHOOL_LOCATIONS_V1";
+  const LOC_LOCAL_KEY = "CEOSVG_SCHOOL_LOCATIONS_V1";
+  window._ceosvgSchoolLocDraftV1130 = null;
+
+  function esc30(v) {
+    return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function cleanAddrAndPinV1130(rawAddr, rawPin) {
+    let addr = String(rawAddr == null ? "" : rawAddr).trim();
+    if (!addr || /^(null|nil|n\/a|-|none)$/i.test(addr)) addr = "";
+    if (addr) {
+      addr = addr.replace(/\\n|\r\n|\n/g, ", ").replace(/\\/g, ", ").replace(/\s*,\s*,+/g, ", ").replace(/^[\s,]+|[\s,]+$/g, "");
+    }
+    let pin = String(rawPin == null ? "" : rawPin).replace(/\D/g, "").trim();
+    if (pin.length !== 6) {
+      const m = addr.match(/\b(6\d{5})\b/);
+      pin = m ? m[1] : "";
+    }
+    return { addr, pin };
+  }
+
+  function applyLocationMapToMasterSchoolsV1130(locMap) {
+    if (!locMap || typeof locMap !== "object") return 0;
+    const list = (typeof masterSchools !== "undefined" && Array.isArray(masterSchools)) ? masterSchools : [];
+    let applied = 0;
+    list.forEach(s => {
+      if (!s || !s.uNo) return;
+      const rec = locMap[String(s.uNo).trim()] || locMap[String(s.udiseNo || "").replace(/\D/g, "")];
+      if (!rec) return;
+      if (rec.lat !== undefined && rec.lat !== "") s.latitude = rec.lat;
+      if (rec.lng !== undefined && rec.lng !== "") s.longitude = rec.lng;
+      if (rec.address !== undefined && rec.address !== "") s.address = rec.address;
+      if (rec.pincode !== undefined && rec.pincode !== "") s.pincode = rec.pincode;
+      applied++;
+    });
+    return applied;
+  }
+
+  window.openAdminSchoolLocationUploadModalV1130 = function() {
+    let modal = document.getElementById("admSchoolLocUploadModalV1130");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "admSchoolLocUploadModalV1130";
+      modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.74);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;";
+      modal.innerHTML = `
+        <div style="background:#fff;width:100%;max-width:960px;max-height:92vh;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.4);">
+          <div style="background:linear-gradient(135deg,#0f766e,#0284c7);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-size:1.02rem;font-weight:900;">📍 School Master — பள்ளி இருப்பிடம் &amp; முகவரி Excel பதிவேற்றம் (Lat / Lng / Address / Pincode)</div>
+              <div style="font-size:0.75rem;opacity:0.93;">TN EMIS <code>25-SCHOOL-LOCATE.xlsx</code> கோப்பைப் பதிவேற்றினால் போர்டலில் உள்ள 309 பள்ளிகளின் UDISE எண் மூலம் Latitude, Longitude, Address &amp; Pincode தானாக இணைக்கப்படும்.</div>
+            </div>
+            <button type="button" onclick="document.getElementById('admSchoolLocUploadModalV1130').style.display='none'" style="background:rgba(255,255,255,0.22);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-weight:900;cursor:pointer;">✕ Close</button>
+          </div>
+          <div style="padding:14px 16px;overflow-y:auto;flex:1;">
+            <div style="border:2px dashed #0f766e;background:#f0fdfa;border-radius:12px;padding:14px;text-align:center;">
+              <div style="font-weight:900;color:#115e59;margin-bottom:6px;">📂 EMIS School Location Excel (.xlsx / .xls / .csv) கோப்பைத் தேர்ந்தெடுக்கவும்</div>
+              <div style="font-size:0.76rem;color:#0f766e;margin-bottom:8px;">எ.கா: <code>25-SCHOOL-LOCATE.xlsx</code> (Columns: UDISE_Code, Latitute/Latitude, Longitude, Address)</div>
+              <input type="file" id="admSchoolLocFileInputV1130" accept=".xlsx,.xls,.csv" onchange="window.handleAdminSchoolLocationFileSelectV1130(this)" style="font-size:0.84rem;font-weight:700;padding:6px;background:#fff;border:1px solid #5eead4;border-radius:8px;">
+            </div>
+            <div id="admSchoolLocPreviewAreaV1130" style="margin-top:12px;"></div>
+          </div>
+          <div style="padding:10px 16px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div id="admSchoolLocStatusMsgV1130" style="font-size:0.78rem;font-weight:800;color:#0f766e;">தயார் நிலை</div>
+            <div style="display:flex;gap:8px;">
+              <button type="button" onclick="document.getElementById('admSchoolLocUploadModalV1130').style.display='none'" class="btn btn-outline btn-sm" style="font-weight:800;">✕ Close</button>
+              <button type="button" id="admSchoolLocSaveBtnV1130" disabled onclick="window.saveAdminSchoolLocationsToD1V1130()" class="btn btn-primary btn-sm" style="font-weight:900;background:#0f766e;border-color:#0f766e;">💾 Save &amp; Sync to School Master (D1)</button>
+            </div>
+          </div>
+        </div>`;
+      document.body.appendChild(modal);
+    }
+    window._ceosvgSchoolLocDraftV1130 = null;
+    const inp = document.getElementById("admSchoolLocFileInputV1130"); if (inp) inp.value = "";
+    const prev = document.getElementById("admSchoolLocPreviewAreaV1130"); if (prev) prev.innerHTML = "";
+    const btn = document.getElementById("admSchoolLocSaveBtnV1130"); if (btn) btn.disabled = true;
+    const st = document.getElementById("admSchoolLocStatusMsgV1130"); if (st) st.textContent = "தயார் நிலை — Excel கோப்பைத் தேர்ந்தெடுக்கவும்";
+    modal.style.display = "flex";
+  };
+
+  window.handleAdminSchoolLocationFileSelectV1130 = async function(input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    const prev = document.getElementById("admSchoolLocPreviewAreaV1130");
+    const st = document.getElementById("admSchoolLocStatusMsgV1130");
+    const btn = document.getElementById("admSchoolLocSaveBtnV1130");
+    if (st) st.textContent = "⏳ Excel கோப்பு படிக்கப்படுகிறது...";
+    try {
+      if (typeof XLSX === "undefined") throw new Error("XLSX நூலகம் கிடைக்கவில்லை.");
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: "array" });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+
+      let headerIdx = -1, colUdise = -1, colUNo = -1, colLat = -1, colLng = -1, colAddr = -1, colPin = -1;
+      for (let i = 0; i < Math.min(15, rows.length); i++) {
+        const r = (rows[i] || []).map(x => String(x || "").replace(/\s+/g, " ").trim().toUpperCase());
+        const cUd = r.findIndex(h => h.includes("UDISE"));
+        const cLa = r.findIndex(h => h.includes("LATIT"));
+        const cLn = r.findIndex(h => h.includes("LONGIT"));
+        const cAd = r.findIndex(h => h === "ADDRESS" || h.includes("SCHOOL ADDRESS") || h.includes("ADDRESS"));
+        if ((cUd >= 0 || cLa >= 0) && (cLa >= 0 || cAd >= 0)) {
+          headerIdx = i;
+          colUdise = cUd;
+          colUNo = r.findIndex(h => h === "U.NO" || h === "UNO" || h === "UN.NO");
+          colLat = cLa;
+          colLng = cLn;
+          colAddr = cAd;
+          colPin = r.findIndex(h => h.includes("PINCODE") || h === "PIN");
+          break;
+        }
+      }
+      if (headerIdx < 0) throw new Error("UDISE_Code / Latitute / Longitude / Address தலைப்பு வரிசை கண்டறியப்படவில்லை.");
+
+      const msList = (typeof masterSchools !== "undefined" && Array.isArray(masterSchools)) ? masterSchools : [];
+      const byUdise = {}, byUNo = {};
+      msList.forEach(s => {
+        if (!s) return;
+        const ud = String(s.udiseNo || "").replace(/\D/g, "");
+        if (ud) byUdise[ud] = s;
+        if (s.uNo != null) byUNo[String(s.uNo).trim()] = s;
+      });
+
+      const locMap = {};
+      const matchedPreview = [];
+      let withLat = 0, withAddr = 0, withPin = 0;
+
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const row = rows[i] || [];
+        const ud = colUdise >= 0 ? String(row[colUdise] || "").replace(/\D/g, "") : "";
+        const un = colUNo >= 0 ? String(row[colUNo] || "").replace(/\D/g, "") : "";
+        const sch = (ud && byUdise[ud]) || (un && byUNo[un]) || null;
+        if (!sch) continue;
+
+        const rawLat = colLat >= 0 ? String(row[colLat] || "").trim() : "";
+        const rawLng = colLng >= 0 ? String(row[colLng] || "").trim() : "";
+        const latNum = parseFloat(rawLat), lngNum = parseFloat(rawLng);
+        const latStr = Number.isFinite(latNum) && latNum !== 0 ? String(latNum) : "";
+        const lngStr = Number.isFinite(lngNum) && lngNum !== 0 ? String(lngNum) : "";
+        const { addr, pin } = cleanAddrAndPinV1130(colAddr >= 0 ? row[colAddr] : "", colPin >= 0 ? row[colPin] : "");
+
+        if (latStr && lngStr) withLat++;
+        if (addr) withAddr++;
+        if (pin) withPin++;
+
+        locMap[String(sch.uNo).trim()] = {
+          uNo: String(sch.uNo).trim(),
+          udiseNo: String(sch.udiseNo || ud),
+          lat: latStr,
+          lng: lngStr,
+          address: addr,
+          pincode: pin
+        };
+        if (matchedPreview.length < 25) {
+          matchedPreview.push({ uNo: sch.uNo, udiseNo: sch.udiseNo, nameTa: sch.nameTa || sch.nameEn, lat: latStr, lng: lngStr, address: addr, pincode: pin });
+        }
+      }
+
+      const matchedCount = Object.keys(locMap).length;
+      if (matchedCount === 0) throw new Error("போர்டல் பள்ளிகளுடன் பொருந்தும் UDISE பதிவுகள் எதுவும் இல்லை.");
+
+      window._ceosvgSchoolLocDraftV1130 = {
+        sourceFile: file.name,
+        updatedAt: new Date().toISOString(),
+        matchedCount,
+        locMap
+      };
+
+      const sampleRows = matchedPreview.map((x, idx) => `<tr>
+        <td style="text-align:center;">${idx + 1}</td>
+        <td style="text-align:center;font-weight:900;color:#c2410c;">${esc30(x.uNo)}</td>
+        <td style="font-family:monospace;font-size:0.72rem;">${esc30(x.udiseNo)}</td>
+        <td><strong>${esc30(x.nameTa)}</strong></td>
+        <td style="font-size:0.72rem;white-space:nowrap;">${x.lat && x.lng ? `<a href="https://www.google.com/maps?q=${encodeURIComponent(x.lat + ',' + x.lng)}" target="_blank" style="color:#0369a1;font-weight:800;text-decoration:none;">📍 ${Number(x.lat).toFixed(5)}, ${Number(x.lng).toFixed(5)}</a>` : "-"}</td>
+        <td style="font-size:0.72rem;">${esc30(x.address || "-")}</td>
+        <td style="text-align:center;font-weight:900;color:#92400e;">${esc30(x.pincode || "-")}</td>
+      </tr>`).join("");
+
+      if (prev) {
+        prev.innerHTML = `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:10px;">
+            <div style="background:#f0fdf4;border:1.5px solid #22c55e;border-radius:10px;padding:8px;text-align:center;"><div style="font-size:0.72rem;font-weight:800;color:#15803d;">பொருந்திய பள்ளிகள்</div><div style="font-size:1.3rem;font-weight:900;color:#14532d;">${matchedCount} / ${msList.length}</div></div>
+            <div style="background:#eff6ff;border:1.5px solid #3b82f6;border-radius:10px;padding:8px;text-align:center;"><div style="font-size:0.72rem;font-weight:800;color:#1d4ed8;">Lat / Lng உள்ளவை</div><div style="font-size:1.3rem;font-weight:900;color:#1e3a8a;">${withLat}</div></div>
+            <div style="background:#f0fdfa;border:1.5px solid #14b8a6;border-radius:10px;padding:8px;text-align:center;"><div style="font-size:0.72rem;font-weight:800;color:#0f766e;">முகவரி (Address)</div><div style="font-size:1.3rem;font-weight:900;color:#115e59;">${withAddr}</div></div>
+            <div style="background:#fffbeb;border:1.5px solid #f59e0b;border-radius:10px;padding:8px;text-align:center;"><div style="font-size:0.72rem;font-weight:800;color:#b45309;">Pincode பிரித்தெடுப்பு</div><div style="font-size:1.3rem;font-weight:900;color:#78350f;">${withPin}</div></div>
+          </div>
+          <div style="max-height:300px;overflow:auto;border:1px solid #cbd5e1;border-radius:8px;">
+            <table style="width:100%;border-collapse:collapse;font-size:0.75rem;">
+              <thead style="position:sticky;top:0;background:#0f766e;color:#fff;">
+                <tr><th style="padding:6px;">#</th><th style="padding:6px;">U.No</th><th style="padding:6px;">UDISE</th><th style="padding:6px;text-align:left;">பள்ளிப் பெயர்</th><th style="padding:6px;">Lat, Lng</th><th style="padding:6px;text-align:left;">Address</th><th style="padding:6px;">Pincode</th></tr>
+              </thead>
+              <tbody>${sampleRows}</tbody>
+            </table>
+          </div>
+          ${matchedCount > 25 ? `<div style="font-size:0.72rem;color:#64748b;margin-top:4px;text-align:right;">முதல் 25 பள்ளிகள் காட்டப்பட்டுள்ளன (மொத்தம் ${matchedCount} பள்ளிகள்).</div>` : ""}`;
+      }
+      if (btn) btn.disabled = false;
+      if (st) st.textContent = `✅ ${matchedCount} / ${msList.length} பள்ளிகள் பொருந்தின! Save & Sync கிளிக் செய்யவும்.`;
+    } catch (err) {
+      if (prev) prev.innerHTML = `<div style="background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;padding:10px;border-radius:8px;font-weight:800;">⚠️ பிழை: ${esc30(err.message || err)}</div>`;
+      if (st) st.textContent = "❌ கோப்பைப் படிப்பதில் பிழை";
+    }
+  };
+
+  window.saveAdminSchoolLocationsToD1V1130 = async function() {
+    const draft = window._ceosvgSchoolLocDraftV1130;
+    if (!draft || !draft.locMap) return;
+    const btn = document.getElementById("admSchoolLocSaveBtnV1130");
+    const st = document.getElementById("admSchoolLocStatusMsgV1130");
+    if (btn) btn.disabled = true;
+    if (st) st.textContent = "☁️ School Master & Cloudflare D1-இல் சேமிக்கப்படுகிறது...";
+
+    const applied = applyLocationMapToMasterSchoolsV1130(draft.locMap);
+    try { localStorage.setItem(LOC_LOCAL_KEY, JSON.stringify(draft)); } catch (e) {}
+    if (typeof safeSetStorage === "function" && typeof masterSchools !== "undefined") {
+      safeSetStorage("CEOSVG_MASTER_SCHOOLS", masterSchools);
+    }
+
+    let ok = false;
+    try {
+      if (typeof buildFirebaseEndpoint === "function") {
+        const r = await fetch(buildFirebaseEndpoint(LOC_CLOUD_PATH), {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draft)
+        });
+        ok = Boolean(r && r.ok);
+      }
+    } catch (e) {}
+
+    if (typeof renderAdminDirectoryTable === "function") renderAdminDirectoryTable();
+    if (st) st.textContent = ok ? `✅ ${applied} பள்ளிகளின் இருப்பிடம் & முகவரி D1-இல் சேமிக்கப்பட்டது!` : `⚠️ ${applied} பள்ளிகள் உலாவியில் சேமிக்கப்பட்டன (D1 இணைப்பைச் சரிபார்க்கவும்)`;
+    if (typeof showToast === "function") showToast(`✅ ${applied} பள்ளிகளின் Lat / Lng / Address / Pincode School Master-இல் இணைக்கப்பட்டது!`, "#0f766e");
+    setTimeout(() => {
+      const m = document.getElementById("admSchoolLocUploadModalV1130");
+      if (m) m.style.display = "none";
+      if (btn) btn.disabled = false;
+    }, 700);
+  };
+
+  window.loadAdminSchoolLocationsFromD1V1130 = async function() {
+    let loaded = null;
+    try {
+      if (typeof buildFirebaseEndpoint === "function") {
+        const r = await fetch(buildFirebaseEndpoint(LOC_CLOUD_PATH));
+        if (r && r.ok) {
+          const j = await r.json();
+          if (j && j.locMap && Object.keys(j.locMap).length) loaded = j;
+        }
+      }
+    } catch (e) {}
+    if (!loaded) {
+      try {
+        const raw = localStorage.getItem(LOC_LOCAL_KEY);
+        if (raw) {
+          const j = JSON.parse(raw);
+          if (j && j.locMap && Object.keys(j.locMap).length) loaded = j;
+        }
+      } catch (e) {}
+    }
+    if (loaded && loaded.locMap) {
+      const n = applyLocationMapToMasterSchoolsV1130(loaded.locMap);
+      if (n > 0 && typeof renderAdminDirectoryTable === "function") renderAdminDirectoryTable();
+    }
+  };
+
+  setTimeout(() => { window.loadAdminSchoolLocationsFromD1V1130(); }, 1800);
+})();
