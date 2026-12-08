@@ -5812,7 +5812,7 @@ try {
   if (infraCard) infraCard.style.display = isGovt1G ? "" : "none";
   const altBtn = document.getElementById("schDashAltClassroomBtnV1098");
   if (altBtn) altBtn.style.display = isGovt1G ? "inline-flex" : "none";
-  if (isGovt1G && typeof window.renderSchoolAltClassroomFormV1098 === "function") window.renderSchoolAltClassroomFormV1098(s, "schAltClassroomModalBodyV1099"); window.renderSchoolAltClassroomFormV1098(s, "schAltClassroomCardV1098");
+  if (isGovt1G && typeof window.renderSchoolAltClassroomFormV1098 === "function") window.renderSchoolAltClassroomFormV1098(s, "schAltClassroomCardV1098");
     if (typeof renderAdminInfraNeedsDashboard === "function") { try { renderAdminInfraNeedsDashboard(); } catch (_e) {} }
   if (typeof window.syncDynamicPortalHeaderV1092 === "function") window.syncDynamicPortalHeaderV1092(s);
 } catch (e) {}
@@ -5890,6 +5890,10 @@ _setV1113("maintSciLabHsMajor", mn.sciLabHsMajor || 0);
 _setV1113("maintSciLabHsMinor", mn.sciLabHsMinor || 0);
 _setV1113("maintSciLabHssMajor", mn.sciLabHssMajor || 0);
 _setV1113("maintSciLabHssMinor", mn.sciLabHssMinor || 0);
+_setV1113("maintCompoundWallMajor", mn.compoundWallMajor || 0);
+_setV1113("maintCompoundWallMinor", mn.compoundWallMinor || 0);
+_setV1113("maintElectricityMajor", mn.electricityMajor || 0);
+_setV1113("maintElectricityMinor", mn.electricityMinor || 0);
 _setV1113("maintWaterBorewell", mn.waterBorewell || 0);
 _setV1113("maintWaterRo", mn.waterRo || 0);
 _setV1113("maintWaterOthers", mn.waterOthers || 0);
