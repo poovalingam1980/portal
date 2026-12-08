@@ -17215,6 +17215,7 @@ udiseNo: String(s.udiseNo || ""),
 nameTa: String(s.nameTa || s.nameEn || ""),
 nameEn: String(s.nameEn || ""),
 block: String(s.block || "Unknown"),
+assembly: String(s.assembly || ""),
 mgmt1: String(s.mgmt1 || "1G"),
 level: String(s.level || "HS"),
 hmName: String(s.hmTa || s.hmName || ""),
@@ -17252,6 +17253,14 @@ const blocks = Array.from(new Set(getGovtInfraSchoolsV1106().map(s => s.block).f
 sel.innerHTML = `<option value="">அனைத்து 12 ஒன்றியங்கள் (All 12 Blocks)</option>` +
 blocks.map(b => `<option value="${b}">${typeof window.formatBlockBilingualV1104 === "function" ? window.formatBlockBilingualV1104(b) : b}</option>`).join("");
 if (blocks.includes(currentVal)) sel.value = currentVal;
+const asmSel = document.getElementById("infraFilterAssemblyV1138");
+if (asmSel) {
+  const curAsm = asmSel.value;
+  const asms = Array.from(new Set(getGovtInfraSchoolsV1106().map(s => s.assembly).filter(Boolean))).sort();
+  asmSel.innerHTML = `<option value="">அனைத்து 4 தொகுதிகள் (All Assemblies)</option>` +
+    asms.map(a => `<option value="${a}">${a}</option>`).join("");
+  if (asms.includes(curAsm)) asmSel.value = curAsm;
+}
 }
 function filterInfraNeedsByBlock(blockName) {
 const sel = document.getElementById("infraFilterBlock");
@@ -17267,6 +17276,8 @@ if (tbl) tbl.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 function resetAdminInfraNeedsFilters() {
 const b = document.getElementById("infraFilterBlock");
+const a = document.getElementById("infraFilterAssemblyV1138");
+if (a) a.value = "";
 const m = document.getElementById("infraFilterMgmt");
 const l = document.getElementById("infraFilterLevel");
 const t = document.getElementById("infraFilterNeedType");
@@ -17281,7 +17292,9 @@ renderAdminInfraNeedsDashboard();
 function renderAdminInfraNeedsDashboard() {
 seedSampleDistrictInfraNeeds(false);
 populateInfraNeedsBlockDropdown();
-const allRecords = getGovtInfraSchoolsV1106().map(s => buildSchoolInfraNeedRecord(s));
+const fAssemblyTop = (document.getElementById("infraFilterAssemblyV1138")?.value || "").trim();
+const allRecordsRaw = getGovtInfraSchoolsV1106().map(s => buildSchoolInfraNeedRecord(s));
+const allRecords = fAssemblyTop ? allRecordsRaw.filter(r => r.assembly === fAssemblyTop) : allRecordsRaw;
 const totalSchools = allRecords.length;
 let totNeedSchools = 0, totAvailClassrooms = 0, totClassrooms = 0, totClassSch = 0, totLabHs = 0, totLabHsSch = 0, totLabHss = 0, totLabHssSch = 0, totLabs = 0, totLabSch = 0;
 let totBoysT = 0, totBoysTSch = 0, totGirlsT = 0, totGirlsTSch = 0;
@@ -17429,7 +17442,7 @@ if (fType === "SMARTBOARD" && (r.smartBoard || 0) <= 0) return false;
 if (fType === "CCTV" && (r.cctvCamera || 0) <= 0) return false;
 if (fType === "TEACHER" && r.teachers <= 0) return false;
 if (fQuery) {
-const hay = `${r.uNo} ${r.udiseNo} ${r.nameTa} ${r.nameEn} ${r.block} ${r.hmName} ${r.mobile} ${r.remarks}`.toLowerCase();
+const hay = `${r.uNo} ${r.udiseNo} ${r.nameTa} ${r.nameEn} ${r.block} ${r.assembly} ${r.hmName} ${r.mobile} ${r.remarks}`.toLowerCase();
 if (!hay.includes(fQuery)) return false;
 }
 return true;

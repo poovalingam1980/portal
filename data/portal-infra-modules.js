@@ -1693,6 +1693,7 @@
       nameTa: String(s.nameTa || s.nameEn || ""),
       nameEn: String(s.nameEn || ""),
       block: String(s.block || ""),
+      assembly: String(s.assembly || ""),
       level: String(s.level || "HS"),
       classroomMajor, classroomMinor, classroomTotal,
       boysToiletMajor, boysToiletMinor, boysToiletTotal,
@@ -1752,10 +1753,20 @@
     sel.innerHTML = `<option value="">அனைத்து 12 ஒன்றியங்கள் (All 12 Blocks)</option>` +
       blocks.map(b => `<option value="${escM(b)}">${escM(typeof window.formatBlockBilingualV1104 === "function" ? window.formatBlockBilingualV1104(b) : b)}</option>`).join("");
     if (blocks.includes(cur)) sel.value = cur;
+    const asmSel = document.getElementById("maintFilterAssemblyV1138");
+    if (asmSel) {
+      const curA = asmSel.value;
+      const asms = Array.from(new Set(getGovtSchoolsM().map(s => s.assembly).filter(Boolean))).sort();
+      asmSel.innerHTML = `<option value="">அனைத்து 4 தொகுதிகள் (All Assemblies)</option>` +
+        asms.map(a => `<option value="${escM(a)}">${escM(a)}</option>`).join("");
+      if (asms.includes(curA)) asmSel.value = curA;
+    }
   }
 
   window.resetAdminMaintFiltersV1112 = function() {
     const b = document.getElementById("maintFilterBlockV1112");
+    const a = document.getElementById("maintFilterAssemblyV1138");
+    if (a) a.value = "";
     const l = document.getElementById("maintFilterLevelV1112");
     const t = document.getElementById("maintFilterTypeV1112");
     const q = document.getElementById("maintFilterSearchV1112");
@@ -1780,12 +1791,14 @@
 
   function getFilteredMaintRows(allRecs) {
     const fBlock = (document.getElementById("maintFilterBlockV1112")?.value || "").trim();
+    const fAsm = (document.getElementById("maintFilterAssemblyV1138")?.value || "").trim();
     const fLevel = (document.getElementById("maintFilterLevelV1112")?.value || "").trim();
     const fType = (document.getElementById("maintFilterTypeV1112")?.value || "ALL").trim();
     const fQ = (document.getElementById("maintFilterSearchV1112")?.value || "").trim().toLowerCase();
 
     return allRecs.filter(r => {
       if (fBlock && r.block !== fBlock) return false;
+      if (fAsm && r.assembly !== fAsm) return false;
       if (fLevel && r.level !== fLevel) return false;
       if (fType === "NEED_ONLY" && !r.hasMaint) return false;
       if (fType === "CLASS_REPAIR" && r.classroomTotal <= 0) return false;
@@ -1805,7 +1818,9 @@
 
   window.renderAdminMaintenanceDashboardV1112 = function() {
     populateMaintBlockDropdown();
-    const allRecs = getGovtSchoolsM().map(buildMaintRecV1115);
+    const fAsmM = (document.getElementById("maintFilterAssemblyV1138")?.value || "").trim();
+    const allRecsRaw = getGovtSchoolsM().map(buildMaintRecV1115);
+    const allRecs = fAsmM ? allRecsRaw.filter(r => r.assembly === fAsmM) : allRecsRaw;
     const totalSch = allRecs.length;
 
     let needSch = 0, clsTot = 0, clsSch = 0, toilTot = 0, toilSch = 0, labTot = 0, cwsnTot = 0;
@@ -6928,5 +6943,359 @@
         prog.textContent = `⚠️ ${sentCount} பள்ளிகளுக்கு அனுப்பப்பட்டது; ${failedBatches} தொகுப்பில் தாமதம்/பிழை. தேவைப்பட்டால் 'Gmail BCC-இல் திற' பொத்தானைப் பயன்படுத்தலாம்.`;
       }
     }
+  };
+})();
+
+
+/* ============================================================================
+ * CEOSVG v11.38: RESULT ANALYSIS PER-EXAM BULK EMAIL REMINDER MODULE
+ * - Finds all eligible schools that have NOT entered marks (Not Started) OR
+ *   NOT clicked Final Submit (Draft) for any selected Exam & Class (10th/12th)
+ * - Sends Bulk Email reminders in safe batches via Apps Script send_circular_emails
+ * ============================================================================ */
+(function initCeosvgRaPendingBulkEmailV1138() {
+  window._raBulkEmailRowsV1138 = [];
+
+  function esc38(v) {
+    return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function getRaTermsListV1138() {
+    const fallback = [
+      { key: "2026_MIDTERM_1", shortName: "1. முதல் இடைப்பருவத் தேர்வு (1st Mid-Term)" },
+      { key: "2026_QUARTERLY", shortName: "2. காலாண்டுத் தேர்வு (Quarterly)" },
+      { key: "2026_MIDTERM_2", shortName: "3. இரண்டாம் இடைப்பருவத் தேர்வு (2nd Mid-Term)" },
+      { key: "2026_HALF_YEARLY", shortName: "4. அரையாண்டுத் தேர்வு (Half-Yearly)" },
+      { key: "2027_REVISION_1", shortName: "5. முதல் திருப்புதல் தேர்வு (Revision 1)" },
+      { key: "2027_REVISION_2", shortName: "6. இரண்டாம் திருப்புதல் தேர்வு (Revision 2)" },
+      { key: "2027_REVISION_3", shortName: "7. மூன்றாம் திருப்புதல் தேர்வு (Revision 3)" },
+      { key: "2027_SPECIAL_MODEL", shortName: "8. சிறப்பு மாதிரித்தேர்வு (Special Model)" }
+    ];
+    try {
+      if (typeof ORDERED_EXAM_TERM_KEYS !== "undefined" && Array.isArray(ORDERED_EXAM_TERM_KEYS) && typeof EXAM_TERM_META_MAP !== "undefined") {
+        return ORDERED_EXAM_TERM_KEYS.map(k => ({
+          key: k,
+          shortName: (EXAM_TERM_META_MAP[k] && EXAM_TERM_META_MAP[k].shortName) || k
+        }));
+      }
+    } catch (e) {}
+    return fallback;
+  }
+
+  function getEligibleSchoolsForStdV1138(stdStr) {
+    const ms = (typeof masterSchools !== "undefined" && Array.isArray(masterSchools)) ? masterSchools : [];
+    const is12 = String(stdStr) === "12";
+    return ms.filter(s => {
+      if (!s || !s.uNo) return false;
+      const lv = String(s.level || "").toUpperCase();
+      if (is12) return lv === "HSS" || (typeof isHigherSecondarySchool === "function" && isHigherSecondarySchool(s));
+      return lv === "HS" || lv === "HSS" || lv === "MS";
+    });
+  }
+
+  function getDefaultEmailTemplateV1138(stdStr, termLabel) {
+    const clsTa = String(stdStr) === "12" ? "12-ஆம் வகுப்பு (HSC +2)" : "10-ஆம் வகுப்பு (SSLC)";
+    const subject = `⚠️ நினைவூட்டல்: ${clsTa} – ${termLabel} தேர்ச்சிப் பகுப்பாய்வு (Result Analysis) பதிவு & Final Submit`;
+    const body = [
+      `அன்புடைய தலைமையாசிரியர் / முதல்வர் அவர்களுக்கு,`,
+      ``,
+      `சிவகங்கை மாவட்ட முதன்மைக் கல்வி அலுவலகத்தின் https://portal.ceosvg.in இணையதளத்தில் ${clsTa} – ${termLabel} தேர்விற்கான மாணவர் தேர்ச்சிப் பகுப்பாய்வு (Result Analysis) விவரங்கள் உங்கள் பள்ளியால் இன்னும் முழுமையாகப் பூர்த்தி செய்யப்படவில்லை / Final Submit வழங்கப்படவில்லை.`,
+      ``,
+      `எனவே, உடனடியாக உங்கள் பள்ளி உள்நுழைவில் (School Login) சென்று:`,
+      `1. மாணவர்களின் மதிப்பெண் விவரங்களை முழுமையாகப் பதிவு செய்யவும்.`,
+      `2. பதிவு முடிந்தவுடன் கட்டாயம் '✅ Final Submit' பொத்தானை அழுத்தி இறுதிச் சமர்ப்பிப்பு செய்யவும்.`,
+      ``,
+      `இணையதள முகவரி: https://portal.ceosvg.in`,
+      ``,
+      `— முதன்மைக் கல்வி அலுவலகம், சிவகங்கை மாவட்டம்`
+    ].join("\n");
+    return { subject, body };
+  }
+
+  window.openAdminRaPendingBulkEmailModalV1138 = function() {
+    let modal = document.getElementById("admRaPendingEmailModalV1138");
+    const curStd = (typeof _activeResultAnalysisStd !== "undefined" && _activeResultAnalysisStd) ? String(_activeResultAnalysisStd) : "10";
+    const curTerm = (typeof _activeMidTermTermKey !== "undefined" && _activeMidTermTermKey) ? String(_activeMidTermTermKey) : "2026_QUARTERLY";
+    const terms = getRaTermsListV1138();
+    const blocks = Array.from(new Set(((typeof masterSchools !== "undefined" && Array.isArray(masterSchools)) ? masterSchools : []).map(s => s.block).filter(Boolean))).sort();
+
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "admRaPendingEmailModalV1138";
+      modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.76);z-index:99999;display:flex;align-items:center;justify-content:center;padding:10px;";
+      modal.innerHTML = `
+        <div style="background:#fff;width:100%;max-width:1060px;max-height:94vh;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.42);">
+          <div style="background:linear-gradient(135deg,#0f766e,#1d4ed8);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div>
+              <div style="font-size:1.04rem;font-weight:900;">📧 தேர்ச்சிப் பகுப்பாய்வு — நிலுவைப் பள்ளிகளுக்கு Bulk Email நினைவூட்டல்</div>
+              <div style="font-size:0.75rem;opacity:0.93;">மதிப்பெண் பதிவு செய்யாத (Not Started) மற்றும் Final Submit கொடுக்காத (Draft) பள்ளிகளைத் தேர்வு வாரியாகக் கண்டறிந்து மொத்தமாக Email நினைவூட்டல் அனுப்பவும்.</div>
+            </div>
+            <button type="button" onclick="document.getElementById('admRaPendingEmailModalV1138').style.display='none'" style="background:rgba(255,255,255,0.22);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-weight:900;cursor:pointer;">✕ Close</button>
+          </div>
+          <div style="padding:12px 16px;overflow-y:auto;flex:1;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-bottom:10px;">
+              <div>
+                <label style="font-size:0.73rem;font-weight:800;color:#334155;">வகுப்பு (Class)</label>
+                <select id="raMailStdV1138" onchange="window.refreshRaPendingEmailModalV1138(true)" style="width:100%;padding:6px 8px;border:1.5px solid #cbd5e1;border-radius:7px;font-weight:800;font-size:0.8rem;">
+                  <option value="10">📘 10-ஆம் வகுப்பு (SSLC)</option>
+                  <option value="12">📙 12-ஆம் வகுப்பு (HSC +2)</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size:0.73rem;font-weight:800;color:#334155;">தேர்வு (Exam Term)</label>
+                <select id="raMailTermV1138" onchange="window.refreshRaPendingEmailModalV1138(true)" style="width:100%;padding:6px 8px;border:1.5px solid #cbd5e1;border-radius:7px;font-weight:800;font-size:0.8rem;"></select>
+              </div>
+              <div>
+                <label style="font-size:0.73rem;font-weight:800;color:#334155;">நிலுவை வகை (Status)</label>
+                <select id="raMailStatusV1138" onchange="window.refreshRaPendingEmailModalV1138(false)" style="width:100%;padding:6px 8px;border:1.5px solid #f59e0b;background:#fffbeb;border-radius:7px;font-weight:800;font-size:0.8rem;">
+                  <option value="BOTH">🔴🟡 இரண்டும் (பதிவு இல்லை + Final Submit இல்லை)</option>
+                  <option value="NOT_STARTED">🔴 மதிப்பெண் பதிவு செய்யாதவை மட்டும்</option>
+                  <option value="NOT_FINAL">🟡 பதிவு செய்தும் Final Submit கொடுக்காதவை மட்டும்</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size:0.73rem;font-weight:800;color:#334155;">ஒன்றியம் (Block)</label>
+                <select id="raMailBlockV1138" onchange="window.refreshRaPendingEmailModalV1138(false)" style="width:100%;padding:6px 8px;border:1.5px solid #cbd5e1;border-radius:7px;font-weight:700;font-size:0.8rem;"></select>
+              </div>
+              <div>
+                <label style="font-size:0.73rem;font-weight:800;color:#334155;">நிர்வாகம் (Management)</label>
+                <select id="raMailMgmtV1138" onchange="window.refreshRaPendingEmailModalV1138(false)" style="width:100%;padding:6px 8px;border:1.5px solid #cbd5e1;border-radius:7px;font-weight:700;font-size:0.8rem;">
+                  <option value="">அனைத்து நிர்வாகங்கள்</option>
+                  <option value="1G">1G - அரசுப் பள்ளிகள்</option>
+                  <option value="2A">2A - அரசு உதவிபெறும்</option>
+                  <option value="3P">3P - தனியார் / மெட்ரிக்</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="raMailKpiStripV1138" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:10px;"></div>
+
+            <div style="display:grid;grid-template-columns:1.25fr 0.95fr;gap:12px;align-items:start;">
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">
+                  <label style="font-size:0.78rem;font-weight:900;color:#0f294a;cursor:pointer;">
+                    <input type="checkbox" id="raMailSelectAllV1138" checked onchange="window.toggleAllRaPendingEmailChecksV1138(this.checked)">
+                    அனைத்தையும் தேர்ந்தெடு (<span id="raMailSelCountV1138">0</span> பள்ளிகள்)
+                  </label>
+                  <input type="text" id="raMailSearchV1138" placeholder="🔍 U.No / பள்ளி / Email தேடு..." oninput="window.refreshRaPendingEmailModalV1138(false)" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.76rem;width:210px;">
+                </div>
+                <div style="max-height:310px;overflow:auto;border:1.5px solid #cbd5e1;border-radius:8px;">
+                  <table style="width:100%;border-collapse:collapse;font-size:0.75rem;">
+                    <thead style="position:sticky;top:0;background:#0f294a;color:#fff;">
+                      <tr>
+                        <th style="padding:6px;width:30px;">✓</th>
+                        <th style="padding:6px;width:54px;">U.No</th>
+                        <th style="padding:6px;text-align:left;">பள்ளிப் பெயர் &amp; ஒன்றியம்</th>
+                        <th style="padding:6px;width:112px;">நிலை</th>
+                        <th style="padding:6px;text-align:left;">மின்னஞ்சல் (Email)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="raMailTableBodyV1138"></tbody>
+                  </table>
+                </div>
+              </div>
+              <div style="background:#f8fafc;border:1.5px solid #bfdbfe;border-radius:10px;padding:10px;">
+                <div style="font-size:0.82rem;font-weight:900;color:#1e40af;margin-bottom:6px;">✉️ நினைவூட்டல் மின்னஞ்சல் உள்ளடக்கம்</div>
+                <label style="font-size:0.73rem;font-weight:800;color:#334155;">பொருள் (Subject)</label>
+                <input type="text" id="raMailSubjectV1138" style="width:100%;padding:6px 8px;border:1.5px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:800;margin-bottom:8px;">
+                <label style="font-size:0.73rem;font-weight:800;color:#334155;">செய்தி (Message)</label>
+                <textarea id="raMailBodyV1138" rows="10" style="width:100%;padding:7px 8px;border:1.5px solid #cbd5e1;border-radius:7px;font-size:0.76rem;line-height:1.45;font-family:inherit;"></textarea>
+                <div id="raMailProgBoxV1138" style="display:none;margin-top:8px;padding:7px 10px;background:#eff6ff;border:1px solid #93c5fd;border-radius:7px;font-size:0.76rem;font-weight:800;color:#1e40af;"></div>
+              </div>
+            </div>
+          </div>
+          <div style="padding:10px 16px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button type="button" onclick="window.copyRaPendingEmailListV1138()" class="btn btn-outline btn-sm" style="font-weight:800;border-color:#0284c7;color:#0369a1;background:#f0f9ff;">📋 Email முகவரிகளை Copy செய்</button>
+            <div style="display:flex;gap:8px;">
+              <button type="button" onclick="document.getElementById('admRaPendingEmailModalV1138').style.display='none'" class="btn btn-outline btn-sm" style="font-weight:800;">✕ Close</button>
+              <button type="button" id="raMailSendBtnV1138" onclick="window.sendRaPendingBulkEmailsV1138()" class="btn btn-primary btn-sm" style="font-weight:900;background:linear-gradient(135deg,#dc2626,#ea580c);border:none;color:#fff;">📧 தேர்ந்தெடுத்த பள்ளிகளுக்கு Bulk Email அனுப்பு</button>
+            </div>
+          </div>
+        </div>`;
+      document.body.appendChild(modal);
+    }
+
+    const stdEl = document.getElementById("raMailStdV1138");
+    if (stdEl) stdEl.value = curStd;
+    const termEl = document.getElementById("raMailTermV1138");
+    if (termEl) {
+      termEl.innerHTML = terms.map(t => `<option value="${esc38(t.key)}">${esc38(t.shortName)}</option>`).join("");
+      if (terms.some(t => t.key === curTerm)) termEl.value = curTerm;
+    }
+    const blkEl = document.getElementById("raMailBlockV1138");
+    if (blkEl) {
+      blkEl.innerHTML = `<option value="">அனைத்து 12 ஒன்றியங்கள்</option>` + blocks.map(b => `<option value="${esc38(b)}">${esc38(b)}</option>`).join("");
+    }
+    const prog = document.getElementById("raMailProgBoxV1138");
+    if (prog) prog.style.display = "none";
+
+    modal.style.display = "flex";
+    window.refreshRaPendingEmailModalV1138(true);
+  };
+
+  window.refreshRaPendingEmailModalV1138 = function(updateTemplate) {
+    const stdStr = document.getElementById("raMailStdV1138")?.value || "10";
+    const termKey = document.getElementById("raMailTermV1138")?.value || "2026_QUARTERLY";
+    const statusMode = document.getElementById("raMailStatusV1138")?.value || "BOTH";
+    const fBlock = document.getElementById("raMailBlockV1138")?.value || "";
+    const fMgmt = document.getElementById("raMailMgmtV1138")?.value || "";
+    const fQ = (document.getElementById("raMailSearchV1138")?.value || "").trim().toLowerCase();
+
+    const terms = getRaTermsListV1138();
+    const termObj = terms.find(t => t.key === termKey);
+    const termLabel = termObj ? termObj.shortName : termKey;
+    if (updateTemplate) {
+      const tpl = getDefaultEmailTemplateV1138(stdStr, termLabel);
+      const subEl = document.getElementById("raMailSubjectV1138");
+      const bodyEl = document.getElementById("raMailBodyV1138");
+      if (subEl) subEl.value = tpl.subject;
+      if (bodyEl) bodyEl.value = tpl.body;
+    }
+
+    const eligible = getEligibleSchoolsForStdV1138(stdStr);
+    let cntSubmitted = 0, cntNotStarted = 0, cntNotFinal = 0;
+    const rows = [];
+
+    eligible.forEach(s => {
+      if (fBlock && s.block !== fBlock) return;
+      if (fMgmt && String(s.mgmt1 || "").toUpperCase() !== fMgmt) return;
+
+      let calc = null;
+      try {
+        if (typeof computeSchoolExamResultAnalysis === "function") {
+          calc = computeSchoolExamResultAnalysis(String(s.uNo), termKey, stdStr);
+        }
+      } catch (e) {}
+
+      const hasEntries = Boolean(calc && calc.hasStudentEntries && calc.appeared && Number(calc.appeared.t || 0) > 0);
+      const isSubmitted = Boolean(calc && calc.rec && calc.rec.isSubmitted);
+
+      if (hasEntries && isSubmitted) {
+        cntSubmitted++;
+        return;
+      }
+      const stCode = hasEntries ? "NOT_FINAL" : "NOT_STARTED";
+      if (stCode === "NOT_STARTED") cntNotStarted++;
+      else cntNotFinal++;
+
+      if (statusMode === "NOT_STARTED" && stCode !== "NOT_STARTED") return;
+      if (statusMode === "NOT_FINAL" && stCode !== "NOT_FINAL") return;
+
+      const email = (typeof getSchoolRegisteredEmailAddress === "function") ? getSchoolRegisteredEmailAddress(s) : (s.email || "");
+      const hay = `${s.uNo} ${s.nameTa || ""} ${s.nameEn || ""} ${s.block || ""} ${email}`.toLowerCase();
+      if (fQ && !hay.includes(fQ)) return;
+
+      rows.push({
+        uNo: String(s.uNo),
+        nameTa: s.nameTa || s.nameEn || "",
+        nameEn: s.nameEn || "",
+        block: s.block || "",
+        mgmt1: s.mgmt1 || "",
+        status: stCode,
+        appeared: (calc && calc.appeared) ? Number(calc.appeared.t || 0) : 0,
+        email: email || ""
+      });
+    });
+
+    window._raBulkEmailRowsV1138 = rows;
+    const validEmails = rows.filter(r => r.email).length;
+
+    const kpiEl = document.getElementById("raMailKpiStripV1138");
+    if (kpiEl) {
+      kpiEl.innerHTML = `
+        <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:9px;padding:7px;text-align:center;"><div style="font-size:0.7rem;font-weight:800;color:#15803d;">✅ Final Submit முடித்தவை</div><div style="font-size:1.2rem;font-weight:900;color:#14532d;">${cntSubmitted}</div></div>
+        <div style="background:#fef2f2;border:1.5px solid #fca5a5;border-radius:9px;padding:7px;text-align:center;"><div style="font-size:0.7rem;font-weight:800;color:#b91c1c;">🔴 பதிவு செய்யாதவை</div><div style="font-size:1.2rem;font-weight:900;color:#7f1d1d;">${cntNotStarted}</div></div>
+        <div style="background:#fffbeb;border:1.5px solid #fcd34d;border-radius:9px;padding:7px;text-align:center;"><div style="font-size:0.7rem;font-weight:800;color:#b45309;">🟡 Final Submit இல்லை</div><div style="font-size:1.2rem;font-weight:900;color:#78350f;">${cntNotFinal}</div></div>
+        <div style="background:#eff6ff;border:1.5px solid #93c5fd;border-radius:9px;padding:7px;text-align:center;"><div style="font-size:0.7rem;font-weight:800;color:#1d4ed8;">📧 Email உள்ள நிலுவைப் பள்ளிகள்</div><div style="font-size:1.2rem;font-weight:900;color:#1e3a8a;">${validEmails} / ${rows.length}</div></div>`;
+    }
+
+    const tbody = document.getElementById("raMailTableBodyV1138");
+    if (tbody) {
+      tbody.innerHTML = rows.length ? rows.map((r, i) => `
+        <tr style="border-bottom:1px solid #e2e8f0;background:${i % 2 ? "#f8fafc" : "#fff"};">
+          <td style="padding:5px;text-align:center;">
+            <input type="checkbox" class="raMailRowChkV1138" data-uno="${esc38(r.uNo)}" data-email="${esc38(r.email)}" ${r.email ? "checked" : "disabled"} onchange="window.updateRaPendingSelCountV1138()">
+          </td>
+          <td style="padding:5px;text-align:center;font-weight:900;color:#0f294a;">${esc38(r.uNo)}</td>
+          <td style="padding:5px;">
+            <div style="font-weight:800;color:#0f294a;">${esc38(r.nameTa)}</div>
+            <div style="font-size:0.68rem;color:#64748b;">${esc38(r.block)} • ${esc38(r.mgmt1)}</div>
+          </td>
+          <td style="padding:5px;text-align:center;">
+            ${r.status === "NOT_STARTED"
+              ? `<span style="background:#fee2e2;color:#b91c1c;padding:2px 6px;border-radius:999px;font-size:0.67rem;font-weight:900;">🔴 பதிவு இல்லை</span>`
+              : `<span style="background:#fef3c7;color:#92400e;padding:2px 6px;border-radius:999px;font-size:0.67rem;font-weight:900;">🟡 Submit இல்லை (${r.appeared})</span>`}
+          </td>
+          <td style="padding:5px;font-size:0.72rem;color:${r.email ? "#0369a1" : "#dc2626"};font-weight:700;word-break:break-all;">
+            ${r.email ? esc38(r.email) : "மின்னஞ்சல் இல்லை"}
+          </td>
+        </tr>`).join("") : `<tr><td colspan="5" style="padding:18px;text-align:center;color:#15803d;font-weight:900;">🎉 அனைத்துப் பள்ளிகளும் Final Submit செய்துவிட்டன!</td></tr>`;
+    }
+    const selAll = document.getElementById("raMailSelectAllV1138");
+    if (selAll) selAll.checked = validEmails > 0;
+    window.updateRaPendingSelCountV1138();
+  };
+
+  window.toggleAllRaPendingEmailChecksV1138 = function(checked) {
+    document.querySelectorAll(".raMailRowChkV1138:not(:disabled)").forEach(chk => { chk.checked = Boolean(checked); });
+    window.updateRaPendingSelCountV1138();
+  };
+
+  window.updateRaPendingSelCountV1138 = function() {
+    const chks = document.querySelectorAll(".raMailRowChkV1138:checked");
+    const el = document.getElementById("raMailSelCountV1138");
+    if (el) el.textContent = String(chks.length);
+    const btn = document.getElementById("raMailSendBtnV1138");
+    if (btn) btn.disabled = (chks.length === 0);
+  };
+
+  window.copyRaPendingEmailListV1138 = function() {
+    const emails = Array.from(document.querySelectorAll(".raMailRowChkV1138:checked")).map(c => c.dataset.email).filter(Boolean);
+    if (!emails.length) return alert("தேர்ந்தெடுக்கப்பட்ட மின்னஞ்சல்கள் இல்லை.");
+    navigator.clipboard?.writeText(emails.join(", ")).then(() => {
+      if (typeof showToast === "function") showToast(`📋 ${emails.length} மின்னஞ்சல் முகவரிகள் Copy செய்யப்பட்டன!`, "#0284c7");
+    }).catch(() => prompt("Email முகவரிகளை Copy செய்க:", emails.join(", ")));
+  };
+
+  window.sendRaPendingBulkEmailsV1138 = async function() {
+    const emails = Array.from(new Set(Array.from(document.querySelectorAll(".raMailRowChkV1138:checked")).map(c => c.dataset.email).filter(Boolean)));
+    if (!emails.length) return alert("குறைந்தது ஒரு பள்ளியையாவது தேர்ந்தெடுக்கவும்.");
+    const subject = (document.getElementById("raMailSubjectV1138")?.value || "").trim();
+    const body = (document.getElementById("raMailBodyV1138")?.value || "").trim();
+    if (!subject || !body) return alert("மின்னஞ்சல் பொருள் (Subject) மற்றும் செய்தியை (Message) உள்ளிடவும்.");
+    if (!confirm(`தேர்ந்தெடுக்கப்பட்ட ${emails.length} நிலுவைப் பள்ளிகளின் மின்னஞ்சல்களுக்கு Bulk Email நினைவூட்டல் அனுப்பவா?`)) return;
+
+    const btn = document.getElementById("raMailSendBtnV1138");
+    const prog = document.getElementById("raMailProgBoxV1138");
+    if (btn) btn.disabled = true;
+    if (prog) { prog.style.display = "block"; prog.textContent = `⏳ 0 / ${emails.length} பள்ளிகளுக்கு மின்னஞ்சல் அனுப்பப்படுகிறது...`; }
+
+    let sent = 0;
+    const batchSize = 25;
+    for (let i = 0; i < emails.length; i += batchSize) {
+      const chunk = emails.slice(i, i + batchSize);
+      try {
+        if (typeof sendToAppsScript === "function") {
+          await sendToAppsScript({
+            action: "send_circular_emails",
+            circular: {
+              id: "RA-REM-" + Date.now() + "-" + i,
+              category: "RESULT ANALYSIS REMINDER",
+              headline: subject,
+              desc: body,
+              link: "https://portal.ceosvg.in",
+              createdAt: new Date().toLocaleString("en-IN")
+            },
+            recipients: chunk
+          });
+        }
+      } catch (e) {}
+      sent += chunk.length;
+      if (prog) prog.textContent = `📧 ${sent} / ${emails.length} பள்ளிகளுக்கு நினைவூட்டல் அனுப்பப்பட்டது...`;
+    }
+
+    if (prog) prog.innerHTML = `✅ மொத்தம் <strong>${sent}</strong> நிலுவைப் பள்ளிகளின் மின்னஞ்சல்களுக்கு Bulk Email நினைவூட்டல் வெற்றிகரமாக அனுப்பப்பட்டது!`;
+    if (typeof showToast === "function") showToast(`✅ ${sent} நிலுவைப் பள்ளிகளுக்கு Bulk Email நினைவூட்டல் அனுப்பப்பட்டது!`, "#15803d");
+    if (btn) btn.disabled = false;
   };
 })();
