@@ -1695,6 +1695,12 @@
       block: String(s.block || ""),
       assembly: String(s.assembly || ""),
       level: String(s.level || "HS"),
+      hmName: (ext && ext.ebs2026 && ext.ebs2026.f1 && (ext.ebs2026.f1.hmName || ext.ebs2026.f1.hmNameTa))
+        ? String(ext.ebs2026.f1.hmName || ext.ebs2026.f1.hmNameTa).trim()
+        : String(s.hmName || s.hmTa || "").trim(),
+      mobile: (ext && ext.ebs2026 && ext.ebs2026.f1 && ext.ebs2026.f1.hmMobile)
+        ? String(ext.ebs2026.f1.hmMobile).trim()
+        : String(s.mobile || "").trim(),
       classroomMajor, classroomMinor, classroomTotal,
       boysToiletMajor, boysToiletMinor, boysToiletTotal,
       girlsToiletMajor, girlsToiletMinor, girlsToiletTotal,
@@ -2063,11 +2069,15 @@
     const allRecs = getGovtSchoolsM().map(buildMaintRecV1115);
     const rows = getFilteredMaintRows(allRecs);
     const dateStr = new Date().toISOString().split("T")[0];
-    let csv = "\uFEFFவ.எண்,U.NO,UDISE_NO,ஒன்றியம்,பள்ளியின் பெயர்,நிலை,வகுப்பறை Major,வகுப்பறை Minor,வகுப்பறை Total,ஆண் கழிப்பறை Major,ஆண் கழிப்பறை Minor,ஆண் கழிப்பறை Total,பெண் கழிப்பறை Major,பெண் கழிப்பறை Minor,பெண் கழிப்பறை Total,CWSN Major,CWSN Minor,CWSN Total,ஆய்வகம் உ.நி Major,ஆய்வகம் உ.நி Minor,ஆய்வகம் உ.நி Total,ஆய்வகம் மே.நி Major,ஆய்வகம் மே.நி Minor,ஆய்வகம் மே.நி Total,குடிநீர் Borewell,குடிநீர் RO,குடிநீர் Others,மதிப்பீடு (₹),குறிப்புரை\n";
+    if (!rows.length) {
+      if (typeof showToast === "function") showToast("⚠️ தற்போதைய வடிகட்டலில் பொருந்தும் பள்ளிகள் எதுவும் இல்லை!", "#f59e0b");
+      return;
+    }
+    let csv = "\uFEFFவ.எண்,U.NO,UDISE_NO,ஒன்றியம்,சட்டமன்றத் தொகுதி (Assembly),பள்ளியின் பெயர்,நிலை,தலைமையாசிரியர் (EBS HM Name),கைபேசி (Mobile),வகுப்பறை Major,வகுப்பறை Minor,வகுப்பறை Total,ஆண் கழிப்பறை Major,ஆண் கழிப்பறை Minor,ஆண் கழிப்பறை Total,பெண் கழிப்பறை Major,பெண் கழிப்பறை Minor,பெண் கழிப்பறை Total,CWSN Major,CWSN Minor,CWSN Total,ஆய்வகம் உ.நி Major,ஆய்வகம் உ.நி Minor,ஆய்வகம் உ.நி Total,ஆய்வகம் மே.நி Major,ஆய்வகம் மே.நி Minor,ஆய்வகம் மே.நி Total,குடிநீர் Borewell,குடிநீர் RO,குடிநீர் Others,மதிப்பீடு (₹),குறிப்புரை\n";
     rows.forEach((r, idx) => {
       const esc = (v) => String(v || "").replace(/"/g, '""');
       const blkTa = typeof window.getBlockTamilNameV1104 === "function" ? window.getBlockTamilNameV1104(r.block) : r.block;
-      csv += `${idx + 1},"${esc(r.uNo)}","${esc(r.udiseNo)}","${esc(blkTa)}","${esc(r.nameTa)}","${esc(r.level)}",${r.classroomMajor},${r.classroomMinor},${r.classroomTotal},${r.boysToiletMajor},${r.boysToiletMinor},${r.boysToiletTotal},${r.girlsToiletMajor},${r.girlsToiletMinor},${r.girlsToiletTotal},${r.cwsnToiletMajor},${r.cwsnToiletMinor},${r.cwsnToiletTotal},${r.sciLabHsMajor},${r.sciLabHsMinor},${r.sciLabHsTotal},${r.sciLabHssMajor},${r.sciLabHssMinor},${r.sciLabHssTotal},${r.waterBorewell},${r.waterRo},${r.waterOthers},${r.estimatedCost},"${esc(r.remarks)}"\n`;
+      csv += `${idx + 1},"${esc(r.uNo)}","${esc(r.udiseNo)}","${esc(blkTa)}","${esc(r.assembly)}","${esc(r.nameTa)}","${esc(r.level)}","${esc(r.hmName)}","${esc(r.mobile)}",${r.classroomMajor},${r.classroomMinor},${r.classroomTotal},${r.boysToiletMajor},${r.boysToiletMinor},${r.boysToiletTotal},${r.girlsToiletMajor},${r.girlsToiletMinor},${r.girlsToiletTotal},${r.cwsnToiletMajor},${r.cwsnToiletMinor},${r.cwsnToiletTotal},${r.sciLabHsMajor},${r.sciLabHsMinor},${r.sciLabHsTotal},${r.sciLabHssMajor},${r.sciLabHssMinor},${r.sciLabHssTotal},${r.waterBorewell},${r.waterRo},${r.waterOthers},${r.estimatedCost},"${esc(r.remarks)}"\n`;
     });
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);

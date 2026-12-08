@@ -17218,8 +17218,18 @@ block: String(s.block || "Unknown"),
 assembly: String(s.assembly || ""),
 mgmt1: String(s.mgmt1 || "1G"),
 level: String(s.level || "HS"),
-hmName: String(s.hmTa || s.hmName || ""),
-mobile: String(s.mobile || ""),
+hmName: (function() {
+  const f1 = (ext && ext.ebs2026 && ext.ebs2026.f1) ? ext.ebs2026.f1 : null;
+  const ebsHm = f1 ? String(f1.hmName || f1.hmNameTa || "").trim() : "";
+  const authHm = (typeof schoolAuthStore !== "undefined" && schoolAuthStore[s.uNo] && schoolAuthStore[s.uNo].hmName) ? String(schoolAuthStore[s.uNo].hmName).trim() : "";
+  return ebsHm || String(s.hmName || s.hmTa || authHm || "").trim();
+})(),
+mobile: (function() {
+  const f1 = (ext && ext.ebs2026 && ext.ebs2026.f1) ? ext.ebs2026.f1 : null;
+  const ebsMob = f1 ? String(f1.hmMobile || "").trim() : "";
+  const authMob = (typeof schoolAuthStore !== "undefined" && schoolAuthStore[s.uNo] && schoolAuthStore[s.uNo].phone) ? String(schoolAuthStore[s.uNo].phone).trim() : "";
+  return ebsMob || String(s.mobile || authMob || "").trim();
+})(),
 availableClassrooms,
 classrooms,
 sciLabHs,
@@ -17634,7 +17644,9 @@ renderAdminInfraNeedsDashboard();
 showToast(`✅ [U.No: ${uNo}] பள்ளியின் அடிப்படைத் தேவைகள் சேமிக்கப்பட்டு Firebase & Google Sheet-ல் ஒத்திசைக்கப்பட்டன!`, "#22c55e");
 }
 function exportDistrictInfraNeedsCsv(mode) {
-const allRecords = getGovtInfraSchoolsV1106().map(s => buildSchoolInfraNeedRecord(s));
+const fAssemblyTop = (document.getElementById("infraFilterAssemblyV1138")?.value || "").trim();
+const allRecordsRaw = getGovtInfraSchoolsV1106().map(s => buildSchoolInfraNeedRecord(s));
+const allRecords = fAssemblyTop ? allRecordsRaw.filter(r => r.assembly === fAssemblyTop) : allRecordsRaw;
 const dateStr = new Date().toISOString().split("T")[0];
 if (mode === "block") {
 const blockMap = {};
@@ -17698,16 +17710,20 @@ if (fType === "SMARTBOARD" && (r.smartBoard || 0) <= 0) return false;
 if (fType === "CCTV" && (r.cctvCamera || 0) <= 0) return false;
 if (fType === "TEACHER" && r.teachers <= 0) return false;
 if (fQuery) {
-const hay = `${r.uNo} ${r.udiseNo} ${r.nameTa} ${r.nameEn} ${r.block} ${r.hmName} ${r.mobile} ${r.remarks}`.toLowerCase();
+const hay = `${r.uNo} ${r.udiseNo} ${r.nameTa} ${r.nameEn} ${r.block} ${r.assembly} ${r.hmName} ${r.mobile} ${r.remarks}`.toLowerCase();
 if (!hay.includes(fQuery)) return false;
 }
 return true;
 });
-const exportList = filtered.length > 0 ? filtered : allRecords.filter(r => r.hasNeed);
-let csv = "\uFEFFவ.எண் (S.No),U.NO,UDISE_NO,ஒன்றியம் (Block),பள்ளியின் பெயர் (தமிழில்),School Name (English),நிர்வாகம் (Management),நிலை (Level),தலைமையாசிரியர் (HM Name),கைபேசி (Mobile),உள்ள வகுப்பறை (Available Classrooms),கூடுதல் வகுப்பறை (Classrooms),ஆய்வகம் உயர்நிலை (HS Lab),ஆய்வகம் மேல்நிலை (HSS Lab),ஆண்கள் கழிப்பறை (Boys Toilet),பெண்கள் கழிப்பறை (Girls Toilet),குடிநீர் - Borewell,குடிநீர் - RO,குடிநீர் - Others,சுற்றுச்சுவர் மீட்டரில் (Compound Wall m),இருக்கை மற்றும் மேசை (Desks/Benches),திறன் பலகை (Smart Board),கண்காணிப்பு கேமிரா (CCTV Camera),கூடுதல் ஆசிரியர் (Additional Teachers),சிறப்புக் குறிப்புரை (Remarks),புதுப்பிக்கப்பட்ட நேரம் (Updated At)\n";
+if (filtered.length === 0) {
+showToast("⚠️ தற்போதைய வடிகட்டலில் பொருந்தும் பள்ளிகள் எதுவும் இல்லை!", "#f59e0b");
+return;
+}
+const exportList = filtered;
+let csv = "\uFEFFவ.எண் (S.No),U.NO,UDISE_NO,ஒன்றியம் (Block),சட்டமன்றத் தொகுதி (Assembly),பள்ளியின் பெயர் (தமிழில்),School Name (English),நிர்வாகம் (Management),நிலை (Level),தலைமையாசிரியர் (EBS HM Name),கைபேசி (Mobile),உள்ள வகுப்பறை (Available Classrooms),கூடுதல் வகுப்பறை (Classrooms),ஆய்வகம் உயர்நிலை (HS Lab),ஆய்வகம் மேல்நிலை (HSS Lab),ஆண்கள் கழிப்பறை (Boys Toilet),பெண்கள் கழிப்பறை (Girls Toilet),குடிநீர் - Borewell,குடிநீர் - RO,குடிநீர் - Others,சுற்றுச்சுவர் மீட்டரில் (Compound Wall m),இருக்கை மற்றும் மேசை (Desks/Benches),திறன் பலகை (Smart Board),கண்காணிப்பு கேமிரா (CCTV Camera),கூடுதல் ஆசிரியர் (Additional Teachers),சிறப்புக் குறிப்புரை (Remarks),புதுப்பிக்கப்பட்ட நேரம் (Updated At)\n";
 exportList.forEach((r, idx) => {
 const esc = (v) => String(v || "").replace(/"/g, '""');
-csv += `${idx + 1},"${esc(r.uNo)}","${esc(r.udiseNo)}","${esc(typeof window.getBlockTamilNameV1104 === "function" ? window.getBlockTamilNameV1104(r.block) : r.block)}","${esc(r.nameTa)}","${esc(r.nameEn)}","${esc(r.mgmt1)}","${esc(r.level)}","${esc(r.hmName)}","${esc(r.mobile)}",${r.availableClassrooms || 0},${r.classrooms},${r.sciLabHs || 0},${r.sciLabHss || 0},${r.boysToilet},${r.girlsToilet},${r.waterBorewell || 0},${r.waterRo || 0},${r.waterOthers || 0},${r.compoundWall},${r.desks},${r.smartBoard || 0},${r.cctvCamera || 0},${r.teachers},"${esc(r.remarks)}","${esc(r.updatedAt)}"\n`;
+csv += `${idx + 1},"${esc(r.uNo)}","${esc(r.udiseNo)}","${esc(typeof window.getBlockTamilNameV1104 === "function" ? window.getBlockTamilNameV1104(r.block) : r.block)}","${esc(r.assembly)}","${esc(r.nameTa)}","${esc(r.nameEn)}","${esc(r.mgmt1)}","${esc(r.level)}","${esc(r.hmName)}","${esc(r.mobile)}",${r.availableClassrooms || 0},${r.classrooms},${r.sciLabHs || 0},${r.sciLabHss || 0},${r.boysToilet},${r.girlsToilet},${r.waterBorewell || 0},${r.waterRo || 0},${r.waterOthers || 0},${r.compoundWall},${r.desks},${r.smartBoard || 0},${r.cctvCamera || 0},${r.teachers},"${esc(r.remarks)}","${esc(r.updatedAt)}"\n`;
 });
 const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
 const url = URL.createObjectURL(blob);
