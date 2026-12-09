@@ -54,7 +54,7 @@ function compactSchoolExtraForLocalStorage(rawStore) {
     ["uNo", "pincode", "address", "nameEn", "nameTa", "hmName", "hmTa", "mobile", "email", "estDate", "hssUpgradedDate", "hssGoDetails", "centre10", "centre12", "isExamCentre", "needs", "maintenanceNeeds", "altClassroomForm2026", "ebs2026", "userEditedStudentsV40", "userEditedHssGroupsV39", "studentsEmisV38", "emisStudentLastUpdated", "hssGroupsV34", "hssGroupsV38", "updatedAt"].forEach(k => {
       if (ext[k] !== undefined) c[k] = ext[k];
     });
-    if (ext.userEditedStudentsV40 && ext.students) c.students = ext.students;
+    if ((ext.userEditedStudentsV40 || ext.studentsEmisV38 || ext.emisStudentLastUpdated || (ext.students && Object.keys(ext.students).length > 0)) && ext.students) c.students = ext.students;
     if (ext.userEditedHssGroupsV39 && ext.hssGroups) c.hssGroups = ext.hssGroups;
     // Only keep added/transferred or category-overridden staff records in localStorage (base EMIS rows are already in EMIS_STAFF_DATA!)
     if (Array.isArray(ext.staff) && ext.staff.length > 0) {
@@ -1305,7 +1305,7 @@ if (hasDummy283) {
     delete ext.ebs2026.f1.sslcEdited;
   }
 }
-ext.students = sanitizeClassMapObject((ext.userEditedStudentsV40 && !hasDummy283) ? ext.students : null, baseEmis ? baseEmis.classes : null);
+ext.students = sanitizeClassMapObject(((ext.userEditedStudentsV40 || ext.studentsEmisV38 || ext.emisStudentLastUpdated || (ext.students && Object.keys(ext.students).length > 0)) && !hasDummy283) ? ext.students : null, baseEmis ? baseEmis.classes : null);
 const useExtHss = (ext.hssGroups && ext.userEditedHssGroupsV39) ? ext.hssGroups : null;
 const cleanHss = sanitizeHssGroupsObject(useExtHss, baseEmis ? baseEmis.hssGroups : null);
 if (cleanHss) {
@@ -14600,15 +14600,15 @@ if (baseList.length < 50 && typeof masterSchools !== "undefined" && Array.isArra
     const u = String(ms.uNo).trim();
     if (!u || seenUNo.has(u)) return;
     seenUNo.add(u);
-    baseList.push({ uNo: u, udise: ms.udise || "", nameEn: ms.nameEn || "", nameTa: ms.nameTa || "", block: ms.block || "", mgmt1: ms.mgmt1 || "", level: ms.level || "", classes: {}, groups: {}, totalBoys: 0, totalGirls: 0, totalTM: 0, totalEM: 0, totalStudents: 0 });
+    baseList.push({ uNo: u, udise: ms.udiseNo || ms.udise || "", nameEn: ms.nameEn || "", nameTa: ms.nameTa || "", block: ms.block || "", mgmt1: ms.mgmt1 || "", level: ms.level || "", classes: {}, groups: {}, totalBoys: 0, totalGirls: 0, totalTM: 0, totalEM: 0, totalStudents: 0 });
   });
 }
 return baseList
 .map(s => {
 let extra = (typeof schoolExtraDataStore !== "undefined" && schoolExtraDataStore[s.uNo]) ? schoolExtraDataStore[s.uNo] : null;
 if (extra && !extra.studentsEmisV38) {
-if (!extra.userEditedStudentsV40) {
-extra.students = JSON.parse(JSON.stringify(s.classes || {}));
+if (!extra.userEditedStudentsV40 && s.classes && Object.keys(s.classes).length > 0 && (!extra.students || Object.keys(extra.students).length === 0)) {
+extra.students = JSON.parse(JSON.stringify(s.classes));
 }
 if (!extra.userEditedHssGroupsV39) {
 if (s.hssGroups) {
@@ -16340,6 +16340,7 @@ if (typeof schoolExtraDataStore !== "undefined") {
   }
   schoolExtraDataStore[uKey].students = JSON.parse(JSON.stringify(sch.classes));
   schoolExtraDataStore[uKey].studentsEmisV38 = true;
+  schoolExtraDataStore[uKey].userEditedStudentsV40 = true;
   schoolExtraDataStore[uKey].emisStudentLastUpdated = syncIsoV1130;
   d1ExtraBatchV1130.push({ k: `ceosvg_live/school_extra/${uKey}`, v: schoolExtraDataStore[uKey] });
 }
