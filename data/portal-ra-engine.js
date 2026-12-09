@@ -7842,3 +7842,436 @@ window.portalHardRefreshAppV1097 = async function() {
   window.location.reload();
 };
 ;
+
+
+/* ============================================================================
+ * CEOSVG v11.43: UNIFIED EMIS-BASED ROLL NO SYNCHRONIZER ACROSS ALL EXAMS
+ * - Compares every student by 10-digit EMIS ID across Class Master & ALL exams
+ * - Detects Roll No mismatches across exams and unifies them in 1 click:
+ *   (1) Use Active Exam / Class Master Roll No as Master
+ *   (2) Pick Any Specific Exam's Roll No as Master
+ *   (3) Fresh Alphabetical Re-sequence (1, 2, 3...) per Section across ALL exams
+ * - 100% Marks-Safe: updates ONLY rollNo & row order, preserves all marks/grades
+ * - Persists directly to localStorage & Cloudflare D1 (exam_result_analysis_by_uno)
+ * ============================================================================ */
+(function initCeosvgUnifiedEmisRollNoSyncV1143() {
+  if (window.__ceosvgV1143UnifiedRollSyncLoaded) return;
+  window.__ceosvgV1143UnifiedRollSyncLoaded = true;
+
+  function esc43(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  }
+
+  function normEmis43(v) {
+    const d = String(v == null ? "" : v).replace(/\D/g, "").trim();
+    return /^\d{10}$/.test(d) ? d : "";
+  }
+
+  function getActiveContext43() {
+    const sch = (typeof activeSchoolSession !== "undefined" && activeSchoolSession && activeSchoolSession.uNo) ? activeSchoolSession : null;
+    const uNo = sch ? String(sch.uNo).trim() : "";
+    const stdStr = String((typeof _activeResultAnalysisStd !== "undefined" && _activeResultAnalysisStd) ? _activeResultAnalysisStd : "10");
+    const is12 = stdStr === "12";
+    const activeTerm = String((typeof _activeMidTermTermKey !== "undefined" && _activeMidTermTermKey) ? _activeMidTermTermKey : "2026_QUARTERLY");
+    return { sch, uNo, stdStr, is12, activeTerm };
+  }
+
+  function getAllTermsForSchool43(uNo, is12) {
+    const store = (typeof getExamResultAnalysisStore === "function") ? getExamResultAnalysisStore() : {};
+    const ordered = (typeof ORDERED_EXAM_TERM_KEYS !== "undefined" && Array.isArray(ORDERED_EXAM_TERM_KEYS))
+      ? ORDERED_EXAM_TERM_KEYS.slice()
+      : Object.keys(store || {}).map(k => k.replace(/__STD12$/, ""));
+    const uniqTerms = Array.from(new Set(ordered));
+    const list = [];
+    uniqTerms.forEach(tk => {
+      const storeTk = is12 ? (tk + "__STD12") : tk;
+      const rec = store && store[storeTk] && store[storeTk][uNo];
+      if (rec && Array.isArray(rec.students) && rec.students.length > 0) {
+        const meta = (typeof EXAM_RESULT_TERMS_META !== "undefined" && EXAM_RESULT_TERMS_META[tk]) ? EXAM_RESULT_TERMS_META[tk] : null;
+        list.push({
+          tk,
+          storeTk,
+          label: (meta && (meta.nameTa || meta.shortEn || meta.nameEn)) || tk.replace(/^202[67]_/, ""),
+          shortLbl: (meta && meta.shortEn) || tk.replace(/^202[67]_/, ""),
+          rec
+        });
+      }
+    });
+    return { store, list };
+  }
+
+  function getClassMasterObj43(uNo, is12) {
+    try {
+      if (is12 && typeof getSchool12thClassMasterStore === "function") return getSchool12thClassMasterStore(uNo);
+      if (!is12 && typeof getSchoolClassMasterStore === "function") return getSchoolClassMasterStore(uNo);
+    } catch (e) {}
+    return null;
+  }
+
+  function buildUnifiedRollPreviewV1143(uNo, is12, sourceMode, sourceTermTk) {
+    const { store, list } = getAllTermsForSchool43(uNo, is12);
+    const cm = getClassMasterObj43(uNo, is12);
+    const cmStudents = (cm && Array.isArray(cm.students)) ? cm.students : [];
+
+    // 1. Collect all EMIS students across Class Master + all exams
+    const byEmis = new Map();
+    function ensureEntry(st) {
+      const em = normEmis43(st && st.emisId);
+      if (!em) return null;
+      if (!byEmis.has(em)) {
+        byEmis.set(em, {
+          emisId: em,
+          name: String(st.nameEn || st.nameTa || st.name || "").trim(),
+          nameTa: String(st.nameTa || "").trim(),
+          section: String(st.section || "A").trim().toUpperCase() || "A",
+          examRolls: {}, // tk -> rollNo
+          cmRoll: "",
+          targetRoll: "",
+          hasMismatch: false
+        });
+      }
+      const ent = byEmis.get(em);
+      if (!ent.name && (st.nameEn || st.nameTa || st.name)) ent.name = String(st.nameEn || st.nameTa || st.name).trim();
+      if (!ent.nameTa && st.nameTa) ent.nameTa = String(st.nameTa).trim();
+      return ent;
+    }
+
+    cmStudents.forEach(st => {
+      const ent = ensureEntry(st);
+      if (ent && st.rollNo != null && String(st.rollNo).trim()) {
+        ent.cmRoll = String(st.rollNo).trim();
+        if (st.section) ent.section = String(st.section).trim().toUpperCase();
+      }
+    });
+
+    list.forEach(ex => {
+      (ex.rec.students || []).forEach(st => {
+        const ent = ensureEntry(st);
+        if (ent) {
+          ent.examRolls[ex.tk] = String(st.rollNo == null ? "" : st.rollNo).trim();
+          if (!ent.section && st.section) ent.section = String(st.section).trim().toUpperCase();
+        }
+      });
+    });
+
+    // 2. Determine targetRoll for each EMIS student based on sourceMode
+    const allEntries = Array.from(byEmis.values());
+
+    if (sourceMode === "ALPHA_RESEQ") {
+      // Group by section, sort alphabetically by name, assign 1, 2, 3...
+      const bySec = {};
+      allEntries.forEach(ent => {
+        const sec = ent.section || "A";
+        (bySec[sec] = bySec[sec] || []).push(ent);
+      });
+      Object.keys(bySec).sort().forEach(sec => {
+        bySec[sec].sort((a, b) => (a.name || a.nameTa || a.emisId).localeCompare(b.name || b.nameTa || b.emisId, "en", { sensitivity: "base" }));
+        bySec[sec].forEach((ent, idx) => {
+          ent.targetRoll = String(idx + 1);
+        });
+      });
+    } else {
+      // "TERM" or "CLASS_MASTER"
+      const pickTk = (sourceMode === "TERM" && sourceTermTk) ? sourceTermTk : (list[0] ? list[0].tk : "");
+      allEntries.forEach(ent => {
+        let chosen = "";
+        if (sourceMode === "CLASS_MASTER") {
+          chosen = ent.cmRoll || (pickTk ? ent.examRolls[pickTk] : "") || "";
+        } else {
+          chosen = (pickTk ? ent.examRolls[pickTk] : "") || ent.cmRoll || "";
+        }
+        // Fallback to first non-empty rollNo across any exam
+        if (!chosen) {
+          for (const ex of list) {
+            if (ent.examRolls[ex.tk]) { chosen = ent.examRolls[ex.tk]; break; }
+          }
+        }
+        ent.targetRoll = chosen;
+      });
+    }
+
+    // 3. Detect mismatches & count total changes across all exams + Class Master
+    let mismatchStudents = 0;
+    let totalCellsToUpdate = 0;
+    allEntries.forEach(ent => {
+      const distinctSet = new Set();
+      let willChange = false;
+      list.forEach(ex => {
+        if (ex.tk in ent.examRolls) {
+          const cur = ent.examRolls[ex.tk];
+          if (cur) distinctSet.add(cur);
+          if (ent.targetRoll && cur !== ent.targetRoll) {
+            willChange = true;
+            totalCellsToUpdate++;
+          }
+        }
+      });
+      if (ent.cmRoll && ent.targetRoll && ent.cmRoll !== ent.targetRoll) {
+        willChange = true;
+      }
+      ent.hasMismatch = (distinctSet.size > 1) || willChange;
+      if (ent.hasMismatch) mismatchStudents++;
+    });
+
+    // Sort preview rows: mismatches first, then section + numeric targetRoll
+    allEntries.sort((a, b) => {
+      if (a.hasMismatch !== b.hasMismatch) return a.hasMismatch ? -1 : 1;
+      if (a.section !== b.section) return a.section.localeCompare(b.section);
+      return (parseInt(a.targetRoll, 10) || 99999) - (parseInt(b.targetRoll, 10) || 99999);
+    });
+
+    return { store, list, cm, allEntries, mismatchStudents, totalCellsToUpdate };
+  }
+
+  window.openUnifiedEmisRollNoSyncModalV1143 = function() {
+    const ctx = getActiveContext43();
+    if (!ctx.uNo) {
+      if (typeof showToast === "function") showToast("⚠️ முதலில் ஒரு பள்ளியைத் தேர்ந்தெடுக்கவும்.", "#f59e0b");
+      return;
+    }
+    const { list } = getAllTermsForSchool43(ctx.uNo, ctx.is12);
+    if (!list.length) {
+      if (typeof showToast === "function") showToast("ℹ️ இந்த வகுப்பிற்கு இன்னும் தேர்வுப் பதிவுகள் இல்லை.", "#f59e0b");
+      return;
+    }
+
+    let modal = document.getElementById("ceosvgUnifiedRollSyncModalV1143");
+    if (modal) modal.remove();
+
+    const termOpts = list.map(ex =>
+      `<option value="${esc43(ex.tk)}" ${ex.tk === ctx.activeTerm ? "selected" : ""}>${esc43(ex.label)} (${ex.rec.students.length} மாணவர்)</option>`
+    ).join("");
+
+    modal = document.createElement("div");
+    modal.id = "ceosvgUnifiedRollSyncModalV1143";
+    modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.75);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;";
+    modal.innerHTML = `
+      <div style="background:#fff;width:100%;max-width:1040px;max-height:92vh;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.42);">
+        <div style="background:linear-gradient(135deg,#1e3a8a,#0284c7);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <div style="font-size:1.02rem;font-weight:900;">🔢 அனைத்துத் தேர்வுகளிலும் ஒரே Roll No ஒத்திசைவு — EMIS எண் அடிப்படையில் (${ctx.is12 ? "12-ஆம் வகுப்பு" : "10-ஆம் வகுப்பு"})</div>
+            <div style="font-size:0.75rem;opacity:0.93;">${esc43(ctx.sch ? (ctx.sch.nameTa || ctx.sch.nameEn) : "")} (U.NO: ${esc43(ctx.uNo)}) — மதிப்பெண்கள் எதுவும் மாறாமல் EMIS எண்ணுடன் ஒப்பிட்டு Roll No மட்டும் சீரமைக்கப்படும்.</div>
+          </div>
+          <button type="button" onclick="document.getElementById('ceosvgUnifiedRollSyncModalV1143').remove()" style="background:rgba(255,255,255,0.22);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-weight:900;cursor:pointer;">✕ Close</button>
+        </div>
+        <div style="padding:12px 16px;background:#f8fafc;border-bottom:1.5px solid #e2e8f0;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+          <div style="flex:1;min-width:240px;">
+            <label style="display:block;font-size:0.75rem;font-weight:900;color:#0f294a;margin-bottom:4px;">ஆதார Roll No முறை (Master Source)</label>
+            <select id="v1143RollSourceMode" onchange="window.refreshUnifiedRollSyncPreviewV1143()" style="width:100%;padding:7px 10px;border:1.5px solid #94a3b8;border-radius:8px;font-weight:800;font-size:0.8rem;">
+              <option value="TERM">📋 தேர்ந்தெடுத்த தேர்வின் Roll No-ஐ ஆதாரமாகக் கொள் (Selected Exam)</option>
+              <option value="CLASS_MASTER">📘 Class Master Roll No-ஐ ஆதாரமாகக் கொள் (Class Master)</option>
+              <option value="ALPHA_RESEQ">🔢 பிரிவு வாரியாக அகர வரிசையில் 1, 2, 3... எனப் புதிதாக வரிசைப்படுத்து (A–Z)</option>
+            </select>
+          </div>
+          <div id="v1143SourceTermWrap" style="flex:1;min-width:220px;">
+            <label style="display:block;font-size:0.75rem;font-weight:900;color:#0f294a;margin-bottom:4px;">ஆதாரத் தேர்வு (Source Exam)</label>
+            <select id="v1143RollSourceTerm" onchange="window.refreshUnifiedRollSyncPreviewV1143()" style="width:100%;padding:7px 10px;border:1.5px solid #94a3b8;border-radius:8px;font-weight:800;font-size:0.8rem;">
+              ${termOpts}
+            </select>
+          </div>
+          <div>
+            <label style="display:flex;align-items:center;gap:6px;font-size:0.78rem;font-weight:800;color:#334155;cursor:pointer;padding:7px 10px;background:#fff;border:1.5px solid #cbd5e1;border-radius:8px;">
+              <input type="checkbox" id="v1143OnlyMismatchChk" onchange="window.refreshUnifiedRollSyncPreviewV1143()">
+              மாறுபாடு உள்ள மாணவர்கள் மட்டும்
+            </label>
+          </div>
+        </div>
+        <div id="v1143RollSyncBody" style="padding:12px 16px;overflow-y:auto;flex:1;"></div>
+        <div style="padding:10px 16px;background:#f8fafc;border-top:1.5px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div id="v1143RollSyncFooterMsg" style="font-size:0.78rem;font-weight:800;color:#0f766e;"></div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" onclick="document.getElementById('ceosvgUnifiedRollSyncModalV1143').remove()" class="btn btn-outline btn-sm" style="font-weight:800;">✕ Close</button>
+            <button type="button" id="v1143ApplyRollSyncBtn" onclick="window.applyUnifiedEmisRollNoSyncV1143()" class="btn btn-primary btn-sm" style="font-weight:900;background:linear-gradient(135deg,#0f766e,#0284c7);border:none;">✅ அனைத்துத் தேர்வுகளிலும் Roll No ஒத்திசை &amp; Save (D1)</button>
+          </div>
+        </div>
+      </div>`;
+    document.body.appendChild(modal);
+    window.refreshUnifiedRollSyncPreviewV1143();
+  };
+
+  window.refreshUnifiedRollSyncPreviewV1143 = function() {
+    const ctx = getActiveContext43();
+    const mode = document.getElementById("v1143RollSourceMode")?.value || "TERM";
+    const srcTermWrap = document.getElementById("v1143SourceTermWrap");
+    if (srcTermWrap) srcTermWrap.style.display = (mode === "TERM") ? "block" : "none";
+    const srcTerm = document.getElementById("v1143RollSourceTerm")?.value || ctx.activeTerm;
+    const onlyMismatch = Boolean(document.getElementById("v1143OnlyMismatchChk")?.checked);
+
+    const res = buildUnifiedRollPreviewV1143(ctx.uNo, ctx.is12, mode, srcTerm);
+    window._v1143LastPreview = { ctx, mode, srcTerm, res };
+
+    const body = document.getElementById("v1143RollSyncBody");
+    const foot = document.getElementById("v1143RollSyncFooterMsg");
+    const applyBtn = document.getElementById("v1143ApplyRollSyncBtn");
+    if (!body) return;
+
+    const shown = onlyMismatch ? res.allEntries.filter(e => e.hasMismatch) : res.allEntries;
+    const examCols = res.list.map(ex => `<th style="padding:6px;white-space:nowrap;">${esc43(ex.shortLbl)}</th>`).join("");
+
+    const rowsHtml = shown.map((ent, idx) => {
+      const cells = res.list.map(ex => {
+        if (!(ex.tk in ent.examRolls)) return `<td style="padding:5px;text-align:center;color:#cbd5e1;">—</td>`;
+        const cur = ent.examRolls[ex.tk];
+        const diff = Boolean(ent.targetRoll && cur !== ent.targetRoll);
+        return `<td style="padding:5px;text-align:center;font-weight:${diff ? "900" : "700"};background:${diff ? "#fef2f2" : "#f0fdf4"};color:${diff ? "#b91c1c" : "#15803d"};">${esc43(cur || "-")} ${diff ? `→ <strong>${esc43(ent.targetRoll)}</strong>` : ""}</td>`;
+      }).join("");
+      return `<tr style="border-bottom:1px solid #e2e8f0;background:${ent.hasMismatch ? "#fffbeb" : "#fff"};">
+        <td style="padding:5px;text-align:center;font-weight:800;color:#64748b;">${idx + 1}</td>
+        <td style="padding:5px;text-align:center;font-family:monospace;font-weight:900;color:#1e40af;">${esc43(ent.emisId)}</td>
+        <td style="padding:5px;font-weight:800;color:#0f294a;">${esc43(ent.nameTa || ent.name)}</td>
+        <td style="padding:5px;text-align:center;font-weight:900;">${esc43(ent.section)}</td>
+        <td style="padding:5px;text-align:center;font-weight:900;background:#dbeafe;color:#1e3a8a;">${esc43(ent.targetRoll || "-")}</td>
+        ${cells}
+      </tr>`;
+    }).join("");
+
+    body.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:10px;">
+        <div style="background:#eff6ff;border:1.5px solid #3b82f6;border-radius:10px;padding:8px;text-align:center;"><div style="font-size:0.72rem;font-weight:800;color:#1d4ed8;">மொத்த EMIS மாணவர்கள்</div><div style="font-size:1.25rem;font-weight:900;color:#1e3a8a;">${res.allEntries.length}</div></div>
+        <div style="background:#f0fdfa;border:1.5px solid #14b8a6;border-radius:10px;padding:8px;text-align:center;"><div style="font-size:0.72rem;font-weight:800;color:#0f766e;">தேர்வுகளின் எண்ணிக்கை</div><div style="font-size:1.25rem;font-weight:900;color:#115e59;">${res.list.length}</div></div>
+        <div style="background:${res.mismatchStudents > 0 ? "#fef2f2" : "#f0fdf4"};border:1.5px solid ${res.mismatchStudents > 0 ? "#ef4444" : "#22c55e"};border-radius:10px;padding:8px;text-align:center;"><div style="font-size:0.72rem;font-weight:800;color:${res.mismatchStudents > 0 ? "#b91c1c" : "#15803d"};">Roll No மாறுபாடு உள்ளவர்கள்</div><div style="font-size:1.25rem;font-weight:900;color:${res.mismatchStudents > 0 ? "#991b1b" : "#14532d"};">${res.mismatchStudents}</div></div>
+        <div style="background:#fff7ed;border:1.5px solid #f97316;border-radius:10px;padding:8px;text-align:center;"><div style="font-size:0.72rem;font-weight:800;color:#c2410c;">சீரமைக்கப்படும் பதிவுகள்</div><div style="font-size:1.25rem;font-weight:900;color:#9a3412;">${res.totalCellsToUpdate}</div></div>
+      </div>
+      <div style="max-height:380px;overflow:auto;border:1.5px solid #cbd5e1;border-radius:10px;">
+        <table style="width:100%;border-collapse:collapse;font-size:0.76rem;">
+          <thead style="position:sticky;top:0;z-index:2;background:#0f294a;color:#fff;">
+            <tr>
+              <th style="padding:6px;">#</th>
+              <th style="padding:6px;">EMIS எண்</th>
+              <th style="padding:6px;text-align:left;">மாணவர் பெயர்</th>
+              <th style="padding:6px;">பிரிவு</th>
+              <th style="padding:6px;background:#1d4ed8;">புதிய Roll No</th>
+              ${examCols}
+            </tr>
+          </thead>
+          <tbody>${rowsHtml || `<tr><td colspan="${5 + res.list.length}" style="padding:18px;text-align:center;color:#15803d;font-weight:800;">✅ அனைத்துத் தேர்வுகளிலும் Roll No ஏற்கனவே ஒரே மாதிரியாக உள்ளது!</td></tr>`}</tbody>
+        </table>
+      </div>`;
+
+    if (foot) {
+      foot.textContent = res.mismatchStudents > 0
+        ? `⚠️ ${res.mismatchStudents} மாணவர்களுக்கு Roll No மாறுபாடு உள்ளது. 'ஒத்திசை & Save' கிளிக் செய்தால் அனைத்துத் தேர்வுகளிலும் ஒரே Roll No அமைக்கப்படும்.`
+        : "✅ அனைத்துத் தேர்வுகளிலும் EMIS அடிப்படையில் Roll No ஏற்கனவே சீராக உள்ளது!";
+    }
+    if (applyBtn) applyBtn.disabled = (res.mismatchStudents === 0 && res.totalCellsToUpdate === 0);
+  };
+
+  window.applyUnifiedEmisRollNoSyncV1143 = async function() {
+    const pack = window._v1143LastPreview;
+    if (!pack || !pack.res) return;
+    const { ctx, res } = pack;
+    const btn = document.getElementById("v1143ApplyRollSyncBtn");
+    const foot = document.getElementById("v1143RollSyncFooterMsg");
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ ஒத்திசைக்கப்படுகிறது..."; }
+
+    const targetByEmis = new Map();
+    res.allEntries.forEach(ent => {
+      if (ent.emisId && ent.targetRoll) targetByEmis.set(ent.emisId, ent.targetRoll);
+    });
+
+    let updatedExamCount = 0;
+    let updatedRowCount = 0;
+
+    // 1. Update every exam term's students ONLY on rollNo (100% marks-safe) + sort by section & numeric rollNo
+    res.list.forEach(ex => {
+      let touched = false;
+      (ex.rec.students || []).forEach(st => {
+        const em = normEmis43(st && st.emisId);
+        if (em && targetByEmis.has(em)) {
+          const newRoll = targetByEmis.get(em);
+          if (String(st.rollNo || "").trim() !== newRoll) {
+            st.rollNo = newRoll;
+            touched = true;
+            updatedRowCount++;
+          }
+        }
+      });
+      if (touched) {
+        ex.rec.students.sort((a, b) => {
+          const sa = String((a && a.section) || "A").trim().toUpperCase();
+          const sb = String((b && b.section) || "A").trim().toUpperCase();
+          if (sa !== sb) return sa.localeCompare(sb);
+          return (parseInt(a && a.rollNo, 10) || 99999) - (parseInt(b && b.rollNo, 10) || 99999);
+        });
+        ex.rec.updatedAt = new Date().toISOString();
+        if (typeof markRaTermDirtyForUNo === "function") markRaTermDirtyForUNo(ctx.uNo, ex.storeTk);
+        updatedExamCount++;
+      }
+    });
+
+    // 2. Also update Class Master rollNo so future exams inherit the exact same Roll No!
+    if (res.cm && Array.isArray(res.cm.students)) {
+      res.cm.students.forEach(st => {
+        const em = normEmis43(st && st.emisId);
+        if (em && targetByEmis.has(em)) st.rollNo = targetByEmis.get(em);
+      });
+      res.cm.students.sort((a, b) => {
+        const sa = String((a && a.section) || "A").trim().toUpperCase();
+        const sb = String((b && b.section) || "A").trim().toUpperCase();
+        if (sa !== sb) return sa.localeCompare(sb);
+        return (parseInt(a && a.rollNo, 10) || 99999) - (parseInt(b && b.rollNo, 10) || 99999);
+      });
+    }
+
+    // 3. Persist to localStorage & Cloudflare D1
+    try {
+      if (typeof saveExamResultAnalysisStore === "function") {
+        saveExamResultAnalysisStore(true);
+      } else if (typeof safeSetStorage === "function") {
+        safeSetStorage("CEOSVG_EXAM_RESULT_ANALYSIS_2026_V1", res.store, true);
+      }
+      if (typeof syncExamResultAnalysisToCloud === "function") {
+        await Promise.race([syncExamResultAnalysisToCloud(true), new Promise(r => setTimeout(r, 4000))]);
+      }
+    } catch (e) {}
+
+    if (foot) foot.textContent = `✅ ${updatedExamCount} தேர்வுகளில் ${updatedRowCount} மாணவர் பதிவுகளின் Roll No ஒரே மாதிரியாகச் சேமிக்கப்பட்டது!`;
+    if (typeof showToast === "function") {
+      showToast(`✅ ${updatedExamCount} தேர்வுகளிலும் (${updatedRowCount} பதிவுகள்) EMIS அடிப்படையில் ஒரே Roll No ஒத்திசைக்கப்பட்டது!`, "#0f766e");
+    }
+    if (typeof window.renderSchoolMidTermModule === "function") {
+      try { window.renderSchoolMidTermModule(); } catch (e) {}
+    }
+    setTimeout(() => {
+      const m = document.getElementById("ceosvgUnifiedRollSyncModalV1143");
+      if (m) m.remove();
+    }, 800);
+  };
+
+  // Inject the Unified Roll No Sync button into both Class Master & Result Analysis header bars
+  function ensureUnifiedRollNoSyncBtnV1143() {
+    try {
+      const targets = [
+        document.getElementById("mtMainSectionClassMaster"),
+        document.getElementById("raDedicatedClassHeaderBar")
+      ].filter(Boolean);
+
+      targets.forEach((container, idx) => {
+        if (container.style.display === "none") return;
+        const btnId = "v1143UnifiedRollSyncBtn_" + idx;
+        if (document.getElementById(btnId)) return;
+        const anchor = container.querySelector("button[onclick*='triggerMidTermEmisStudentExcelUpload'], button[onclick*='addMidTermStudentRows'], button");
+        const hostEl = (anchor && anchor.parentElement) ? anchor.parentElement : container;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.id = btnId;
+        b.className = "btn btn-primary btn-sm";
+        b.style.cssText = "background:linear-gradient(135deg,#1e3a8a,#0284c7);border:none;color:#fff;font-weight:900;white-space:nowrap;box-shadow:0 2px 8px rgba(2,132,199,0.28);";
+        b.textContent = "🔢 அனைத்துத் தேர்வு Roll No ஒத்திசைவு (EMIS)";
+        b.onclick = function() { window.openUnifiedEmisRollNoSyncModalV1143(); };
+        hostEl.appendChild(b);
+      });
+    } catch (e) {}
+  }
+
+  if (typeof window.renderSchoolMidTermModule === "function" && !window.renderSchoolMidTermModule.__v1143RollSyncWrapped) {
+    const _origMt43 = window.renderSchoolMidTermModule;
+    window.renderSchoolMidTermModule = function() {
+      const res = _origMt43.apply(this, arguments);
+      setTimeout(ensureUnifiedRollNoSyncBtnV1143, 60);
+      return res;
+    };
+    window.renderSchoolMidTermModule.__v1143RollSyncWrapped = true;
+  }
+  setTimeout(ensureUnifiedRollNoSyncBtnV1143, 1800);
+})();
