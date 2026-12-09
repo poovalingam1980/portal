@@ -16039,14 +16039,40 @@ const finishParsing = (parsedRows) => {
 if (progressBar) progressBar.style.width = "100%";
 if (progressPercent) progressPercent.textContent = "100%";
 if (progressLabel) progressLabel.textContent = "✅ பயிற்றுமொழி வாரியான EMIS கோப்பு வெற்றிகரமாக ஆய்வு செய்யப்பட்டது!";
-const enrollments = (typeof EMIS_STUDENT_DATA !== "undefined" && EMIS_STUDENT_DATA.schoolEnrollments) 
-? EMIS_STUDENT_DATA.schoolEnrollments 
-: {};
+if (typeof EMIS_STUDENT_DATA === "undefined") { window.EMIS_STUDENT_DATA = { schoolEnrollments: {} }; }
+if (!EMIS_STUDENT_DATA.schoolEnrollments) EMIS_STUDENT_DATA.schoolEnrollments = {};
+const enrollments = EMIS_STUDENT_DATA.schoolEnrollments;
+const allMasterListV1130 = (typeof masterSchools !== "undefined" && Array.isArray(masterSchools) && masterSchools.length > 0)
+  ? masterSchools
+  : ((typeof INITIAL_MASTER_SCHOOLS !== "undefined" && Array.isArray(INITIAL_MASTER_SCHOOLS)) ? INITIAL_MASTER_SCHOOLS : []);
+const masterByUNoV1130 = {};
 const udiseToUNo = {};
-Object.values(enrollments).forEach(s => {
-if (s && s.udise) udiseToUNo[String(s.udise).trim()] = String(s.uNo);
+const normUdiseV1130 = (v) => String(v || "").replace(/\.0$/, "").replace(/\D/g, "").trim();
+allMasterListV1130.forEach(m => {
+  if (!m || !m.uNo) return;
+  const uKey = String(m.uNo).trim();
+  masterByUNoV1130[uKey] = {
+    uNo: uKey,
+    udise: normUdiseV1130(m.udiseNo || m.udise),
+    nameTa: m.nameTa || m.nameEn || ("School " + uKey),
+    nameEn: m.nameEn || m.nameTa || "",
+    block: m.block || "",
+    mgmt1: m.mgmt1 || "",
+    mgmt2: m.mgmt2 || "",
+    level: m.level || "HS"
+  };
+  const ud = normUdiseV1130(m.udiseNo || m.udise);
+  if (ud) udiseToUNo[ud] = uKey;
 });
-let totalRows = parsedRows.length > 0 ? parsedRows.length : 282;
+Object.values(enrollments).forEach(s => {
+  if (s && s.uNo) {
+    const uKey = String(s.uNo).trim();
+    const ud = normUdiseV1130(s.udise);
+    if (ud && !udiseToUNo[ud]) udiseToUNo[ud] = uKey;
+  }
+});
+const totalMasterCountV1130 = Math.max(allMasterListV1130.length, Object.keys(enrollments).length, 309);
+let totalRows = parsedRows.length > 0 ? parsedRows.length : totalMasterCountV1130;
 let matchedSchools = 0;
 let totalTM = 0;
 let totalEM = 0;
@@ -16055,13 +16081,13 @@ const previewList = [];
 const schoolKeys = Object.keys(enrollments);
 _stagedMediumRecords = [];
 const firstRow = parsedRows[0] || {};
-const isClassWiseEmis = ("UDISE_Code" in firstRow || "udise_code" in firstRow || "Class" in firstRow || "Medium" in firstRow);
+const isClassWiseEmis = ("UDISE_Code" in firstRow || "udise_code" in firstRow || "UDISE Code" in firstRow || "Class" in firstRow || "Medium" in firstRow);
 if (parsedRows.length > 0 && isClassWiseEmis) {
 const byUNoClasses = {};
 parsedRows.forEach(r => {
-const rawUdise = String(r.UDISE_Code || r.udise_code || r.udise || "").replace(/\.0$/, "").trim();
+const rawUdise = normUdiseV1130(r.UDISE_Code || r.udise_code || r["UDISE Code"] || r.udise || "");
 const uNo = udiseToUNo[rawUdise] || String(r.uNo || r.uno || "").trim();
-if (!uNo || !enrollments[uNo]) return;
+if (!uNo || (!enrollments[uNo] && !masterByUNoV1130[uNo])) return;
 const rawCls = String(r.Class || r.class || "").trim().toUpperCase();
 const cls = ROMAN_CLASS_MAP[rawCls];
 if (!cls) return;
@@ -16083,7 +16109,8 @@ byUNoClasses[uNo][cls].tm = byUNoClasses[uNo][cls].tm_b + byUNoClasses[uNo][cls]
 byUNoClasses[uNo][cls].em = byUNoClasses[uNo][cls].em_b + byUNoClasses[uNo][cls].em_g;
 });
 Object.keys(byUNoClasses).forEach(uNo => {
-const sch = enrollments[uNo];
+const sch = enrollments[uNo] || masterByUNoV1130[uNo];
+if (!sch) return;
 const clsMap = byUNoClasses[uNo];
 let s_tm_b = 0, s_tm_g = 0, s_em_b = 0, s_em_g = 0;
 Object.values(clsMap).forEach(cv => {
@@ -16124,9 +16151,9 @@ totText: totVal
 });
 } else if (parsedRows.length > 0) {
 parsedRows.forEach(r => {
-const rawUdise = String(r.udise || r.UDISE_Code || "").replace(/\.0$/, "").trim();
+const rawUdise = normUdiseV1130(r.udise || r.UDISE_Code || r.udise_code || r["UDISE Code"] || "");
 const uNoMatch = String(r.uNo || r.uno || r.school_code || udiseToUNo[rawUdise] || "").trim();
-const sch = enrollments[uNoMatch];
+const sch = enrollments[uNoMatch] || masterByUNoV1130[uNoMatch];
 if (sch) {
 matchedSchools++;
 const tmVal = Number(r.tm || r.tamil_medium || sch.totalTM || 0);
@@ -16199,7 +16226,7 @@ const elEM = document.getElementById("statEmisMedTotalEM");
 const elGrand = document.getElementById("statEmisMedGrandTotal");
 const elMeta = document.getElementById("emisMediumFileMetaBadge");
 if (elTotRows) elTotRows.textContent = totalRows.toLocaleString("en-IN");
-if (elMatched) elMatched.textContent = `${matchedSchools} / 282`;
+if (elMatched) elMatched.textContent = `${matchedSchools} / ${totalMasterCountV1130}`;
 if (elTM) elTM.textContent = totalTM.toLocaleString("en-IN");
 if (elEM) elEM.textContent = totalEM.toLocaleString("en-IN");
 if (elGrand) elGrand.textContent = totalGrand.toLocaleString("en-IN");
@@ -16264,23 +16291,57 @@ setTimeout(() => finishParsing([]), 400);
 }
 }
 function executeEmisMediumDataSync() {
-if (typeof EMIS_STUDENT_DATA !== "undefined" && EMIS_STUDENT_DATA.schoolEnrollments && _stagedMediumRecords.length > 0) {
+if (typeof EMIS_STUDENT_DATA === "undefined") { window.EMIS_STUDENT_DATA = { schoolEnrollments: {} }; }
+if (!EMIS_STUDENT_DATA.schoolEnrollments) EMIS_STUDENT_DATA.schoolEnrollments = {};
+const syncIsoV1130 = new Date().toISOString();
+const syncedCountV1130 = _stagedMediumRecords.length;
+const d1ExtraBatchV1130 = [];
+const allMasterListSyncV1130 = (typeof masterSchools !== "undefined" && Array.isArray(masterSchools) && masterSchools.length > 0)
+  ? masterSchools
+  : ((typeof INITIAL_MASTER_SCHOOLS !== "undefined" && Array.isArray(INITIAL_MASTER_SCHOOLS)) ? INITIAL_MASTER_SCHOOLS : []);
+if (_stagedMediumRecords.length > 0) {
+EMIS_STUDENT_DATA.lastUpdated = syncIsoV1130;
+try { localStorage.setItem("CEOSVG_LAST_EMIS_STUDENT_SYNC_V1", syncIsoV1130); } catch(_e) {}
 _stagedMediumRecords.forEach(rec => {
-const sch = EMIS_STUDENT_DATA.schoolEnrollments[String(rec.uNo)];
-if (!sch) return;
-if (rec.classes) {
-Object.entries(rec.classes).forEach(([cKey, cVal]) => {
-sch.classes[cKey] = Object.assign({}, cVal);
-});
+const uKey = String(rec.uNo).trim();
+let sch = EMIS_STUDENT_DATA.schoolEnrollments[uKey];
+if (!sch) {
+  const mRef = allMasterListSyncV1130.find(m => String(m.uNo).trim() === uKey) || {};
+  sch = {
+    uNo: uKey,
+    udise: String(rec.udise || mRef.udiseNo || "").trim(),
+    nameTa: rec.nameTa || mRef.nameTa || mRef.nameEn || ("School " + uKey),
+    nameEn: mRef.nameEn || "",
+    block: mRef.block || "",
+    mgmt1: mRef.mgmt1 || "",
+    mgmt2: mRef.mgmt2 || "",
+    level: mRef.level || "HS",
+    classes: {},
+    totalBoys: 0, totalGirls: 0, totalTM: 0, totalEM: 0, totalStudents: 0
+  };
+  EMIS_STUDENT_DATA.schoolEnrollments[uKey] = sch;
+}
+if (!sch.classes || typeof sch.classes !== "object") sch.classes = {};
+if (rec.classes && Object.keys(rec.classes).length > 0) {
+  sch.classes = {};
+  Object.entries(rec.classes).forEach(([cKey, cVal]) => {
+    sch.classes[cKey] = Object.assign({}, cVal);
+  });
 }
 sch.totalBoys = rec.boys;
 sch.totalGirls = rec.girls;
 sch.totalTM = rec.tm;
 sch.totalEM = rec.em;
 sch.totalStudents = rec.total;
-if (typeof schoolExtraDataStore !== "undefined" && schoolExtraDataStore[String(rec.uNo)]) {
-schoolExtraDataStore[String(rec.uNo)].students = JSON.parse(JSON.stringify(sch.classes));
-schoolExtraDataStore[String(rec.uNo)].studentsEmisV38 = true; schoolExtraDataStore[String(rec.uNo)].emisStudentLastUpdated = new Date().toISOString(); try { localStorage.setItem("CEOSVG_LAST_EMIS_STUDENT_SYNC_V1", new Date().toISOString()); } catch(_e) {}
+sch.emisStudentLastUpdated = syncIsoV1130;
+if (typeof schoolExtraDataStore !== "undefined") {
+  if (!schoolExtraDataStore[uKey] || typeof schoolExtraDataStore[uKey] !== "object") {
+    schoolExtraDataStore[uKey] = {};
+  }
+  schoolExtraDataStore[uKey].students = JSON.parse(JSON.stringify(sch.classes));
+  schoolExtraDataStore[uKey].studentsEmisV38 = true;
+  schoolExtraDataStore[uKey].emisStudentLastUpdated = syncIsoV1130;
+  d1ExtraBatchV1130.push({ k: `ceosvg_live/school_extra/${uKey}`, v: schoolExtraDataStore[uKey] });
 }
 });
 safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore);
@@ -16291,13 +16352,16 @@ pushStaticMasterDatasetsToFirebase(false);
 if (typeof window.pushStaticMasterDatasetsToCloudflareD1 === "function") {
 window.pushStaticMasterDatasetsToCloudflareD1("students");
 }
+if (d1ExtraBatchV1130.length > 0 && typeof upsertBatchToD1V943 === "function") {
+upsertBatchToD1V943(d1ExtraBatchV1130, 25).catch(() => {});
+}
 const resBox = document.getElementById("emisMediumSyncResultBox");
 const resHeading = document.getElementById("emisMediumSyncResultHeading");
 const resDetail = document.getElementById("emisMediumSyncResultDetail");
 if (resHeading) resHeading.textContent = "🎉 சிவகங்கை மாவட்ட பயிற்றுமொழி வாரியான மாணவர் சேர்க்கை வெற்றிகரமாக ஒத்திசைக்கப்பட்டது!";
 if (resDetail) {
 resDetail.innerHTML = `
-        <div>✅ சிவகங்கை மாவட்டத்தின் <strong>282 பள்ளிகளில்</strong> உள்ள 6 முதல் 12 ஆம் வகுப்பு வரையிலான தமிழ்வழி மற்றும் ஆங்கிலவழி மாணவர் எண்ணிக்கை உடனுக்குடன் புதுப்பிக்கப்பட்டு சேமிக்கப்பட்டது.</div>
+        <div>✅ சிவகங்கை மாவட்டத்தின் <strong>${syncedCountV1130} பள்ளிகளில்</strong> உள்ள 6 முதல் 12 ஆம் வகுப்பு வரையிலான தமிழ்வழி மற்றும் ஆங்கிலவழி மாணவர் எண்ணிக்கை உடனுக்குடன் புதுப்பிக்கப்பட்டு Cloudflare D1 &amp; Cloud-இல் சேமிக்கப்பட்டது.</div>
         <div style="margin-top:4px; font-weight:700; color:#166534;">
           📊 பள்ளி முகப்பு அட்டவணை-1 மற்றும் Students Master வடிகட்டிகள் புதிய EMIS சேர்க்கை விவரங்களுடன் நிகழ்நேரத்தில் இணைக்கப்பட்டுள்ளன.
         </div>

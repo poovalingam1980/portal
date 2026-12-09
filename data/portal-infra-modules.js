@@ -8463,3 +8463,188 @@
     window.loadAdminSchoolFacilitiesFromD1V1142();
   }, 1500);
 })();
+
+
+/* ============================================================================
+ * CEOSVG v11.30: INTEGRATED SCHOOL PORTAL EXAM CENTRE CARDS INSIDE HM PANEL
+ * Renders 10th Public, 10th Practical, 12th Public & 12th Practical centre
+ * details (Host / Attached) in a compact dark-glassmorphic grid inside
+ * #schoolDashboardIdentityPanel right beside Headmaster Name & Contact info.
+ * ============================================================================ */
+(function () {
+  if (window.__CEOSVG_HM_EXAM_CENTRES_V1130__) return;
+  window.__CEOSVG_HM_EXAM_CENTRES_V1130__ = true;
+
+  function esc30(v) {
+    return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function buildDarkCentreCardV1130(opts) {
+    const borderCol = opts.borderCol || "#38bdf8";
+    const badgeBg = opts.badgeBg || "#0284c7";
+    const subHtml = opts.subHtml ? `<div style="margin-top:3px;font-size:0.71rem;color:#cbd5e1;line-height:1.3;">${opts.subHtml}</div>` : "";
+    const chipsHtml = opts.chipsHtml ? `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:3px;">${opts.chipsHtml}</div>` : "";
+    return `
+      <div style="background:rgba(0,0,0,0.28);border:1px solid rgba(255,255,255,0.16);border-left:4px solid ${borderCol};border-radius:9px;padding:7px 10px;display:flex;flex-direction:column;justify-content:center;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+          <span style="background:${badgeBg};color:#fff;font-size:0.66rem;font-weight:900;padding:1.5px 7px;border-radius:999px;letter-spacing:0.2px;">${opts.badgeText}</span>
+          <span style="background:#fef08a;color:#0f294a;font-size:0.74rem;font-weight:900;padding:1px 7px;border-radius:5px;white-space:nowrap;">${opts.codeLabel}: ${esc30(opts.centreCode)}</span>
+        </div>
+        <div style="font-size:0.81rem;font-weight:800;color:#ffffff;margin-top:4px;line-height:1.3;">${opts.mainLine}</div>
+        ${subHtml}
+        ${chipsHtml}
+      </div>`;
+  }
+
+  window.renderSchool10thExamCentreBannerV1121 = function () {
+    const box = document.getElementById("sch10thExamCentreBannerV1121");
+    if (!box) return;
+    const s = (typeof activeSchoolSession !== "undefined" && activeSchoolSession) ? activeSchoolSession : null;
+    if (!s || !s.uNo) { box.style.display = "none"; box.innerHTML = ""; return; }
+
+    const uNo = String(s.uNo).trim();
+    const dge = String(s.dgeNo || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const ext = typeof getSchoolExtra === "function" ? getSchoolExtra(uNo) : ((typeof schoolExtraDataStore !== "undefined" && schoolExtraDataStore[uNo]) || {});
+    const cards = [];
+
+    // 1. 10th PUBLIC EXAM CENTRE (DCS)
+    let c10 = null, isHost10 = false;
+    const d10 = window._ceosvgDcs10LiveDataV1119;
+    if (d10 && Array.isArray(d10.centres)) {
+      c10 = d10.centres.find(c => String(c.hostUNo) === uNo);
+      if (c10) isHost10 = true;
+      else c10 = d10.centres.find(c => (c.schools || []).some(x => String(x.uNo) === uNo || (dge && String(x.dgeCode) === dge)));
+    }
+    if (!c10 && ext && ext.dcs10Link && ext.dcs10Link.attachedCentre10Code) {
+      isHost10 = Boolean(ext.dcs10Link.is10thCentreHost);
+      c10 = { centreCode: ext.dcs10Link.attachedCentre10Code, hostNameTa: ext.dcs10Link.attachedCentre10Name, totalCandidates: ext.dcs10Link.dcs10Count || 0, schools: [] };
+    }
+    if (c10) {
+      const schList = c10.schools || [];
+      const chips = isHost10 && schList.length > 1
+        ? schList.filter(x => String(x.uNo) !== uNo).map(x => `<span style="background:rgba(255,255,255,0.12);border:1px solid rgba(134,239,172,0.4);color:#dcfce7;font-size:0.66rem;font-weight:700;padding:1px 6px;border-radius:5px;">${esc30(x.nameTa || x.schoolName)}</span>`).join("")
+        : "";
+      cards.push(buildDarkCentreCardV1130({
+        borderCol: isHost10 ? "#22c55e" : "#38bdf8",
+        badgeBg: isHost10 ? "#15803d" : "#1d4ed8",
+        badgeText: isHost10 ? "🏛️ 10th பொதுத்தேர்வு மையம் (Host)" : "📍 10th பொதுத்தேர்வு (இணைப்பு)",
+        codeLabel: "மையம்",
+        centreCode: c10.centreCode,
+        mainLine: isHost10
+          ? `இணைப்புப் பள்ளிகள்: <strong style="color:#86efac;">${schList.length || 1}</strong> &nbsp;•&nbsp; மொத்த 10th: <strong style="color:#fef08a;">${c10.totalCandidates || 0}</strong>`
+          : esc30(c10.hostNameTa || c10.centreName || "-"),
+        chipsHtml: chips
+      }));
+    }
+
+    // 2. 10th SCIENCE PRACTICAL CENTRE
+    let p10 = null, isHostP10 = false;
+    const dp10 = window._ceosvgPrac10LiveDataV1125;
+    if (dp10 && Array.isArray(dp10.centres)) {
+      p10 = dp10.centres.find(c => String(c.hostUNo) === uNo);
+      if (p10) isHostP10 = true;
+      else p10 = dp10.centres.find(c => (c.schools || []).some(x => String(x.uNo) === uNo));
+    }
+    if (!p10 && ext && ext.prac10Link && ext.prac10Link.centreNo) {
+      isHostP10 = Boolean(ext.prac10Link.is10thPracHost);
+      p10 = { centreCode: ext.prac10Link.centreNo, hostNameTa: ext.prac10Link.hostNameTa, schools: [] };
+    }
+    if (p10) {
+      const att10 = (p10.schools || []).slice(1);
+      const chips = isHostP10 && att10.length
+        ? att10.map(a => `<span style="background:rgba(255,255,255,0.12);border:1px solid rgba(125,211,252,0.4);color:#e0f2fe;font-size:0.66rem;font-weight:700;padding:1px 6px;border-radius:5px;">U.${esc30(a.uNo || "-")} ${esc30(a.nameTa || a.schoolName)}</span>`).join("")
+        : "";
+      cards.push(buildDarkCentreCardV1130({
+        borderCol: isHostP10 ? "#06b6d4" : "#60a5fa",
+        badgeBg: isHostP10 ? "#0369a1" : "#2563eb",
+        badgeText: isHostP10 ? "🧪 10th செய்முறை மையம் (Host)" : "🧪 10th செய்முறை (இணைப்பு)",
+        codeLabel: "மையம்",
+        centreCode: p10.centreCode,
+        mainLine: isHostP10
+          ? `இணைப்புப் பள்ளிகள்: <strong style="color:#7dd3fc;">${att10.length}</strong>`
+          : esc30(p10.hostNameTa || p10.centreName || "-"),
+        chipsHtml: chips
+      }));
+    }
+
+    // 3. 12th (+2) PUBLIC EXAM CENTRE (DCS)
+    let c12 = null, isHost12 = false;
+    const d12 = window._ceosvgDcs12LiveDataV1122;
+    if (d12 && Array.isArray(d12.centres)) {
+      c12 = d12.centres.find(c => String(c.hostUNo) === uNo);
+      if (c12) isHost12 = true;
+      else c12 = d12.centres.find(c => (c.schools || []).some(x => String(x.uNo) === uNo || (dge && String(x.dgeCode) === dge)));
+    }
+    if (!c12 && ext && ext.dcs12Link && ext.dcs12Link.attachedCentre12Code) {
+      isHost12 = Boolean(ext.dcs12Link.is12thCentreHost);
+      c12 = { centreCode: ext.dcs12Link.attachedCentre12Code, hostNameTa: ext.dcs12Link.attachedCentre12Name, totalCandidates: ext.dcs12Link.dcs12Count || 0, schools: [] };
+    }
+    if (c12) {
+      const schList12 = c12.schools || [];
+      const chips = isHost12 && schList12.length > 1
+        ? schList12.filter(x => String(x.uNo) !== uNo).map(x => `<span style="background:rgba(255,255,255,0.12);border:1px solid rgba(196,181,253,0.45);color:#ede9fe;font-size:0.66rem;font-weight:700;padding:1px 6px;border-radius:5px;">${esc30(x.nameTa || x.schoolName)}</span>`).join("")
+        : "";
+      cards.push(buildDarkCentreCardV1130({
+        borderCol: isHost12 ? "#a78bfa" : "#c084fc",
+        badgeBg: isHost12 ? "#6d28d9" : "#7e22ce",
+        badgeText: isHost12 ? "🎓 12th பொதுத்தேர்வு மையம் (Host)" : "📍 12th பொதுத்தேர்வு (இணைப்பு)",
+        codeLabel: "மையம்",
+        centreCode: c12.centreCode,
+        mainLine: isHost12
+          ? `இணைப்புப் பள்ளிகள்: <strong style="color:#ddd6fe;">${schList12.length || 1}</strong> &nbsp;•&nbsp; மொத்த +2: <strong style="color:#fef08a;">${c12.totalCandidates || 0}</strong>`
+          : esc30(c12.hostNameTa || c12.centreName || "-"),
+        chipsHtml: chips
+      }));
+    }
+
+    // 4. 12th (+2) PRACTICAL EXAM CENTRE
+    let p12 = null, isHostP12 = false;
+    const dp12 = window._ceosvgPrac12LiveDataV1124;
+    if (dp12 && Array.isArray(dp12.centres)) {
+      p12 = dp12.centres.find(c => String(c.hostUNo) === uNo);
+      if (p12) isHostP12 = true;
+      else p12 = dp12.centres.find(c => (c.schools || []).some(x => String(x.uNo) === uNo));
+    }
+    if (!p12 && ext && ext.prac12Link && ext.prac12Link.centreNo) {
+      isHostP12 = Boolean(ext.prac12Link.is12thPracHost);
+      p12 = { centreCode: ext.prac12Link.centreNo, zone: ext.prac12Link.zone, hostNameTa: ext.prac12Link.hostNameTa, schools: [] };
+    }
+    if (p12) {
+      const att12 = (p12.schools || []).slice(1);
+      const chips = isHostP12 && att12.length
+        ? att12.map(a => `<span style="background:rgba(255,255,255,0.12);border:1px solid rgba(94,234,212,0.45);color:#ccfbf1;font-size:0.66rem;font-weight:700;padding:1px 6px;border-radius:5px;">U.${esc30(a.uNo || "-")} ${esc30(a.nameTa || a.schoolName)}</span>`).join("")
+        : "";
+      const zTag = p12.zone ? ` (${esc30(p12.zone)})` : "";
+      cards.push(buildDarkCentreCardV1130({
+        borderCol: isHostP12 ? "#2dd4bf" : "#22d3ee",
+        badgeBg: isHostP12 ? "#0f766e" : "#0e7490",
+        badgeText: (isHostP12 ? "🔬 12th செய்முறை மையம் (Host)" : "🔬 12th செய்முறை (இணைப்பு)") + zTag,
+        codeLabel: "மையம்",
+        centreCode: p12.centreCode,
+        mainLine: isHostP12
+          ? `இணைப்புப் பள்ளிகள்: <strong style="color:#99f6e4;">${att12.length}</strong>`
+          : esc30(p12.hostNameTa || p12.centreName || "-"),
+        chipsHtml: chips
+      }));
+    }
+
+    if (!cards.length) {
+      box.style.display = "none";
+      box.innerHTML = "";
+      return;
+    }
+
+    box.style.display = "flex";
+    box.style.flexDirection = "column";
+    box.style.justifyContent = "center";
+    box.innerHTML = `
+      <div style="background:rgba(255,255,255,0.08);border:1px solid rgba(148,163,184,0.28);border-radius:11px;padding:8px 10px;">
+        <div style="font-size:0.68rem;font-weight:900;color:#fde047;letter-spacing:0.35px;margin-bottom:6px;display:flex;align-items:center;gap:5px;">
+          <span>🏛️ இணைப்பு &amp; தேர்வு மைய விவரங்கள் (EXAM CENTRES)</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(225px, 1fr));gap:7px;">
+          ${cards.join("")}
+        </div>
+      </div>`;
+  };
+})();
