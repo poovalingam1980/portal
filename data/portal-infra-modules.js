@@ -7601,3 +7601,865 @@
 
   setTimeout(() => { window.loadAdminSchoolLocationsFromD1V1130(); }, 1800);
 })();
+
+
+
+/* ============================================================================
+ * v11.42: SCHOOL MASTER — EXISTING SCHOOL INFRASTRUCTURE FACILITIES MODULE
+ * - Uploads Govt. School Infrastructure Information.xlsx (auto-merges
+ *   'State Data' + 'F1_School ' by UDISE / U.No, plus generic single-sheet fallback)
+ * - Syncs to Cloudflare D1: ceosvg_live/stores/CEOSVG_SCHOOL_FACILITIES_V1
+ *   and per-school ceosvg_live/school_extra/{uNo}/schoolFacilities
+ * - Reflects live in School Portal -> 2. சுயவிவரம் (#schExistingFacilitiesCardV1142)
+ *   and தேவைகள் (#schNeedsExistingFacilitiesStripV1142) with school-level edit & sync
+ * ============================================================================ */
+(function initCeosvgSchoolFacilitiesV1142() {
+  const FAC_CLOUD_PATH = "ceosvg_live/stores/CEOSVG_SCHOOL_FACILITIES_V1";
+  const FAC_LOCAL_KEY = "CEOSVG_SCHOOL_FACILITIES_V1";
+
+  window._ceosvgSchoolFacStoreV1142 = window._ceosvgSchoolFacStoreV1142 || {
+    updatedAt: "",
+    fileName: "",
+    totalMatched: 0,
+    facilitiesMap: {}
+  };
+  window._ceosvgSchoolFacDraftV1142 = null;
+
+  function escF42(v) {
+    return String(v == null ? "" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function numF42(v) {
+    if (v === null || v === undefined || v === "") return 0;
+    const cleaned = String(v).replace(/,/g, "").trim();
+    const n = Number(cleaned);
+    return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0;
+  }
+
+  function intF42(v) {
+    return Math.max(0, Math.round(numF42(v)));
+  }
+
+  function fmtNumF42(v) {
+    return numF42(v).toLocaleString("en-IN");
+  }
+
+  function normUdiseF42(v) {
+    return String(v == null ? "" : v).replace(/\.0+$/, "").replace(/[^0-9]/g, "").trim();
+  }
+
+  function normUNoF42(v) {
+    return String(v == null ? "" : v).replace(/\.0+$/, "").trim();
+  }
+
+  function getMasterSchoolsF42() {
+    if (typeof masterSchools !== "undefined" && Array.isArray(masterSchools) && masterSchools.length) return masterSchools;
+    if (typeof INITIAL_MASTER_SCHOOLS !== "undefined" && Array.isArray(INITIAL_MASTER_SCHOOLS)) return INITIAL_MASTER_SCHOOLS;
+    return [];
+  }
+
+  function normalizeFacilityRecordF42(raw, fallbackSchool) {
+    const rec = Object.assign({}, raw || {});
+    const builtExcl = numF42(rec.builtUpExclToiletSqft);
+    const toiletArea = numF42(rec.toiletsAreaSqft);
+    let totalBuilt = numF42(rec.totalBuiltUpSqft);
+    if (totalBuilt <= 0 && (builtExcl > 0 || toiletArea > 0)) {
+      totalBuilt = Math.round((builtExcl + toiletArea) * 100) / 100;
+    }
+    const girls = intF42(rec.girlsToilets);
+    const boys = intF42(rec.boysToilets);
+    const cwsnB = intF42(rec.cwsnBoysToilets);
+    const cwsnG = intF42(rec.cwsnGirlsToilets);
+    const common = intF42(rec.commonToilets);
+    const sumToilets = girls + boys + cwsnB + cwsnG + common;
+    let totalFunc = intF42(rec.totalFunctionalToilets);
+    if (totalFunc <= 0 && sumToilets > 0) totalFunc = sumToilets;
+
+    return {
+      uNo: normUNoF42(rec.uNo || (fallbackSchool && fallbackSchool.uNo) || ""),
+      udise: normUdiseF42(rec.udise || (fallbackSchool && fallbackSchool.udise) || ""),
+      schoolName: String(rec.schoolName || (fallbackSchool && (fallbackSchool.nameTa || fallbackSchool.name)) || "").trim(),
+      block: String(rec.block || (fallbackSchool && fallbackSchool.block) || "").trim(),
+      locationType: String(rec.locationType || "").trim(),
+      schoolGenderType: String(rec.schoolGenderType || "").trim(),
+      builtUpExclToiletSqft: builtExcl,
+      toiletsAreaSqft: toiletArea,
+      totalBuiltUpSqft: totalBuilt,
+      openAreaSqft: numF42(rec.openAreaSqft),
+      girlsToilets: girls,
+      boysToilets: boys,
+      cwsnBoysToilets: cwsnB,
+      cwsnGirlsToilets: cwsnG,
+      commonToilets: common,
+      totalFunctionalToilets: totalFunc,
+      updatedAt: String(rec.updatedAt || new Date().toISOString()),
+      updatedBy: String(rec.updatedBy || "ADMIN_EXCEL")
+    };
+  }
+
+  function applyFacilitiesMapToExtraStoreF42(facMap) {
+    if (!facMap || typeof facMap !== "object") return 0;
+    let count = 0;
+    if (typeof schoolExtraDataStore !== "undefined" && schoolExtraDataStore) {
+      Object.keys(facMap).forEach(uNo => {
+        const u = normUNoF42(uNo);
+        if (!u || !facMap[uNo]) return;
+        if (!schoolExtraDataStore[u]) schoolExtraDataStore[u] = {};
+        schoolExtraDataStore[u].schoolFacilities = normalizeFacilityRecordF42(facMap[uNo]);
+        count++;
+      });
+    } else {
+      count = Object.keys(facMap).length;
+    }
+    return count;
+  }
+
+  function getFacilityForSchoolF42(uNo) {
+    const u = normUNoF42(uNo);
+    if (!u) return null;
+    if (typeof schoolExtraDataStore !== "undefined" && schoolExtraDataStore[u] && schoolExtraDataStore[u].schoolFacilities) {
+      return normalizeFacilityRecordF42(schoolExtraDataStore[u].schoolFacilities);
+    }
+    const storeMap = (window._ceosvgSchoolFacStoreV1142 && window._ceosvgSchoolFacStoreV1142.facilitiesMap) || {};
+    if (storeMap[u]) return normalizeFacilityRecordF42(storeMap[u]);
+    return null;
+  }
+
+  // ---- Flexible Excel Parser for Govt. School Infrastructure Information.xlsx ----
+  function findColIdxF42(headerRow, patterns) {
+    for (let c = 0; c < headerRow.length; c++) {
+      const h = String(headerRow[c] || "").replace(/\s+/g, " ").trim().toLowerCase();
+      if (!h) continue;
+      for (let p = 0; p < patterns.length; p++) {
+        if (patterns[p].test(h)) return c;
+      }
+    }
+    return -1;
+  }
+
+  function parseSheetRowsF42(ws) {
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+    if (!rows || rows.length < 2) return [];
+    let headerIdx = -1;
+    for (let r = 0; r < Math.min(8, rows.length); r++) {
+      const joined = (rows[r] || []).map(x => String(x || "").toLowerCase()).join(" | ");
+      if (joined.includes("udise") && (joined.includes("built") || joined.includes("toilet") || joined.includes("open area"))) {
+        headerIdx = r;
+        break;
+      }
+    }
+    if (headerIdx === -1) return [];
+    const hdr = rows[headerIdx].map(x => String(x || "").replace(/\s+/g, " ").trim());
+
+    const colUdise = findColIdxF42(hdr, [/^udise/, /udise/]);
+    const colUNo = findColIdxF42(hdr, [/^un\.?\s*no/, /^u\.?\s*no/, /unique\s*no/]);
+    const colName = findColIdxF42(hdr, [/name of the school/, /school name/]);
+    const colBlock = findColIdxF42(hdr, [/^block$/]);
+    const colLoc = findColIdxF42(hdr, [/^location$/]);
+    const colGender = findColIdxF42(hdr, [/co-ed/, /all girls/, /gender/]);
+    const colBuiltExcl = findColIdxF42(hdr, [/excluding\s*toilet/, /\(a\)\s*built/]);
+    const colToiletArea = findColIdxF42(hdr, [/toilets?\s*area/, /\(b\)\s*toilet/]);
+    const colBuiltTotal = findColIdxF42(hdr, [/\(a\+b\)/, /built\s*up\s*\+\s*toilet/, /school building\s*built-up area/, /total built-up/]);
+    const colOpenArea = findColIdxF42(hdr, [/total open area/, /open area/, /play\s*ground/]);
+    const colGirlsT = findColIdxF42(hdr, [/total girls toilet/, /girls toilet/]);
+    const colBoysT = findColIdxF42(hdr, [/total boys toilet/, /boys toilet/]);
+    const colCwsnBoysT = findColIdxF42(hdr, [/cwsn\s*boys\s*toilet/]);
+    const colCwsnGirlsT = findColIdxF42(hdr, [/cwsn\s*girls\s*toilet/]);
+    const colCommonT = findColIdxF42(hdr, [/common\s*toilet/]);
+    const colTotalFuncT = findColIdxF42(hdr, [/total toilet in schools/, /functional toilets/, /total functional toilet/]);
+
+    const parsed = [];
+    for (let r = headerIdx + 1; r < rows.length; r++) {
+      const row = rows[r] || [];
+      const udise = colUdise >= 0 ? normUdiseF42(row[colUdise]) : "";
+      const uNo = colUNo >= 0 ? normUNoF42(row[colUNo]) : "";
+      if (udise.length < 10 && !/^\d{3,4}$/.test(uNo)) continue;
+
+      parsed.push({
+        udise,
+        uNo,
+        schoolName: colName >= 0 ? String(row[colName] || "").replace(/\s+/g, " ").trim() : "",
+        block: colBlock >= 0 ? String(row[colBlock] || "").trim() : "",
+        locationType: colLoc >= 0 ? String(row[colLoc] || "").trim() : "",
+        schoolGenderType: colGender >= 0 ? String(row[colGender] || "").trim() : "",
+        builtUpExclToiletSqft: colBuiltExcl >= 0 ? numF42(row[colBuiltExcl]) : null,
+        toiletsAreaSqft: colToiletArea >= 0 ? numF42(row[colToiletArea]) : null,
+        totalBuiltUpSqft: colBuiltTotal >= 0 ? numF42(row[colBuiltTotal]) : null,
+        openAreaSqft: colOpenArea >= 0 ? numF42(row[colOpenArea]) : null,
+        girlsToilets: colGirlsT >= 0 ? intF42(row[colGirlsT]) : null,
+        boysToilets: colBoysT >= 0 ? intF42(row[colBoysT]) : null,
+        cwsnBoysToilets: colCwsnBoysT >= 0 ? intF42(row[colCwsnBoysT]) : null,
+        cwsnGirlsToilets: colCwsnGirlsT >= 0 ? intF42(row[colCwsnGirlsT]) : null,
+        commonToilets: colCommonT >= 0 ? intF42(row[colCommonT]) : null,
+        totalFunctionalToilets: colTotalFuncT >= 0 ? intF42(row[colTotalFuncT]) : null
+      });
+    }
+    return parsed;
+  }
+
+  // ---- ADMIN MODAL (School Master) ----
+  window.openAdminSchoolFacilitiesModalV1142 = function() {
+    let modal = document.getElementById("admSchoolFacModalV1142");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "admSchoolFacModalV1142";
+      modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.75);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;";
+      modal.innerHTML = `
+        <div style="background:#fff;width:100%;max-width:1080px;max-height:92vh;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.42);">
+          <div style="background:linear-gradient(135deg,#4f46e5,#0d9488);color:#fff;padding:13px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div>
+              <div style="font-size:1.05rem;font-weight:900;">🏢 School Master — பள்ளி உள்கட்டமைப்பு வசதிகள் மேலாண்மை &amp; Excel பதிவேற்றம்</div>
+              <div style="font-size:0.76rem;opacity:0.94;"><code>Govt. School Infrastructure Information.xlsx</code> கோப்பைப் பதிவேற்றினால் <strong>State Data</strong> + <strong>F1_School</strong> ஆகிய இரு தாள்களும் தானாக இணைக்கப்பட்டு பள்ளிகளின் <strong>2. சுயவிவரம்</strong> &amp; <strong>தேவைகள்</strong> பகுதியில் உடனடியாகப் பிரதிபலிக்கும்.</div>
+            </div>
+            <button type="button" onclick="document.getElementById('admSchoolFacModalV1142').style.display='none'" style="background:rgba(255,255,255,0.2);border:none;color:#fff;font-size:1.1rem;font-weight:900;width:32px;height:32px;border-radius:8px;cursor:pointer;">✕</button>
+          </div>
+
+          <div style="padding:14px 18px;overflow-y:auto;flex:1;">
+            <div style="background:#eef2ff;border:2px dashed #6366f1;border-radius:10px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;">
+              <div>
+                <div style="font-size:0.86rem;font-weight:900;color:#312e81;">📥 பள்ளி வசதிகள் Excel கோப்பு பதிவேற்றம் (.xlsx / .xls)</div>
+                <div style="font-size:0.74rem;color:#4338ca;">Built-up Area (Sq.Ft), Toilets Area, Open Area (Playground), Girls / Boys / CWSN / Common Toilets, Location &amp; Gender Type</div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <input type="file" id="admSchoolFacFileInputV1142" accept=".xlsx,.xls,.csv" onchange="window.handleAdminSchoolFacFileV1142(this)" style="font-size:0.8rem;max-width:260px;background:#fff;padding:5px;border-radius:6px;border:1px solid #c7d2fe;">
+                <button type="button" onclick="window.exportAdminSchoolFacCsvV1142()" class="btn btn-outline btn-sm" style="background:#ecfdf5;color:#047857;border-color:#6ee7b7;font-weight:800;">📗 CSV</button>
+                <button type="button" onclick="window.printAdminSchoolFacReportV1142()" class="btn btn-outline btn-sm" style="background:#f8fafc;color:#1e293b;border-color:#cbd5e1;font-weight:800;">🖨️ A4 அச்சிடு</button>
+              </div>
+            </div>
+
+            <div id="admSchoolFacPreviewBoxV1142"></div>
+          </div>
+
+          <div style="padding:10px 18px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <span id="admSchoolFacStatusMsgV1142" style="font-size:0.8rem;font-weight:800;color:#334155;"></span>
+            <div style="display:flex;gap:8px;">
+              <button type="button" onclick="document.getElementById('admSchoolFacModalV1142').style.display='none'" class="btn btn-outline btn-sm" style="font-weight:800;">✖️ மூடு (Close)</button>
+              <button type="button" id="admSchoolFacSaveBtnV1142" onclick="window.saveAdminSchoolFacilitiesToD1V1142()" disabled class="btn btn-success btn-sm" style="font-weight:900;background:linear-gradient(135deg,#059669,#0d9488);border:none;">☁️ சேமி &amp; D1 ஒத்திசை (Save &amp; Sync)</button>
+            </div>
+          </div>
+        </div>`;
+      document.body.appendChild(modal);
+    }
+    modal.style.display = "flex";
+    window._ceosvgSchoolFacDraftV1142 = null;
+    const inp = document.getElementById("admSchoolFacFileInputV1142");
+    if (inp) inp.value = "";
+    const saveBtn = document.getElementById("admSchoolFacSaveBtnV1142");
+    if (saveBtn) saveBtn.disabled = true;
+    window.renderAdminSchoolFacTableV1142(false);
+  };
+
+  window.renderAdminSchoolFacTableV1142 = function(isDraftMode) {
+    const box = document.getElementById("admSchoolFacPreviewBoxV1142");
+    const st = document.getElementById("admSchoolFacStatusMsgV1142");
+    if (!box) return;
+
+    const src = isDraftMode ? window._ceosvgSchoolFacDraftV1142 : window._ceosvgSchoolFacStoreV1142;
+    const facMap = (src && src.facilitiesMap) ? src.facilitiesMap : {};
+    const keys = Object.keys(facMap).sort((a, b) => Number(a) - Number(b));
+    const q = (document.getElementById("admSchoolFacSearchV1142") && document.getElementById("admSchoolFacSearchV1142").value || "").trim().toLowerCase();
+
+    if (!keys.length) {
+      box.innerHTML = `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:24px;text-align:center;color:#64748b;font-weight:700;">
+        📂 இதுவரை பள்ளி வசதிகள் தரவு பதிவேற்றப்படவில்லை.<br>
+        மேலுள்ள <strong>Excel பதிவேற்றம்</strong> மூலம் <code>Govt. School Infrastructure Information.xlsx</code> கோப்பைத் தேர்ந்தெடுக்கவும்.
+      </div>`;
+      if (st) st.textContent = "Excel கோப்பைத் தேர்ந்தெடுத்துப் பதிவேற்றவும்.";
+      return;
+    }
+
+    let sumBuilt = 0, sumOpen = 0, sumToilets = 0, sumGirls = 0, sumBoys = 0, sumCwsn = 0, sumCommon = 0;
+    const filtered = [];
+    keys.forEach(uNo => {
+      const r = facMap[uNo];
+      sumBuilt += numF42(r.totalBuiltUpSqft);
+      sumOpen += numF42(r.openAreaSqft);
+      sumToilets += intF42(r.totalFunctionalToilets);
+      sumGirls += intF42(r.girlsToilets);
+      sumBoys += intF42(r.boysToilets);
+      sumCwsn += intF42(r.cwsnBoysToilets) + intF42(r.cwsnGirlsToilets);
+      sumCommon += intF42(r.commonToilets);
+      if (!q || String(uNo).toLowerCase().includes(q) || String(r.udise || "").toLowerCase().includes(q) || String(r.schoolName || "").toLowerCase().includes(q) || String(r.block || "").toLowerCase().includes(q)) {
+        filtered.push(r);
+      }
+    });
+
+    const unmatched = (isDraftMode && src.unmatchedList && src.unmatchedList.length) ? src.unmatchedList : [];
+    const unmatchedHtml = unmatched.length ? `
+      <div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:0.76rem;color:#92400e;">
+        ⚠️ போர்டல் முதன்மைப் பட்டியலில் பொருந்தாத பள்ளிகள் (${unmatched.length}):
+        ${unmatched.map(u => `<span style="display:inline-block;background:#fef3c7;padding:1px 6px;border-radius:4px;margin:2px;font-weight:800;">${escF42(u.udise)} — ${escF42(u.schoolName)}</span>`).join("")}
+      </div>` : "";
+
+    const modeBadge = isDraftMode
+      ? `<span style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;padding:2px 8px;border-radius:999px;font-size:0.74rem;font-weight:900;">📝 பதிவேற்ற முன்னோட்டம் (சேமிக்கப்படவில்லை)</span>`
+      : `<span style="background:#dcfce7;color:#166534;border:1px solid #86efac;padding:2px 8px;border-radius:999px;font-size:0.74rem;font-weight:900;">☁️ D1-இல் சேமிக்கப்பட்ட தரவு (${src.updatedAt ? escF42(String(src.updatedAt).slice(0,10)) : "Live"})</span>`;
+
+    const rowsHtml = filtered.map((r, idx) => `
+      <tr style="border-bottom:1px solid #e2e8f0;${idx % 2 ? 'background:#f8fafc;' : ''}">
+        <td style="padding:6px;text-align:center;font-weight:800;color:#1d4ed8;">U${escF42(r.uNo)}</td>
+        <td style="padding:6px;font-family:monospace;font-size:0.74rem;">${escF42(r.udise)}</td>
+        <td style="padding:6px;">
+          <div style="font-weight:800;color:#0f172a;font-size:0.78rem;">${escF42(r.schoolName)}</div>
+          <div style="font-size:0.7rem;color:#64748b;">${escF42(r.block)}${r.locationType ? " • " + escF42(r.locationType) : ""}${r.schoolGenderType ? " • " + escF42(r.schoolGenderType) : ""}</div>
+        </td>
+        <td style="padding:6px;text-align:right;font-weight:700;">${fmtNumF42(r.builtUpExclToiletSqft)}</td>
+        <td style="padding:6px;text-align:right;">${fmtNumF42(r.toiletsAreaSqft)}</td>
+        <td style="padding:6px;text-align:right;font-weight:900;color:#0f766e;">${fmtNumF42(r.totalBuiltUpSqft)}</td>
+        <td style="padding:6px;text-align:right;font-weight:800;color:#4f46e5;">${fmtNumF42(r.openAreaSqft)}</td>
+        <td style="padding:6px;text-align:center;font-weight:800;color:#be185d;">${r.girlsToilets}</td>
+        <td style="padding:6px;text-align:center;font-weight:800;color:#1d4ed8;">${r.boysToilets}</td>
+        <td style="padding:6px;text-align:center;">${r.cwsnBoysToilets}/${r.cwsnGirlsToilets}</td>
+        <td style="padding:6px;text-align:center;">${r.commonToilets}</td>
+        <td style="padding:6px;text-align:center;font-weight:900;background:#ecfdf5;color:#065f46;">${r.totalFunctionalToilets}</td>
+      </tr>`).join("");
+
+    box.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:10px;">
+        <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px;">
+          <div style="font-size:0.7rem;color:#1e40af;font-weight:800;">பொருந்திய பள்ளிகள்</div>
+          <div style="font-size:1.15rem;font-weight:900;color:#1d4ed8;">${keys.length}</div>
+        </div>
+        <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:8px 10px;">
+          <div style="font-size:0.7rem;color:#115e59;font-weight:800;">மொத்த கட்டிடப் பரப்பு (Sq.Ft)</div>
+          <div style="font-size:1.05rem;font-weight:900;color:#0f766e;">${fmtNumF42(sumBuilt)}</div>
+        </div>
+        <div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:8px 10px;">
+          <div style="font-size:0.7rem;color:#3730a3;font-weight:800;">மொத்த திறந்தவெளி (Sq.Ft)</div>
+          <div style="font-size:1.05rem;font-weight:900;color:#4f46e5;">${fmtNumF42(sumOpen)}</div>
+        </div>
+        <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:8px 10px;">
+          <div style="font-size:0.7rem;color:#065f46;font-weight:800;">மொத்த கழிப்பறைகள் (Functional)</div>
+          <div style="font-size:1.05rem;font-weight:900;color:#047857;">${fmtNumF42(sumToilets)} <span style="font-size:0.68rem;font-weight:700;">(G:${sumGirls} B:${sumBoys} CWSN:${sumCwsn} Com:${sumCommon})</span></div>
+        </div>
+      </div>
+      ${unmatchedHtml}
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">${modeBadge}<span style="font-size:0.75rem;color:#475569;font-weight:700;">காட்டப்படுபவை: ${filtered.length} / ${keys.length}</span></div>
+        <input type="text" id="admSchoolFacSearchV1142" value="${escF42(q)}" oninput="window.renderAdminSchoolFacTableV1142(${isDraftMode ? 'true' : 'false'})" placeholder="🔍 U.No / UDISE / பள்ளி / ஒன்றியம் தேடு..." style="padding:5px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;min-width:240px;">
+      </div>
+      <div style="max-height:370px;overflow:auto;border:1px solid #cbd5e1;border-radius:8px;">
+        <table style="width:100%;border-collapse:collapse;font-size:0.75rem;">
+          <thead style="position:sticky;top:0;background:#1e293b;color:#fff;z-index:2;">
+            <tr>
+              <th style="padding:7px 6px;">U.No</th>
+              <th style="padding:7px 6px;">UDISE</th>
+              <th style="padding:7px 6px;text-align:left;">பள்ளி / ஒன்றியம் / அமைவிடம்</th>
+              <th style="padding:7px 6px;text-align:right;">கட்டிடம் (A)<br>Sq.Ft</th>
+              <th style="padding:7px 6px;text-align:right;">கழிப்பறை (B)<br>Sq.Ft</th>
+              <th style="padding:7px 6px;text-align:right;">மொத்தம் (A+B)<br>Sq.Ft</th>
+              <th style="padding:7px 6px;text-align:right;">திறந்தவெளி<br>Sq.Ft</th>
+              <th style="padding:7px 6px;">Girls</th>
+              <th style="padding:7px 6px;">Boys</th>
+              <th style="padding:7px 6px;">CWSN<br>B/G</th>
+              <th style="padding:7px 6px;">Common</th>
+              <th style="padding:7px 6px;">மொத்தம்</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>`;
+
+    if (st) {
+      st.textContent = isDraftMode
+        ? `✅ ${keys.length} பள்ளிகள் பொருந்தின! கீழே உள்ள 'சேமி & D1 ஒத்திசை' பொத்தானை கிளிக் செய்யவும்.`
+        : `☁️ மொத்தம் ${keys.length} பள்ளிகளின் உள்கட்டமைப்பு வசதிகள் D1-இல் சேமிக்கப்பட்டுள்ளன.`;
+    }
+  };
+
+  window.handleAdminSchoolFacFileV1142 = async function(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const st = document.getElementById("admSchoolFacStatusMsgV1142");
+    const saveBtn = document.getElementById("admSchoolFacSaveBtnV1142");
+    if (st) st.textContent = "⏳ Excel கோப்பு படிக்கப்படுகிறது...";
+    if (saveBtn) saveBtn.disabled = true;
+
+    try {
+      if (typeof XLSX === "undefined") throw new Error("XLSX நூலகம் ஏற்றப்படவில்லை. பக்கத்தை Refresh செய்யவும்.");
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: "array" });
+      const sheetNames = wb.SheetNames || [];
+
+      const msList = getMasterSchoolsF42();
+      const byUdise = {};
+      const byUNo = {};
+      msList.forEach(s => {
+        const ud = normUdiseF42(s.udise);
+        const un = normUNoF42(s.uNo);
+        if (ud) byUdise[ud] = s;
+        if (un) byUNo[un] = s;
+      });
+
+      const stateSheetName = sheetNames.find(n => n.trim().toLowerCase() === "state data");
+      const f1SheetName = sheetNames.find(n => n.trim().toLowerCase() === "f1_school");
+
+      const mergedByUNo = {};
+      const unmatchedMap = {};
+
+      function ingestRows(rows, sourcePriority) {
+        rows.forEach(row => {
+          const s = (row.udise && byUdise[row.udise]) || (row.uNo && byUNo[row.uNo]) || null;
+          if (!s) {
+            const key = row.udise || row.uNo;
+            if (key && !unmatchedMap[key]) unmatchedMap[key] = { udise: row.udise || row.uNo, schoolName: row.schoolName || "-" };
+            return;
+          }
+          const u = normUNoF42(s.uNo);
+          const cur = mergedByUNo[u] || {
+            uNo: u,
+            udise: normUdiseF42(s.udise),
+            schoolName: s.nameTa || s.name || row.schoolName || "",
+            block: s.block || row.block || "",
+            locationType: "",
+            schoolGenderType: "",
+            builtUpExclToiletSqft: 0,
+            toiletsAreaSqft: 0,
+            totalBuiltUpSqft: 0,
+            openAreaSqft: 0,
+            girlsToilets: 0,
+            boysToilets: 0,
+            cwsnBoysToilets: 0,
+            cwsnGirlsToilets: 0,
+            commonToilets: 0,
+            totalFunctionalToilets: 0,
+            updatedAt: new Date().toISOString(),
+            updatedBy: "ADMIN_EXCEL"
+          };
+
+          if (row.locationType && (!cur.locationType || sourcePriority === "primary")) cur.locationType = row.locationType;
+          if (row.schoolGenderType && (!cur.schoolGenderType || sourcePriority === "primary")) cur.schoolGenderType = row.schoolGenderType;
+
+          if (row.builtUpExclToiletSqft !== null && (sourcePriority === "primary" || cur.builtUpExclToiletSqft === 0)) cur.builtUpExclToiletSqft = row.builtUpExclToiletSqft;
+          if (row.toiletsAreaSqft !== null && (sourcePriority === "primary" || cur.toiletsAreaSqft === 0)) cur.toiletsAreaSqft = row.toiletsAreaSqft;
+          if (row.totalBuiltUpSqft !== null && (sourcePriority === "primary" || cur.totalBuiltUpSqft === 0)) cur.totalBuiltUpSqft = row.totalBuiltUpSqft;
+          if (row.openAreaSqft !== null && (sourcePriority === "primary" || cur.openAreaSqft === 0)) cur.openAreaSqft = row.openAreaSqft;
+
+          if (row.girlsToilets !== null && (sourcePriority === "primary" || cur.girlsToilets === 0)) cur.girlsToilets = row.girlsToilets;
+          if (row.boysToilets !== null && (sourcePriority === "primary" || cur.boysToilets === 0)) cur.boysToilets = row.boysToilets;
+          if (row.cwsnBoysToilets !== null && (sourcePriority === "primary" || cur.cwsnBoysToilets === 0)) cur.cwsnBoysToilets = row.cwsnBoysToilets;
+          if (row.cwsnGirlsToilets !== null && (sourcePriority === "primary" || cur.cwsnGirlsToilets === 0)) cur.cwsnGirlsToilets = row.cwsnGirlsToilets;
+          if (row.commonToilets !== null && (row.commonToilets > 0 || cur.commonToilets === 0)) cur.commonToilets = row.commonToilets;
+          if (row.totalFunctionalToilets !== null && (sourcePriority === "primary" || cur.totalFunctionalToilets === 0)) cur.totalFunctionalToilets = row.totalFunctionalToilets;
+
+          mergedByUNo[u] = normalizeFacilityRecordF42(cur, s);
+        });
+      }
+
+      if (stateSheetName || f1SheetName) {
+        if (stateSheetName) ingestRows(parseSheetRowsF42(wb.Sheets[stateSheetName]), "primary");
+        if (f1SheetName) ingestRows(parseSheetRowsF42(wb.Sheets[f1SheetName]), stateSheetName ? "secondary" : "primary");
+      } else {
+        for (let i = 0; i < sheetNames.length; i++) {
+          const rows = parseSheetRowsF42(wb.Sheets[sheetNames[i]]);
+          if (rows.length) {
+            ingestRows(rows, "primary");
+            break;
+          }
+        }
+      }
+
+      const matchedCount = Object.keys(mergedByUNo).length;
+      if (!matchedCount) {
+        throw new Error("பள்ளி UDISE / U.No மற்றும் உள்கட்டமைப்பு நெடுவரிசைகள் (Built-up Area / Toilets) கொண்ட தரவு எதுவும் கிடைக்கவில்லை.");
+      }
+
+      const existingMap = (window._ceosvgSchoolFacStoreV1142 && window._ceosvgSchoolFacStoreV1142.facilitiesMap) || {};
+      const combinedMap = Object.assign({}, existingMap, mergedByUNo);
+
+      window._ceosvgSchoolFacDraftV1142 = {
+        updatedAt: new Date().toISOString(),
+        fileName: file.name,
+        totalMatched: Object.keys(combinedMap).length,
+        newlyUploadedCount: matchedCount,
+        unmatchedList: Object.values(unmatchedMap),
+        facilitiesMap: combinedMap
+      };
+
+      window.renderAdminSchoolFacTableV1142(true);
+      if (saveBtn) saveBtn.disabled = false;
+    } catch (err) {
+      const box = document.getElementById("admSchoolFacPreviewBoxV1142");
+      if (box) box.innerHTML = `<div style="background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;padding:12px;border-radius:8px;font-weight:800;">⚠️ பிழை: ${escF42(err.message || err)}</div>`;
+      if (st) st.textContent = "❌ Excel கோப்பைப் படிப்பதில் பிழை";
+    }
+  };
+
+  window.saveAdminSchoolFacilitiesToD1V1142 = async function() {
+    const draft = window._ceosvgSchoolFacDraftV1142;
+    if (!draft || !draft.facilitiesMap) return;
+    const btn = document.getElementById("admSchoolFacSaveBtnV1142");
+    const st = document.getElementById("admSchoolFacStatusMsgV1142");
+    if (btn) btn.disabled = true;
+    if (st) st.textContent = "☁️ Cloudflare D1-இல் சேமிக்கப்படுகிறது...";
+
+    const payload = {
+      updatedAt: new Date().toISOString(),
+      fileName: draft.fileName || "",
+      totalMatched: Object.keys(draft.facilitiesMap).length,
+      facilitiesMap: draft.facilitiesMap
+    };
+
+    window._ceosvgSchoolFacStoreV1142 = payload;
+    applyFacilitiesMapToExtraStoreF42(payload.facilitiesMap);
+    try { localStorage.setItem(FAC_LOCAL_KEY, JSON.stringify(payload)); } catch (e) {}
+
+    let ok = false;
+    try {
+      if (typeof buildFirebaseEndpoint === "function") {
+        const r = await fetch(buildFirebaseEndpoint(FAC_CLOUD_PATH), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        ok = Boolean(r && r.ok);
+      }
+    } catch (e) {}
+
+    window._ceosvgSchoolFacDraftV1142 = null;
+    window.renderAdminSchoolFacTableV1142(false);
+    if (typeof window.renderSchoolExistingFacilitiesV1142 === "function") {
+      window.renderSchoolExistingFacilitiesV1142();
+    }
+    if (st) {
+      st.textContent = ok
+        ? `✅ ${payload.totalMatched} பள்ளிகளின் வசதிகள் Cloudflare D1-இல் வெற்றிகரமாகச் சேமிக்கப்பட்டது!`
+        : `⚠️ ${payload.totalMatched} பள்ளிகள் உலாவியில் சேமிக்கப்பட்டன (D1 இணைப்பைச் சரிபார்க்கவும்)`;
+    }
+    if (typeof showToast === "function") {
+      showToast(`✅ ${payload.totalMatched} பள்ளிகளின் உள்கட்டமைப்பு வசதிகள் சேமிக்கப்பட்டு 2.சுயவிவரம் & தேவைகள் பகுதியில் இணைக்கப்பட்டது!`, "#0f766e");
+    }
+  };
+
+  window.exportAdminSchoolFacCsvV1142 = function() {
+    const src = window._ceosvgSchoolFacDraftV1142 || window._ceosvgSchoolFacStoreV1142;
+    const facMap = (src && src.facilitiesMap) || {};
+    const keys = Object.keys(facMap).sort((a, b) => Number(a) - Number(b));
+    if (!keys.length) {
+      if (typeof showToast === "function") showToast("⚠️ பதிவிறக்க தரவு இல்லை.", "#dc2626");
+      return;
+    }
+    const headers = [
+      "U.No", "UDISE", "School Name", "Block", "Location Type", "Gender Type",
+      "Built-up Area Excl Toilet (Sq.Ft)", "Toilets Area (Sq.Ft)", "Total Built-up Area A+B (Sq.Ft)",
+      "Total Open Area (Sq.Ft)", "Girls Toilets", "Boys Toilets", "CWSN Boys Toilets",
+      "CWSN Girls Toilets", "Common Toilets", "Total Functional Toilets", "Updated At"
+    ];
+    const lines = [headers.join(",")];
+    keys.forEach(u => {
+      const r = facMap[u];
+      const vals = [
+        r.uNo, r.udise, r.schoolName, r.block, r.locationType, r.schoolGenderType,
+        r.builtUpExclToiletSqft, r.toiletsAreaSqft, r.totalBuiltUpSqft,
+        r.openAreaSqft, r.girlsToilets, r.boysToilets, r.cwsnBoysToilets,
+        r.cwsnGirlsToilets, r.commonToilets, r.totalFunctionalToilets, r.updatedAt
+      ].map(v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"');
+      lines.push(vals.join(","));
+    });
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `SIVAGANGAI_School_Infrastructure_Facilities_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+  };
+
+  window.printAdminSchoolFacReportV1142 = function() {
+    const src = window._ceosvgSchoolFacDraftV1142 || window._ceosvgSchoolFacStoreV1142;
+    const facMap = (src && src.facilitiesMap) || {};
+    const keys = Object.keys(facMap).sort((a, b) => Number(a) - Number(b));
+    if (!keys.length) return;
+    const rows = keys.map((u, i) => {
+      const r = facMap[u];
+      return `<tr>
+        <td>${i + 1}</td><td>U${escF42(r.uNo)}</td><td>${escF42(r.udise)}</td>
+        <td style="text-align:left;">${escF42(r.schoolName)}</td><td>${escF42(r.block)}</td>
+        <td>${fmtNumF42(r.builtUpExclToiletSqft)}</td><td>${fmtNumF42(r.toiletsAreaSqft)}</td>
+        <td><strong>${fmtNumF42(r.totalBuiltUpSqft)}</strong></td><td>${fmtNumF42(r.openAreaSqft)}</td>
+        <td>${r.girlsToilets}</td><td>${r.boysToilets}</td><td>${r.cwsnBoysToilets}/${r.cwsnGirlsToilets}</td>
+        <td>${r.commonToilets}</td><td><strong>${r.totalFunctionalToilets}</strong></td>
+      </tr>`;
+    }).join("");
+    const w = window.open("", "_blank");
+    if (!w) return;
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>School Infrastructure Facilities — CEO Sivagangai</title>
+      <style>body{font-family:Arial,sans-serif;font-size:11px;margin:14px;}h2{text-align:center;margin:0 0 8px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #334155;padding:4px;text-align:center;}th{background:#1e293b;color:#fff;}@media print{@page{size:A4 landscape;margin:8mm;}}</style>
+      </head><body>
+      <h2>CHIEF EDUCATIONAL OFFICE, SIVAGANGAI — பள்ளிகளின் உள்கட்டமைப்பு வசதிகள் அறிக்கை (${keys.length} பள்ளிகள்)</h2>
+      <table><thead><tr><th>வ.எண்</th><th>U.No</th><th>UDISE</th><th>பள்ளியின் பெயர்</th><th>ஒன்றியம்</th><th>கட்டிடம் (A)</th><th>கழிப்பறை (B)</th><th>மொத்தம் (A+B)</th><th>திறந்தவெளி</th><th>Girls</th><th>Boys</th><th>CWSN B/G</th><th>Common</th><th>மொத்த கழிப்பறை</th></tr></thead><tbody>${rows}</tbody></table>
+      <script>window.onload=function(){window.print();};</script></body></html>`);
+    w.document.close();
+  };
+
+  // ---- SCHOOL PORTAL RENDERER: 2. சுயவிவரம் + தேவைகள் ----
+  window.recalcSchoolFacTotalsV1142 = function() {
+    const a = numF42(document.getElementById("schFacBuiltExclV1142") && document.getElementById("schFacBuiltExclV1142").value);
+    const b = numF42(document.getElementById("schFacToiletAreaV1142") && document.getElementById("schFacToiletAreaV1142").value);
+    const totBuiltEl = document.getElementById("schFacTotalBuiltV1142");
+    if (totBuiltEl) totBuiltEl.value = Math.round((a + b) * 100) / 100;
+
+    const g = intF42(document.getElementById("schFacGirlsTV1142") && document.getElementById("schFacGirlsTV1142").value);
+    const bo = intF42(document.getElementById("schFacBoysTV1142") && document.getElementById("schFacBoysTV1142").value);
+    const cb = intF42(document.getElementById("schFacCwsnBoysTV1142") && document.getElementById("schFacCwsnBoysTV1142").value);
+    const cg = intF42(document.getElementById("schFacCwsnGirlsTV1142") && document.getElementById("schFacCwsnGirlsTV1142").value);
+    const cm = intF42(document.getElementById("schFacCommonTV1142") && document.getElementById("schFacCommonTV1142").value);
+    const totTEl = document.getElementById("schFacTotalFuncTV1142");
+    if (totTEl) totTEl.value = g + bo + cb + cg + cm;
+  };
+
+  window.renderSchoolExistingFacilitiesV1142 = function(schObj) {
+    const s = schObj || (typeof activeSchoolSession !== "undefined" ? activeSchoolSession : null);
+    const cardHost = document.getElementById("schExistingFacilitiesCardV1142");
+    const stripHost = document.getElementById("schNeedsExistingFacilitiesStripV1142");
+    if (!s || !s.uNo) {
+      if (cardHost) cardHost.innerHTML = "";
+      if (stripHost) stripHost.innerHTML = "";
+      return;
+    }
+
+    const uNo = normUNoF42(s.uNo);
+    const existing = getFacilityForSchoolF42(uNo);
+    const r = existing || normalizeFacilityRecordF42({}, s);
+    const hasData = Boolean(existing && (r.totalBuiltUpSqft > 0 || r.openAreaSqft > 0 || r.totalFunctionalToilets > 0 || r.locationType));
+
+    const sourceBadge = hasData
+      ? (r.updatedBy === "SCHOOL_PORTAL"
+          ? `<span style="font-size:0.73rem;background:#dcfce7;color:#166534;border:1px solid #86efac;padding:2px 9px;border-radius:999px;font-weight:800;">✅ பள்ளி புதுப்பிப்பு • Cloudflare D1 Sync</span>`
+          : `<span style="font-size:0.73rem;background:#e0e7ff;color:#3730a3;border:1px solid #a5b4fc;padding:2px 9px;border-radius:999px;font-weight:800;">☁️ School Master-இல் இருந்து இணைக்கப்பட்டது</span>`)
+      : `<span style="font-size:0.73rem;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:2px 9px;border-radius:999px;font-weight:800;">📝 தரவு பதிவேற்றப்படவில்லை — இங்கே பதிவு செய்யலாம்</span>`;
+
+    if (cardHost) {
+      const locOpts = ["", "Village Panchayat", "Town Panchayat", "Municipality", "Corporation"];
+      const genOpts = ["", "Co-Ed", "All Girls", "All Boys"];
+      cardHost.innerHTML = `
+        <div class="panel-title" style="background:linear-gradient(90deg,#eef2ff 0%,#f0fdfa 100%);border-left:5px solid #4f46e5;padding:10px 14px;border-radius:8px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <span style="color:#312e81;font-weight:900;">🏢 பள்ளியின் தற்போதைய உள்கட்டமைப்பு வசதிகள் (Existing School Infrastructure Facilities)</span>
+          ${sourceBadge}
+        </div>
+        <div style="background:#f8fafc;border:1px solid #c7d2fe;border-radius:10px;padding:14px;">
+          <div class="grid-4" style="gap:10px;">
+            <div class="form-group" style="margin-bottom:6px;">
+              <label for="schFacLocTypeV1142" class="form-label" style="font-weight:800;color:#334155;">அமைவிடம் (Location Type)</label>
+              <select id="schFacLocTypeV1142" class="form-control">
+                ${locOpts.map(o => `<option value="${escF42(o)}" ${r.locationType === o ? "selected" : ""}>${o || "-- தேர்ந்தெடு --"}</option>`).join("")}
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:6px;">
+              <label for="schFacGenderTypeV1142" class="form-label" style="font-weight:800;color:#334155;">பள்ளி வகை (Co-Ed / Boys / Girls)</label>
+              <select id="schFacGenderTypeV1142" class="form-control">
+                ${genOpts.map(o => `<option value="${escF42(o)}" ${r.schoolGenderType === o ? "selected" : ""}>${o || "-- தேர்ந்தெடு --"}</option>`).join("")}
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:6px;">
+              <label for="schFacBuiltExclV1142" class="form-label" style="font-weight:800;color:#0f766e;">கட்டிடப் பரப்பு (A) — கழிப்பறை தவிர (Sq.Ft)</label>
+              <input type="number" id="schFacBuiltExclV1142" class="form-control" min="0" step="any" value="${r.builtUpExclToiletSqft}" oninput="window.recalcSchoolFacTotalsV1142()">
+            </div>
+            <div class="form-group" style="margin-bottom:6px;">
+              <label for="schFacToiletAreaV1142" class="form-label" style="font-weight:800;color:#0f766e;">கழிப்பறைப் பரப்பு (B) (Sq.Ft)</label>
+              <input type="number" id="schFacToiletAreaV1142" class="form-control" min="0" step="any" value="${r.toiletsAreaSqft}" oninput="window.recalcSchoolFacTotalsV1142()">
+            </div>
+            <div class="form-group" style="margin-bottom:6px;">
+              <label for="schFacTotalBuiltV1142" class="form-label" style="font-weight:900;color:#1e3a8a;">மொத்த கட்டிடப் பரப்பு (A+B) (Sq.Ft)</label>
+              <input type="number" id="schFacTotalBuiltV1142" class="form-control" min="0" step="any" value="${r.totalBuiltUpSqft}" style="background:#eff6ff;font-weight:800;">
+            </div>
+            <div class="form-group" style="margin-bottom:6px;">
+              <label for="schFacOpenAreaV1142" class="form-label" style="font-weight:900;color:#4f46e5;">திறந்தவெளி / மைதானப் பரப்பு (Sq.Ft)</label>
+              <input type="number" id="schFacOpenAreaV1142" class="form-control" min="0" step="any" value="${r.openAreaSqft}" style="background:#eef2ff;font-weight:800;">
+            </div>
+            <div class="form-group" style="margin-bottom:6px;">
+              <label for="schFacGirlsTV1142" class="form-label" style="font-weight:800;color:#be185d;">மாணவியர் கழிப்பறைகள் (Girls)</label>
+              <input type="number" id="schFacGirlsTV1142" class="form-control" min="0" value="${r.girlsToilets}" oninput="window.recalcSchoolFacTotalsV1142()">
+            </div>
+            <div class="form-group" style="margin-bottom:6px;">
+              <label for="schFacBoysTV1142" class="form-label" style="font-weight:800;color:#1d4ed8;">மாணவர் கழிப்பறைகள் (Boys)</label>
+              <input type="number" id="schFacBoysTV1142" class="form-control" min="0" value="${r.boysToilets}" oninput="window.recalcSchoolFacTotalsV1142()">
+            </div>
+            <div class="form-group" style="margin-bottom:6px;">
+              <label for="schFacCwsnBoysTV1142" class="form-label" style="font-weight:800;color:#0369a1;">CWSN மாணவர் கழிப்பறைகள்</label>
+              <input type="number" id="schFacCwsnBoysTV1142" class="form-control" min="0" value="${r.cwsnBoysToilets}" oninput="window.recalcSchoolFacTotalsV1142()">
+            </div>
+            <div class="form-group" style="margin-bottom:6px;">
+              <label for="schFacCwsnGirlsTV1142" class="form-label" style="font-weight:800;color:#9d174d;">CWSN மாணவியர் கழிப்பறைகள்</label>
+              <input type="number" id="schFacCwsnGirlsTV1142" class="form-control" min="0" value="${r.cwsnGirlsToilets}" oninput="window.recalcSchoolFacTotalsV1142()">
+            </div>
+            <div class="form-group" style="margin-bottom:6px;">
+              <label for="schFacCommonTV1142" class="form-label" style="font-weight:800;color:#475569;">பொதுக் கழிப்பறைகள் (Common)</label>
+              <input type="number" id="schFacCommonTV1142" class="form-control" min="0" value="${r.commonToilets}" oninput="window.recalcSchoolFacTotalsV1142()">
+            </div>
+            <div class="form-group" style="margin-bottom:6px;">
+              <label for="schFacTotalFuncTV1142" class="form-label" style="font-weight:900;color:#065f46;">மொத்த பயன்பாட்டு கழிப்பறைகள்</label>
+              <input type="number" id="schFacTotalFuncTV1142" class="form-control" min="0" value="${r.totalFunctionalToilets}" style="background:#ecfdf5;font-weight:900;color:#065f46;">
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;">
+            <span id="schFacSaveStatusV1142" style="font-size:0.75rem;color:#475569;font-weight:700;">
+              ${hasData ? `கடைசிப் புதுப்பிப்பு: ${escF42(String(r.updatedAt || "").slice(0, 10))}` : "தரவுகளைப் பூர்த்தி செய்து சேமிக்கவும்."}
+            </span>
+            <button type="button" id="schFacSaveBtnV1142" onclick="window.saveSchoolExistingFacilitiesV1142()" class="btn btn-success btn-sm" style="background:linear-gradient(135deg,#4f46e5,#0d9488);border:none;font-weight:900;">
+              💾 பள்ளி வசதிகளைச் சேமி &amp; ஒத்திசை (Save Facilities)
+            </button>
+          </div>
+        </div>`;
+    }
+
+    if (stripHost) {
+      if (!hasData) {
+        stripHost.innerHTML = `
+          <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px 12px;font-size:0.77rem;color:#475569;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <span>🏢 <strong>தற்போதைய பள்ளி வசதிகள்:</strong> இன்னும் பதிவு செய்யப்படவில்லை.</span>
+            <a href="#schExistingFacilitiesCardV1142" style="color:#4f46e5;font-weight:800;text-decoration:none;">⬆️ மேலே பதிவு செய்க</a>
+          </div>`;
+      } else {
+        stripHost.innerHTML = `
+          <div style="background:linear-gradient(90deg,#f0fdfa 0%,#eef2ff 100%);border:1.5px solid #99f6e4;border-radius:10px;padding:10px 12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+              <span style="font-size:0.8rem;font-weight:900;color:#0f766e;">🏢 பள்ளியின் தற்போதைய வசதிகள் சுருக்கம் (School Master Registered Facilities — தேவைகளுடன் ஒப்பிட)</span>
+              <a href="#schExistingFacilitiesCardV1142" style="font-size:0.74rem;color:#4f46e5;font-weight:800;text-decoration:none;background:#fff;border:1px solid #c7d2fe;padding:2px 8px;border-radius:999px;">✏️ விவரம் திருத்து</a>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px;font-size:0.74rem;">
+              <div style="background:#fff;border:1px solid #e2e8f0;border-radius:7px;padding:6px 8px;">
+                <div style="color:#64748b;font-weight:700;">கட்டிடப் பரப்பு (A+B)</div>
+                <div style="font-size:0.9rem;font-weight:900;color:#0f766e;">${fmtNumF42(r.totalBuiltUpSqft)} Sq.Ft</div>
+              </div>
+              <div style="background:#fff;border:1px solid #e2e8f0;border-radius:7px;padding:6px 8px;">
+                <div style="color:#64748b;font-weight:700;">திறந்தவெளி / மைதானம்</div>
+                <div style="font-size:0.9rem;font-weight:900;color:#4f46e5;">${fmtNumF42(r.openAreaSqft)} Sq.Ft</div>
+              </div>
+              <div style="background:#fff;border:1px solid #e2e8f0;border-radius:7px;padding:6px 8px;">
+                <div style="color:#64748b;font-weight:700;">மாணவியர் கழிப்பறை</div>
+                <div style="font-size:0.9rem;font-weight:900;color:#be185d;">${r.girlsToilets}</div>
+              </div>
+              <div style="background:#fff;border:1px solid #e2e8f0;border-radius:7px;padding:6px 8px;">
+                <div style="color:#64748b;font-weight:700;">மாணவர் கழிப்பறை</div>
+                <div style="font-size:0.9rem;font-weight:900;color:#1d4ed8;">${r.boysToilets}</div>
+              </div>
+              <div style="background:#fff;border:1px solid #e2e8f0;border-radius:7px;padding:6px 8px;">
+                <div style="color:#64748b;font-weight:700;">CWSN (B / G)</div>
+                <div style="font-size:0.9rem;font-weight:900;color:#0369a1;">${r.cwsnBoysToilets} / ${r.cwsnGirlsToilets}</div>
+              </div>
+              <div style="background:#fff;border:1px solid #e2e8f0;border-radius:7px;padding:6px 8px;">
+                <div style="color:#64748b;font-weight:700;">பொது / மொத்த கழிப்பறை</div>
+                <div style="font-size:0.9rem;font-weight:900;color:#065f46;">${r.commonToilets} / ${r.totalFunctionalToilets}</div>
+              </div>
+            </div>
+          </div>`;
+      }
+    }
+  };
+
+  window.saveSchoolExistingFacilitiesV1142 = async function() {
+    const s = (typeof activeSchoolSession !== "undefined") ? activeSchoolSession : null;
+    if (!s || !s.uNo) return;
+    const uNo = normUNoF42(s.uNo);
+    const btn = document.getElementById("schFacSaveBtnV1142");
+    const st = document.getElementById("schFacSaveStatusV1142");
+    if (btn) btn.disabled = true;
+    if (st) st.textContent = "☁️ Cloudflare D1-இல் சேமிக்கப்படுகிறது...";
+
+    const rec = normalizeFacilityRecordF42({
+      uNo,
+      udise: normUdiseF42(s.udise),
+      schoolName: s.nameTa || s.name || "",
+      block: s.block || "",
+      locationType: (document.getElementById("schFacLocTypeV1142") || {}).value || "",
+      schoolGenderType: (document.getElementById("schFacGenderTypeV1142") || {}).value || "",
+      builtUpExclToiletSqft: (document.getElementById("schFacBuiltExclV1142") || {}).value,
+      toiletsAreaSqft: (document.getElementById("schFacToiletAreaV1142") || {}).value,
+      totalBuiltUpSqft: (document.getElementById("schFacTotalBuiltV1142") || {}).value,
+      openAreaSqft: (document.getElementById("schFacOpenAreaV1142") || {}).value,
+      girlsToilets: (document.getElementById("schFacGirlsTV1142") || {}).value,
+      boysToilets: (document.getElementById("schFacBoysTV1142") || {}).value,
+      cwsnBoysToilets: (document.getElementById("schFacCwsnBoysTV1142") || {}).value,
+      cwsnGirlsToilets: (document.getElementById("schFacCwsnGirlsTV1142") || {}).value,
+      commonToilets: (document.getElementById("schFacCommonTV1142") || {}).value,
+      totalFunctionalToilets: (document.getElementById("schFacTotalFuncTV1142") || {}).value,
+      updatedAt: new Date().toISOString(),
+      updatedBy: "SCHOOL_PORTAL"
+    }, s);
+
+    if (typeof schoolExtraDataStore !== "undefined" && schoolExtraDataStore) {
+      if (!schoolExtraDataStore[uNo]) schoolExtraDataStore[uNo] = {};
+      schoolExtraDataStore[uNo].schoolFacilities = rec;
+    }
+    if (!window._ceosvgSchoolFacStoreV1142.facilitiesMap) window._ceosvgSchoolFacStoreV1142.facilitiesMap = {};
+    window._ceosvgSchoolFacStoreV1142.facilitiesMap[uNo] = rec;
+    window._ceosvgSchoolFacStoreV1142.totalMatched = Object.keys(window._ceosvgSchoolFacStoreV1142.facilitiesMap).length;
+    window._ceosvgSchoolFacStoreV1142.updatedAt = rec.updatedAt;
+    try { localStorage.setItem(FAC_LOCAL_KEY, JSON.stringify(window._ceosvgSchoolFacStoreV1142)); } catch (e) {}
+
+    let ok = false;
+    try {
+      if (typeof buildFirebaseEndpoint === "function") {
+        const r1 = await fetch(buildFirebaseEndpoint(`ceosvg_live/school_extra/${uNo}/schoolFacilities`), {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rec)
+        });
+        const r2 = await fetch(buildFirebaseEndpoint(`${FAC_CLOUD_PATH}/facilitiesMap/${uNo}`), {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rec)
+        });
+        ok = Boolean((r1 && r1.ok) || (r2 && r2.ok));
+      }
+    } catch (e) {}
+
+    window.renderSchoolExistingFacilitiesV1142(s);
+    if (typeof showToast === "function") {
+      showToast(ok ? "✅ பள்ளியின் உள்கட்டமைப்பு வசதிகள் Cloudflare D1-இல் சேமிக்கப்பட்டது!" : "⚠️ உலாவியில் சேமிக்கப்பட்டது (D1 இணைப்பைச் சரிபார்க்கவும்)", ok ? "#059669" : "#d97706");
+    }
+  };
+
+  // ---- D1 HYDRATION ----
+  window.loadAdminSchoolFacilitiesFromD1V1142 = async function() {
+    let loaded = null;
+    try {
+      if (typeof buildFirebaseEndpoint === "function") {
+        const r = await fetch(buildFirebaseEndpoint(FAC_CLOUD_PATH));
+        if (r && r.ok) {
+          const j = await r.json();
+          if (j && j.facilitiesMap && Object.keys(j.facilitiesMap).length) loaded = j;
+        }
+      }
+    } catch (e) {}
+    if (!loaded) {
+      try {
+        const raw = localStorage.getItem(FAC_LOCAL_KEY);
+        if (raw) {
+          const j = JSON.parse(raw);
+          if (j && j.facilitiesMap && Object.keys(j.facilitiesMap).length) loaded = j;
+        }
+      } catch (e) {}
+    }
+    if (loaded && loaded.facilitiesMap) {
+      window._ceosvgSchoolFacStoreV1142 = loaded;
+      applyFacilitiesMapToExtraStoreF42(loaded.facilitiesMap);
+      if (typeof activeSchoolSession !== "undefined" && activeSchoolSession && activeSchoolSession.uNo) {
+        window.renderSchoolExistingFacilitiesV1142(activeSchoolSession);
+      }
+    }
+  };
+
+  // ---- NON-DESTRUCTIVE HOOKS FOR SCHOOL PORTAL ----
+  function hookSchoolPortalForFacilitiesV1142() {
+    ["openSchoolPortal", "switchSchoolTab", "renderSchoolProfile", "loadSchoolProfile"].forEach(fnName => {
+      if (typeof window[fnName] === "function" && !window[fnName]._facHookedV1142) {
+        const orig = window[fnName];
+        window[fnName] = function() {
+          const res = orig.apply(this, arguments);
+          setTimeout(() => {
+            if (typeof activeSchoolSession !== "undefined" && activeSchoolSession && activeSchoolSession.uNo) {
+              window.renderSchoolExistingFacilitiesV1142(activeSchoolSession);
+            }
+          }, 120);
+          return res;
+        };
+        window[fnName]._facHookedV1142 = true;
+      }
+    });
+  }
+
+  setTimeout(() => {
+    hookSchoolPortalForFacilitiesV1142();
+    window.loadAdminSchoolFacilitiesFromD1V1142();
+  }, 1500);
+})();
