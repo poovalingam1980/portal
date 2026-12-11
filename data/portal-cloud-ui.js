@@ -13585,6 +13585,29 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
     return `அன்புள்ள தலைமை ஆசிரியர் / முதல்வர் அவர்களுக்கு,\n\n[U.NO: ${r.uNo}] ${schName} பள்ளியின் EBS 2026-27 (https://portal.ceosvg.in) பதிவில் ${pendingTxt} நிலுவையில் உள்ளது (தற்போதைய நிறைவு: ${r.overallPct}%).\n\nதயவுசெய்து இன்று மாலைக்குள் முழுமையாகப் பதிவேற்றம் செய்து இறுதி ஒப்புதல் (Final Lock) அளிக்குமாறு கேட்டுக்கொள்ளப்படுகிறது.\n\nஇப்படிக்கு,\nமுதன்மைக் கல்வி அலுவலகம், சிவகங்கை\n(portal.ceosvg.in)`;
   };
 
+  const DEFAULT_EBS_BULK_EMAIL_SUBJ_V1149 = "அவசர நினைவூட்டல்: EBS 2026-27 நிலுவைப் பதிவு — முதன்மைக் கல்வி அலுவலகம், சிவகங்கை";
+  const DEFAULT_EBS_BULK_EMAIL_BODY_V1149 = "அன்புள்ள தலைமை ஆசிரியர் / முதல்வர் அவர்களுக்கு,\n\nஉங்கள் பள்ளியின் EBS 2026-27 (https://portal.ceosvg.in) பதிவில் Form-I / பணியாளர் விவரம் / இறுதி ஒப்புதல் (Final Lock) நிலுவையில் உள்ளது.\n\nதயவுசெய்து இன்று மாலைக்குள் portal.ceosvg.in தளத்தில் உள்நுழைந்து முழுமையாகப் பதிவேற்றம் செய்து இறுதி ஒப்புதல் (Final Lock) அளிக்குமாறு கேட்டுக்கொள்ளப்படுகிறது.\n\nஇப்படிக்கு,\nமுதன்மைக் கல்வி அலுவலகம், சிவகங்கை";
+
+  window.getBulkEbsEmailDraftV1149 = function() {
+    const subjEl = document.getElementById("admEbsBulkEmailSubjInputV1149");
+    const bodyEl = document.getElementById("admEbsBulkEmailBodyInputV1149");
+    const subject = (subjEl && subjEl.value.trim()) ? subjEl.value.trim() : DEFAULT_EBS_BULK_EMAIL_SUBJ_V1149;
+    const bodyText = (bodyEl && bodyEl.value.trim()) ? bodyEl.value.trim() : DEFAULT_EBS_BULK_EMAIL_BODY_V1149;
+    const isCustom = !!(
+      (subjEl && subjEl.value.trim() && subjEl.value.trim() !== DEFAULT_EBS_BULK_EMAIL_SUBJ_V1149) ||
+      (bodyEl && bodyEl.value.trim() && bodyEl.value.trim() !== DEFAULT_EBS_BULK_EMAIL_BODY_V1149)
+    );
+    return { subject, bodyText, isCustom };
+  };
+
+  window.resetBulkEbsEmailTemplateV1149 = function() {
+    const subjEl = document.getElementById("admEbsBulkEmailSubjInputV1149");
+    const bodyEl = document.getElementById("admEbsBulkEmailBodyInputV1149");
+    if (subjEl) subjEl.value = DEFAULT_EBS_BULK_EMAIL_SUBJ_V1149;
+    if (bodyEl) bodyEl.value = DEFAULT_EBS_BULK_EMAIL_BODY_V1149;
+    if (typeof showToast === "function") showToast("↺ இயல்புநிலை மின்னஞ்சல் செய்தி மீட்டமைக்கப்பட்டது.", "#0f766e");
+  };
+
   window.sendSingleSchoolEbsEmailReminder = function(uNo) {
     const r = evaluateSchoolEbsOverallReadiness(uNo);
     const email = resolveSchoolEmailV90(r);
@@ -13592,8 +13615,14 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
       showToast(`⚠️ [U.NO: ${uNo}] பள்ளியின் மின்னஞ்சல் முகவரி பதிவு செய்யப்படவில்லை!`, "#dc2626", true);
       return;
     }
-    const subj = `நினைவூட்டல்: EBS 2026-27 நிலுவைப் பதிவு — [U.NO: ${r.uNo}] ${r.sch.nameEn || r.sch.nameTa}`;
-    const body = window.buildSchoolEbsReminderMessage(r);
+    const draft = (typeof window.getBulkEbsEmailDraftV1149 === "function") ? window.getBulkEbsEmailDraftV1149() : null;
+    const modalOpen = !!document.getElementById("admEbsWaReminderModal")?.classList.contains("active");
+    const subj = (modalOpen && draft && draft.isCustom)
+      ? `${draft.subject} — [U.NO: ${r.uNo}] ${r.sch.nameEn || r.sch.nameTa}`
+      : `நினைவூட்டல்: EBS 2026-27 நிலுவைப் பதிவு — [U.NO: ${r.uNo}] ${r.sch.nameEn || r.sch.nameTa}`;
+    const body = (modalOpen && draft && draft.isCustom)
+      ? draft.bodyText
+      : window.buildSchoolEbsReminderMessage(r);
     const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
     window.open(gmailUrl, "_blank", "noopener");
   };
@@ -13673,35 +13702,75 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
       showToast("⚠️ அனுப்பத் தகுதியான பள்ளி மின்னஞ்சல்கள் இல்லை.", "#f59e0b");
       return;
     }
-    const ok = confirm(`நிலுவையில் உள்ள ${list.length} பள்ளிகளுக்கும் Google Apps Script வழியாக ஒரே கிளிக்கில் Bulk Email நினைவூட்டல் அனுப்பவா?\n\n(இதில் OTP நிலுவை விவரங்கள் இடம்பெறாது.)`);
+    const recipients = Array.from(new Set(list.map(r => String(r._resolvedEmail || "").trim().toLowerCase()).filter(Boolean)));
+    const batchSize = 20;
+    const totalBatches = Math.ceil(recipients.length / batchSize);
+    const ok = confirm(`நிலுவையில் உள்ள ${recipients.length} பள்ளிகளுக்கும் Google Apps Script வழியாக (${totalBatches} தொகுப்புகளாக) Bulk Email நினைவூட்டல் அனுப்பவா?\n\n(இதில் OTP நிலுவை விவரங்கள் இடம்பெறாது.)`);
     if (!ok) return;
 
     const btn = document.getElementById("admEbsBulkApiSendBtn");
     const prog = document.getElementById("admEbsWaRemProgress");
     if (btn) { btn.disabled = true; btn.textContent = "⏳ Bulk Email அனுப்பப்படுகிறது..."; }
-    if (prog) { prog.style.display = "block"; prog.style.color = "#1d4ed8"; prog.textContent = `📧 ${list.length} பள்ளிகளுக்கு மின்னஞ்சல் அனுப்பப்படுகிறது...`; }
+    if (prog) { prog.style.display = "block"; prog.style.color = "#1d4ed8"; prog.textContent = `📧 ${recipients.length} பள்ளிகளுக்கு (${totalBatches} தொகுப்புகள்) மின்னஞ்சல் அனுப்பப்படுகிறது...`; }
 
     try {
-      const recipients = Array.from(new Set(list.map(r => r._resolvedEmail)));
-      const subject = "அவசர நினைவூட்டல்: EBS 2026-27 நிலுவைப் பதிவு — முதன்மைக் கல்வி அலுவலகம், சிவகங்கை";
-      const bodyText = "அன்புள்ள தலைமை ஆசிரியர் / முதல்வர் அவர்களுக்கு,\n\nஉங்கள் பள்ளியின் EBS 2026-27 (https://portal.ceosvg.in) பதிவில் Form-I / பணியாளர் விவரம் / இறுதி ஒப்புதல் (Final Lock) நிலுவையில் உள்ளது.\n\nதயவுசெய்து இன்று மாலைக்குள் portal.ceosvg.in தளத்தில் உள்நுழைந்து முழுமையாகப் பதிவேற்றம் செய்து இறுதி ஒப்புதல் (Final Lock) அளிக்குமாறு கேட்டுக்கொள்ளப்படுகிறது.\n\nஇப்படிக்கு,\nமுதன்மைக் கல்வி அலுவலகம், சிவகங்கை";
+      const draft = window.getBulkEbsEmailDraftV1149();
+      const subject = draft.subject;
+      const bodyText = draft.bodyText;
 
-      if (typeof sendToAppsScript === "function") {
-        await sendToAppsScript({
-          action: "send_circular_emails",
-          circular: {
-            category: "EBS 2026-27 நினைவூட்டல்",
-            title: subject,
-            description: bodyText,
-            link: "https://portal.ceosvg.in",
-            date: new Date().toISOString().split("T")[0]
-          },
-          recipients: recipients
-        });
-        if (prog) { prog.style.color = "#15803d"; prog.textContent = `✅ ${recipients.length} பள்ளிகளின் மின்னஞ்சல்களுக்கு Bulk Email நினைவூட்டல் வெற்றிகரமாக அனுப்பப்பட்டது!`; }
-        showToast(`✅ ${recipients.length} நிலுவைப் பள்ளிகளுக்கு Bulk Email அனுப்பப்பட்டது!`, "#15803d", true);
-      } else {
+      if (typeof sendToAppsScript !== "function") {
         window.openBulkEbsGmailBccCompose();
+        return;
+      }
+
+      let sentCount = 0;
+      let failedBatches = 0;
+      let lastErrMsg = "";
+
+      for (let b = 0; b < totalBatches; b++) {
+        const chunk = recipients.slice(b * batchSize, (b + 1) * batchSize);
+        if (prog) {
+          prog.style.color = "#1d4ed8";
+          prog.textContent = `📡 தொகுப்பு ${b + 1} / ${totalBatches} (${chunk.length} பள்ளிகள்) அனுப்பப்படுகிறது...`;
+        }
+        try {
+          const res = await sendToAppsScript({
+            action: "send_circular_emails",
+            circular: {
+              id: "EBS-REM-" + Date.now() + "-" + (b + 1),
+              category: "EBS 2026-27 நினைவூட்டல்",
+              headline: subject,
+              title: subject,
+              desc: bodyText,
+              description: bodyText,
+              link: "https://portal.ceosvg.in",
+              date: new Date().toISOString().split("T")[0],
+              createdAt: new Date().toLocaleString("en-IN")
+            },
+            recipients: chunk
+          });
+          if (res && res.ok === false) {
+            failedBatches++;
+            lastErrMsg = res.error || "Apps Script rejected batch";
+          } else {
+            sentCount += chunk.length;
+          }
+        } catch (batchErr) {
+          failedBatches++;
+          lastErrMsg = (batchErr && batchErr.message) ? batchErr.message : "Network error";
+        }
+        if (b < totalBatches - 1) await new Promise(r => setTimeout(r, 700));
+      }
+
+      if (failedBatches === 0) {
+        if (prog) { prog.style.color = "#15803d"; prog.textContent = `✅ மொத்தம் ${sentCount} பள்ளிகளின் மின்னஞ்சல்களுக்கு Bulk Email நினைவூட்டல் வெற்றிகரமாக அனுப்பப்பட்டது!`; }
+        showToast(`✅ ${sentCount} நிலுவைப் பள்ளிகளுக்கு Bulk Email அனுப்பப்பட்டது!`, "#15803d", true);
+      } else if (sentCount > 0) {
+        if (prog) { prog.style.color = "#b45309"; prog.textContent = `⚠️ ${sentCount} பள்ளிகளுக்கு அனுப்பப்பட்டது; ${failedBatches} தொகுப்பில் பிழை (${lastErrMsg}). மீதமுள்ளவைக்கு 'Gmail BCC Bulk திற' பயன்படுத்தலாம்.`; }
+        showToast(`⚠️ ${sentCount} அனுப்பப்பட்டது; ${failedBatches} தொகுப்பில் பிழை.`, "#d97706", true);
+      } else {
+        if (prog) { prog.style.color = "#dc2626"; prog.textContent = `⚠️ Apps Script Bulk Email தோல்வி (${lastErrMsg || "தினசரி Gmail வரம்பு / இணைப்புப் பிழை"}) — '✉️ Gmail BCC Bulk திற' பொத்தானைப் பயன்படுத்தவும்.`; }
+        showToast("⚠️ Apps Script Bulk Email தோல்வி — Gmail BCC Bulk பயன்படுத்தவும்.", "#dc2626", true);
       }
     } catch (err) {
       if (prog) { prog.style.color = "#dc2626"; prog.textContent = "⚠️ Apps Script இணைப்பு இல்லை — Gmail BCC Bulk வழியாகத் திறக்கப்படுகிறது..."; }
@@ -13719,8 +13788,9 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
       return;
     }
     const batch = emails.slice(0, 80);
-    const subj = "அவசர நினைவூட்டல்: EBS 2026-27 நிலுவைப் பதிவு — முதன்மைக் கல்வி அலுவலகம், சிவகங்கை";
-    const body = "அன்புள்ள தலைமை ஆசிரியர் / முதல்வர் அவர்களுக்கு,\n\nஉங்கள் பள்ளியின் EBS 2026-27 (https://portal.ceosvg.in) பதிவில் நிலுவையில் உள்ள படிவங்களை இன்று மாலைக்குள் முழுமையாகப் பூர்த்தி செய்து Final Lock அளிக்குமாறு கேட்டுக்கொள்ளப்படுகிறது.\n\nஇப்படிக்கு,\nமுதன்மைக் கல்வி அலுவலகம், சிவகங்கை";
+    const draft = window.getBulkEbsEmailDraftV1149();
+    const subj = draft.subject;
+    const body = draft.bodyText;
     const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&bcc=${encodeURIComponent(batch.join(","))}&su=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
     window.open(gmailUrl, "_blank", "noopener");
     if (emails.length > 80) {
