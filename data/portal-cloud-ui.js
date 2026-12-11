@@ -1057,6 +1057,12 @@ function applyActiveOfficerPermissionsToAdminUi() {
   if (document.body) {
     document.body.classList.toggle("officer-user-mode", Boolean(u));
   }
+  const maintBoxV1152 = document.getElementById("admMaintenanceMasterBoxV1032");
+  if (maintBoxV1152) maintBoxV1152.style.display = u ? "none" : "";
+  ["admStatDivisions", "admStatRegSchools"].forEach(stId => {
+    const card = document.getElementById(stId)?.closest(".stat-card");
+    if (card) card.style.display = u ? "none" : "";
+  });
   if (topSysBar) {
     const isAdminView = Boolean(document.getElementById("viewAdmin")?.classList.contains("active"));
     topSysBar.style.display = (isAdminView && !u) ? "flex" : "none";
@@ -1125,6 +1131,7 @@ function applyActiveOfficerPermissionsToAdminUi() {
   }
 
   if (topMenuBar) {
+    topMenuBar.style.display = "";
     topMenuBar.innerHTML = allowedMods.map((m, idx) => {
       const isAct = (m.key === window._activeOfficerSelectedModKey);
       return `
@@ -18502,20 +18509,11 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
       }
 
       if (topMenuBar) {
-        const curKey = window._activeOfficerSelectedModKey || "disvgHome";
-        topMenuBar.innerHTML = `
-          <button type="button" class="school-topmenu-item ${curKey === "disvgHome" ? "active" : ""}" data-disvg-nav="home" onclick="window.openDisvgHomeDashboardV1150()">
-            <span class="topmenu-icon">🏠</span>
-            <span class="topmenu-label"><span class="topmenu-num">1.</span> <span class="topmenu-title">முகப்புப் பக்கம்</span></span>
-            <span class="topmenu-en">(Home Dashboard)</span>
-          </button>
-          <button type="button" class="school-topmenu-item ${curKey === "schoolMaster" ? "active" : ""}" data-disvg-nav="schoolMaster" onclick="openOfficerAllowedModule('schoolMaster')">
-            <span class="topmenu-icon">🏫</span>
-            <span class="topmenu-label"><span class="topmenu-num">2.</span> <span class="topmenu-title">பள்ளிகள் விவரம்</span></span>
-            <span class="topmenu-en">(Schools Directory)</span>
-          </button>
-        `;
+        topMenuBar.innerHTML = "";
+        topMenuBar.style.display = "none";
       }
+      const maintBoxDisvgV1152 = document.getElementById("admMaintenanceMasterBoxV1032");
+      if (maintBoxDisvgV1152) maintBoxDisvgV1152.style.display = "none";
       return res;
     };
   }
