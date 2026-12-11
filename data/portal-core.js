@@ -3035,6 +3035,10 @@ showToast(`✅ வரவேற்கிறோம்! ${school.nameEn || school.n
 }
 }
 function logoutSchool() {
+if (window._raFinalSubmitInFlightV1130) {
+  showToast("⏳ இறுதிச் சமர்ப்பிப்பு Cloud-இல் சேமிக்கப்படுகிறது! முடிந்தவுடன் (2–3 வினாடிகள்) Logout செய்யவும்.", "#dc2626", true);
+  return;
+}
 if (activeSchoolSession && activeSchoolSession.isAdminInspection) {
 const fromEbs = Boolean(activeSchoolSession._fromAdminEbs);
 activeSchoolSession = null;
@@ -32780,20 +32784,50 @@ function _pickRicherTermRecord(curRec, incRec) {
   // v9.60 Fix: Student-by-student, subject-by-subject non-destructive merge so concurrent
   // section/teacher saves NEVER wipe each other's marks!
   const mergedRec = Object.assign({}, secondaryRec, primaryRec);
-  // v11.15 Fix: Respect Admin Unlock timestamp (unlockedByAdminAt) over older isSubmitted:true!
-  const _uAtCur = curRec.unlockedByAdminAt ? (Date.parse(curRec.unlockedByAdminAt) || 0) : 0;
-  const _uAtInc = incRec.unlockedByAdminAt ? (Date.parse(incRec.unlockedByAdminAt) || 0) : 0;
+  // v11.30 Fix: Parse both ISO (submittedAtIso / unlockedByAdminAt) AND DD-MM-YYYY / DD/MM/YYYY strings accurately!
+  function _parseTermTsV1130(isoVal, dispVal) {
+    if (isoVal) {
+      const pIso = Date.parse(String(isoVal).trim());
+      if (Number.isFinite(pIso) && pIso > 0) return pIso;
+    }
+    if (dispVal) {
+      const s = String(dispVal).trim();
+      const dmy = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})(?:[\s,T]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?)?/i);
+      if (dmy) {
+        const dd = Number(dmy[1]), mm = Number(dmy[2]) - 1, yy = Number(dmy[3]);
+        let hh = dmy[4] != null ? Number(dmy[4]) : 23;
+        const mi = dmy[5] != null ? Number(dmy[5]) : 59;
+        const ss = dmy[6] != null ? Number(dmy[6]) : 59;
+        const ap = (dmy[7] || "").toLowerCase();
+        if (ap === "pm" && hh < 12) hh += 12;
+        if (ap === "am" && hh === 12) hh = 0;
+        const dt = new Date(yy, mm, dd, hh, mi, ss).getTime();
+        if (Number.isFinite(dt) && dt > 0) return dt;
+      }
+      const pDisp = Date.parse(s);
+      if (Number.isFinite(pDisp) && pDisp > 0) return pDisp;
+    }
+    return 0;
+  }
+  const _uAtCur = _parseTermTsV1130(curRec.unlockedByAdminAt, null);
+  const _uAtInc = _parseTermTsV1130(incRec.unlockedByAdminAt, null);
   const _maxUnlockTs = Math.max(_uAtCur, _uAtInc);
-  const _sAtCur = curRec.submittedAt ? (Date.parse(curRec.submittedAt) || 0) : 0;
-  const _sAtInc = incRec.submittedAt ? (Date.parse(incRec.submittedAt) || 0) : 0;
+  const _sAtCur = curRec.isSubmitted ? _parseTermTsV1130(curRec.submittedAtIso, curRec.submittedAt) : 0;
+  const _sAtInc = incRec.isSubmitted ? _parseTermTsV1130(incRec.submittedAtIso, incRec.submittedAt) : 0;
   const _maxSubTs = Math.max(_sAtCur, _sAtInc);
-  if (_maxUnlockTs > 0 && _maxUnlockTs >= _maxSubTs) {
+  if (_maxUnlockTs > 0 && _maxUnlockTs > _maxSubTs) {
     mergedRec.isSubmitted = false;
     mergedRec.submittedAt = "";
+    mergedRec.submittedAtIso = "";
     mergedRec.unlockedByAdminAt = _uAtCur >= _uAtInc ? curRec.unlockedByAdminAt : incRec.unlockedByAdminAt;
   } else {
     mergedRec.isSubmitted = Boolean(curRec.isSubmitted || incRec.isSubmitted);
-    if (!mergedRec.submittedAt) mergedRec.submittedAt = curRec.submittedAt || incRec.submittedAt || "";
+    if (mergedRec.isSubmitted) {
+      const subWinner = (_sAtCur >= _sAtInc && curRec.isSubmitted) ? curRec : (incRec.isSubmitted ? incRec : curRec);
+      mergedRec.submittedAt = subWinner.submittedAt || curRec.submittedAt || incRec.submittedAt || "";
+      mergedRec.submittedAtIso = subWinner.submittedAtIso || curRec.submittedAtIso || incRec.submittedAtIso || "";
+      delete mergedRec.unlockedByAdminAt;
+    }
   }
   mergedRec.updatedAt = curIsNewer ? (curRec.updatedAt || incRec.updatedAt) : (incRec.updatedAt || curRec.updatedAt);
 
@@ -36153,11 +36187,16 @@ function confirmAndFinalSubmitSchoolResultAnalysis() {
   saveSchoolMidTermData(true, true);
 }
 
-function saveSchoolMidTermData(showMsg, markSubmitted) {
+async function saveSchoolMidTermData(showMsg, markSubmitted) {
   if (!activeSchoolSession) return;
+  if (markSubmitted && window._raFinalSubmitInFlightV1130) {
+    showToast("⏳ இறுதிச் சமர்ப்பிப்பு ஏற்கனவே Cloud-இல் சேமிக்கப்படுகிறது... தயவுசெய்து காத்திருக்கவும்.", "#d97706", true);
+    return;
+  }
   const uNo = String(activeSchoolSession.uNo);
   const calc = computeSchoolExamResultAnalysis(uNo, _activeMidTermTermKey, _activeResultAnalysisStd);
   const rec = calc.rec;
+  const _nowIso = new Date().toISOString();
   if (markSubmitted) {
     if (!calc.hasStudentEntries) {
       showToast("⚠️ இறுதிச் சமர்ப்பிப்பிற்கு முன் குறைந்தபட்சம் மாணவர்களின் மதிப்பெண்களைப் பதிவு செய்யவும்!", "#f59e0b", true);
@@ -36165,9 +36204,11 @@ function saveSchoolMidTermData(showMsg, markSubmitted) {
       return;
     }
     rec.isSubmitted = true;
-    rec.submittedAt = formatDateDisplayDMY(new Date().toISOString().slice(0, 10));
+    rec.submittedAt = formatDateDisplayDMY(_nowIso.slice(0, 10));
+    rec.submittedAtIso = _nowIso;
+    delete rec.unlockedByAdminAt;
   }
-  rec.updatedAt = new Date().toISOString();
+  rec.updatedAt = _nowIso;
   if (typeof cancelPendingDebouncedCloudSync === "function") {
     cancelPendingDebouncedCloudSync("examResultAnalysis2026", uNo);
   }
@@ -36175,9 +36216,73 @@ function saveSchoolMidTermData(showMsg, markSubmitted) {
   if (typeof cancelPendingDebouncedCloudSync === "function") {
     cancelPendingDebouncedCloudSync("examResultAnalysis2026", uNo);
   }
-  if (typeof pushCloudUpdate === "function") {
-    pushCloudUpdate("examResultAnalysis2026", getExamResultAnalysisStore(), `School [${uNo}] saved ${_activeMidTermTermKey} Result Analysis`, uNo);
+
+  // v11.30 Patch 3: On Final Submit, await direct Cloudflare D1 PUT before showing success or allowing Logout!
+  let cloudPutOk = true;
+  let cloudPutErrMsg = "";
+  if (markSubmitted) {
+    window._raFinalSubmitInFlightV1130 = true;
+    if (showMsg) {
+      showToast("⏳ இறுதிச் சமர்ப்பிப்பு Cloud-இல் சேமிக்கப்படுகிறது... முடிந்தவுடன் உறுதிச் செய்தி வரும் (தயவுசெய்து Logout செய்ய வேண்டாம்)!", "#0284c7", true);
+    }
+    try {
+      const _raStoreFull = getExamResultAnalysisStore();
+      const _termsObj = {};
+      Object.keys(_raStoreFull || {}).forEach(tk => {
+        if (!tk.startsWith("_") && _raStoreFull[tk] && _raStoreFull[tk][uNo]) {
+          _termsObj[tk] = _raStoreFull[tk][uNo];
+        }
+      });
+      const _directRaPkt = {
+        uNo: uNo,
+        cm10: (_raStoreFull._classMasterByUNo && _raStoreFull._classMasterByUNo[uNo]) || null,
+        cm12: (_raStoreFull._classMaster12ByUNo && _raStoreFull._classMaster12ByUNo[uNo]) || null,
+        terms: _termsObj,
+        updatedAt: _nowIso
+      };
+      const _uHdrs = { "Content-Type": "application/json" };
+      const _uTok = (typeof localStorage !== "undefined" ? localStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") ||
+                    (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") || "";
+      if (_uTok) { _uHdrs["Authorization"] = "Bearer " + _uTok; _uHdrs["X-CEOSVG-Token"] = _uTok; }
+      if (typeof buildFirebaseEndpoint === "function") {
+        const _putResp = await fetch(buildFirebaseEndpoint("ceosvg_live/exam_result_analysis_by_uno/" + encodeURIComponent(uNo)), {
+          method: "PUT",
+          headers: _uHdrs,
+          body: JSON.stringify(_directRaPkt)
+        });
+        if (!_putResp || !_putResp.ok) {
+          cloudPutOk = false;
+          cloudPutErrMsg = "HTTP " + (_putResp ? _putResp.status : "0");
+        } else {
+          if (window.__ceosvgD1CollCacheV982 && typeof window.__ceosvgD1CollCacheV982.delete === "function") {
+            window.__ceosvgD1CollCacheV982.delete("ceosvg_live/exam_result_analysis_by_uno");
+          }
+          if (typeof window.markRaUnsavedCloudV1082 === "function") window.markRaUnsavedCloudV1082(false);
+        }
+      }
+    } catch (_d1FinalErr) {
+      cloudPutOk = false;
+      cloudPutErrMsg = (_d1FinalErr && _d1FinalErr.message) ? _d1FinalErr.message : "Network Error";
+      console.warn("[v11.30 Direct D1 Final Submit PUT failed]", _d1FinalErr);
+    } finally {
+      window._raFinalSubmitInFlightV1130 = false;
+    }
+
+    if (!cloudPutOk) {
+      renderSchoolMidTermModule();
+      showToast(
+        `⚠️ [${uNo}] இறுதிச் சமர்ப்பிப்பு Cloud-இல் சேமிக்கப்படவில்லை (${cloudPutErrMsg})! இணைய இணைப்பைச் சரிபார்த்து, Logout செய்யாமல் மீண்டும் 'Final Submit' பொத்தானை அழுத்தவும்.`,
+        "#dc2626",
+        true
+      );
+      return;
+    }
+  } else {
+    if (typeof pushCloudUpdate === "function") {
+      pushCloudUpdate("examResultAnalysis2026", getExamResultAnalysisStore(), `School [${uNo}] saved ${_activeMidTermTermKey} Result Analysis`, uNo);
+    }
   }
+
   // v9.60 Priority 1: Immediately sync Final Submitted Result Analysis to Google Sheet (non-blocking)
   if (markSubmitted && typeof sendToAppsScript === "function") {
     try {
@@ -36192,6 +36297,7 @@ function saveSchoolMidTermData(showMsg, markSubmitted) {
         targetSheetId: "1PC2YnAk-atKQPLUemHoOYWuZ7UOm4Sd9EzYM0hEdRXQ",
         isSubmitted: true,
         submittedAt: rec.submittedAt || "",
+        submittedAtIso: rec.submittedAtIso || _nowIso,
         summary: {
           emis: (calc && calc.emis) ? calc.emis.t : 0,
           appeared: (calc && calc.appeared) ? calc.appeared.t : 0,
@@ -36199,7 +36305,7 @@ function saveSchoolMidTermData(showMsg, markSubmitted) {
           failed: (calc && calc.failed) ? calc.failed.t : 0,
           passPct: _passPct
         },
-        timestamp: new Date().toISOString()
+        timestamp: _nowIso
       }).catch(() => {});
     } catch (e) {}
   }
@@ -36210,7 +36316,7 @@ function saveSchoolMidTermData(showMsg, markSubmitted) {
   if (showMsg) {
     showToast(
       markSubmitted
-        ? `🔒 [${uNo}] ${_activeResultAnalysisStd === "12" ? "12th" : "10th"} ${calc.termMeta.shortName} தேர்ச்சிப் பகுப்பாய்வு அறிக்கை (${_activeResultAnalysisStd === "12" ? "FORM-II & R1" : "FORM-I & Review"}) இறுதிச் சமர்ப்பிப்பு செய்யப்பட்டு Cloud-ல் ஒத்திசைக்கப்பட்டது!`
+        ? `🔒 [${uNo}] ${_activeResultAnalysisStd === "12" ? "12th" : "10th"} ${calc.termMeta.shortName} தேர்ச்சிப் பகுப்பாய்வு அறிக்கை (${_activeResultAnalysisStd === "12" ? "FORM-II & R1" : "FORM-I & Review"}) இறுதிச் சமர்ப்பிப்பு வெற்றிகரமாக Cloud-ல் சேமிக்கப்பட்டது!`
         : `💾 [${uNo}] தேர்ச்சிப் பகுப்பாய்வு விவரங்கள் சேமிக்கப்பட்டன!`,
       "#16a34a",
       true
