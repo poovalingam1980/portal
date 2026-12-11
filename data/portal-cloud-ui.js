@@ -1,3 +1,49 @@
+/* ============================================================================
+ * CEOSVG v11.47: EVENT-DRIVEN D1 HYDRATION BUS (ceosvg:d1-hydrated)
+ * Replaces staggered setTimeout polling timers across portal modules.
+ * Supports sticky replay so lazy-loaded modules receive hydration immediately.
+ * ============================================================================ */
+(function initCeosvgD1HydrationBusV1147() {
+  if (window.__CEOSVG_D1_HYDRATION_BUS_V1147__) return;
+  window.__CEOSVG_D1_HYDRATION_BUS_V1147__ = true;
+
+  const state = { hydrated: false, count: 0, lastSource: null, lastUNo: null, lastTs: 0 };
+  const listeners = [];
+  window.__CEOSVG_D1_HYDRATION_STATE_V1147__ = state;
+
+  window.emitCeosvgD1HydratedV1147 = function(source, uNo) {
+    const detail = {
+      source: String(source || "d1"),
+      uNo: uNo != null ? String(uNo).trim() : null,
+      ts: Date.now(),
+      count: ++state.count
+    };
+    state.hydrated = true;
+    state.lastSource = detail.source;
+    state.lastUNo = detail.uNo;
+    state.lastTs = detail.ts;
+    try {
+      window.dispatchEvent(new CustomEvent("ceosvg:d1-hydrated", { detail }));
+    } catch (e) {}
+    listeners.slice().forEach(fn => {
+      try { fn(detail); } catch (err) { console.warn("[v11.47 D1 Bus listener]", err); }
+    });
+  };
+
+  window.onCeosvgD1Hydrated = function(cb) {
+    if (typeof cb !== "function") return function() {};
+    listeners.push(cb);
+    if (state.hydrated) {
+      const snap = { source: state.lastSource, uNo: state.lastUNo, ts: state.lastTs, count: state.count, replayed: true };
+      Promise.resolve().then(() => { try { cb(snap); } catch (err) { console.warn("[v11.47 D1 Bus replay]", err); } });
+    }
+    return function unsubscribe() {
+      const idx = listeners.indexOf(cb);
+      if (idx >= 0) listeners.splice(idx, 1);
+    };
+  };
+})();
+
 // ============================================================================
 // CEOSVG PORTAL CLOUD SYNC, D1 & UI PATCHES (v11.14)
 // ============================================================================
@@ -11864,6 +11910,9 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
         if (typeof renderAdminEbsMasterDashboard === "function") { try { renderAdminEbsMasterDashboard(); } catch (e) {} }
         if (typeof renderAdminDirectoryTable === "function") { try { renderAdminDirectoryTable(); } catch (e) {} }
       }
+      if (typeof window.emitCeosvgD1HydratedV1147 === "function") {
+        window.emitCeosvgD1HydratedV1147("refreshActivePortalViews", uNo);
+      }
     } catch (e) {}
   }
 
@@ -17393,3 +17442,40 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
   };
 })();
 ;
+
+
+/* ============================================================================
+ * CEOSVG v11.47: EMIT ceosvg:d1-hydrated AFTER CLOUD PULLS COMPLETE
+ * ============================================================================ */
+(function wrapCloudPullsForD1EventV1147() {
+  if (window.__CEOSVG_CLOUD_PULL_EVENT_WRAPPED_V1147__) return;
+  window.__CEOSVG_CLOUD_PULL_EVENT_WRAPPED_V1147__ = true;
+
+  if (typeof window.pullAllPortalDataFromFirebase === "function" && !window.pullAllPortalDataFromFirebase.__v1147Wrapped) {
+    const _origAll = window.pullAllPortalDataFromFirebase;
+    window.pullAllPortalDataFromFirebase = async function() {
+      const res = await _origAll.apply(this, arguments);
+      try {
+        if (typeof window.emitCeosvgD1HydratedV1147 === "function") {
+          window.emitCeosvgD1HydratedV1147("pullAllPortalData", null);
+        }
+      } catch (e) {}
+      return res;
+    };
+    window.pullAllPortalDataFromFirebase.__v1147Wrapped = true;
+  }
+
+  if (typeof window.pullSingleSchoolDataFromFirebase === "function" && !window.pullSingleSchoolDataFromFirebase.__v1147Wrapped) {
+    const _origSingle = window.pullSingleSchoolDataFromFirebase;
+    window.pullSingleSchoolDataFromFirebase = async function(uNo) {
+      const res = await _origSingle.apply(this, arguments);
+      try {
+        if (typeof window.emitCeosvgD1HydratedV1147 === "function") {
+          window.emitCeosvgD1HydratedV1147("pullSingleSchoolData", uNo);
+        }
+      } catch (e) {}
+      return res;
+    };
+    window.pullSingleSchoolDataFromFirebase.__v1147Wrapped = true;
+  }
+})();

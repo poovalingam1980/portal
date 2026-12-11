@@ -845,10 +845,7 @@
     }
   };
 
-  // Auto-hydrate from D1 on page load
-  setTimeout(function() {
-    window.hydrateBlockTamilNamesFromCloudV1104();
-  }, 1200);
+  // [v11.47] Managed by event-driven initCeosvgD1HydrationCoordinatorV1147
 })();
 ;
 
@@ -2979,7 +2976,7 @@
     window.print();
   };
 
-  setTimeout(() => { window.loadAdmin10thDcsMappingFromD1V1119(false); }, 1800);
+  // [v11.47] Managed by event-driven initCeosvgD1HydrationCoordinatorV1147
 })();
 
 
@@ -3492,79 +3489,7 @@
     if (typeof showToast === "function") showToast(`✅ ${code} தேர்வு மையம் நீக்கப்பட்டது.`, "#0284c7");
   };
 
-  // 5. SCHOOL PORTAL BANNER: Show 10th Exam Centre (Host) OR Tagged 10th Exam Centre (Non-Centre School)
-  window.renderSchool10thExamCentreBannerV1121 = function() {
-    const box = document.getElementById("sch10thExamCentreBannerV1121");
-    if (!box) return;
-    const s = (typeof activeSchoolSession !== "undefined" && activeSchoolSession) ? activeSchoolSession : null;
-    if (!s || !s.uNo) { box.style.display = "none"; return; }
-
-    const uNo = String(s.uNo).trim();
-    const dge = String(s.dgeNo || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-    const data = window._ceosvgDcs10LiveDataV1119;
-
-    let myCentre = null;
-    let isHost = false;
-    if (data && Array.isArray(data.centres)) {
-      recomputeDcs10LiveTotalsV1121(data);
-      myCentre = data.centres.find(c => String(c.hostUNo) === uNo);
-      if (myCentre) {
-        isHost = true;
-      } else {
-        myCentre = data.centres.find(c => (c.schools || []).some(x => String(x.uNo) === uNo || (dge && String(x.dgeCode) === dge)));
-      }
-    }
-
-    // Fallback to schoolExtraDataStore[uNo].dcs10Link if master DCS list not hydrated yet
-    if (!myCentre) {
-      const ext = typeof getSchoolExtra === "function" ? getSchoolExtra(uNo) : (schoolExtraDataStore[uNo] || {});
-      const lk = ext && ext.dcs10Link;
-      if (lk && lk.attachedCentre10Code) {
-        isHost = Boolean(lk.is10thCentreHost);
-        myCentre = {
-          centreCode: lk.attachedCentre10Code,
-          hostNameTa: lk.attachedCentre10Name,
-          centreName: lk.attachedCentre10Name,
-          totalCandidates: getLive10thCountForSchoolV1121(uNo, lk.dcs10Count),
-          schools: []
-        };
-      }
-    }
-
-    if (!myCentre) {
-      box.style.display = "none";
-      return;
-    }
-
-    const myLive10 = getLive10thCountForSchoolV1121(uNo, 0);
-    box.style.display = "block";
-    if (isHost) {
-      const attListHtml = (myCentre.schools || []).map((x, idx) =>
-        `<span style="display:inline-block;background:#fff;border:1px solid #86efac;border-radius:6px;padding:2px 8px;margin:2px 4px 2px 0;font-size:0.74rem;font-weight:800;color:#14532d;">${idx+1}. ${esc21(x.nameTa || x.schoolName)} (${Number(x.liveCount != null ? x.liveCount : (x.count || 0))})</span>`
-      ).join("");
-      box.innerHTML = `
-        <div style="background:linear-gradient(135deg,#f0fdf4 0%,#dcfce7 100%);border:2px solid #16a34a;border-left:6px solid #15803d;border-radius:12px;padding:12px 16px;box-shadow:0 3px 12px rgba(22,163,74,0.12);">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <div>
-              <span style="background:#15803d;color:#fff;font-size:0.72rem;font-weight:900;padding:2px 9px;border-radius:999px;">🏛️ 10-ஆம் வகுப்பு பொதுத்தேர்வு மையம் (10th Exam Centre Host)</span>
-              <div style="font-size:0.98rem;font-weight:900;color:#14532d;margin-top:5px;">
-                மைய எண் (Centre Code): <span style="background:#fef08a;color:#0f294a;padding:1px 8px;border-radius:6px;">${esc21(myCentre.centreCode)}</span> &nbsp;•&nbsp; இணைப்புப் பள்ளிகள்: <strong>${(myCentre.schools || []).length || 1}</strong> &nbsp;•&nbsp; மொத்த 10th மாணவர்கள்: <strong>${myCentre.totalCandidates || myLive10}</strong>
-              </div>
-            </div>
-          </div>
-          ${attListHtml ? `<div style="margin-top:8px;padding-top:7px;border-top:1px dashed #86efac;"><div style="font-size:0.72rem;font-weight:800;color:#166534;margin-bottom:3px;">இம்மையத்துடன் இணைக்கப்பட்டுள்ள பள்ளிகள்:</div>${attListHtml}</div>` : ""}
-        </div>`;
-    } else {
-      box.innerHTML = `
-        <div style="background:linear-gradient(135deg,#eff6ff 0%,#dbeafe 100%);border:2px solid #2563eb;border-left:6px solid #1d4ed8;border-radius:12px;padding:12px 16px;box-shadow:0 3px 12px rgba(37,99,235,0.12);">
-          <span style="background:#1d4ed8;color:#fff;font-size:0.72rem;font-weight:900;padding:2px 9px;border-radius:999px;">📍 10-ஆம் வகுப்பு இணைக்கப்பட்ட தேர்வு மையம் (Tagged 10th Exam Centre)</span>
-          <div style="font-size:0.96rem;font-weight:900;color:#1e3a8a;margin-top:5px;">
-            மைய எண்: <span style="background:#fef08a;color:#0f294a;padding:1px 8px;border-radius:6px;">${esc21(myCentre.centreCode)}</span> &nbsp;—&nbsp; ${esc21(myCentre.hostNameTa || myCentre.centreName)}
-            ${myLive10 > 0 ? `<span style="font-size:0.82rem;color:#0369a1;margin-left:8px;">(இப்பள்ளி 10th மாணவர்கள்: <strong>${myLive10}</strong>)</span>` : ""}
-          </div>
-        </div>`;
-    }
-  };
+  // [v11.47] Consolidated into single unified renderer window.renderSchoolAllExamCentresBannerV1147 below
 
   // Hook renderSchoolDashboard so banner always appears on school login / switch
   if (typeof window.renderSchoolDashboard === "function" && !window._dcs10DashHookedV1121) {
@@ -3636,27 +3561,7 @@
     return data;
   }
 
-  window.switchAdminDcsTabV1122 = function(tab) {
-    const p10 = document.getElementById("admDcs10PaneWrapV1122");
-    const p12 = document.getElementById("admDcs12PaneWrapV1122");
-    const b10 = document.getElementById("admDcsTabBtn10V1122");
-    const b12 = document.getElementById("admDcsTabBtn12V1122");
-    const is12 = tab === "12";
-    if (p10) p10.style.display = is12 ? "none" : "block";
-    if (p12) p12.style.display = is12 ? "block" : "none";
-    if (b10) {
-      b10.style.background = is12 ? "#fff" : "linear-gradient(135deg,#ea580c,#c2410c)";
-      b10.style.color = is12 ? "#9a3412" : "#fff";
-      b10.style.borderColor = is12 ? "#cbd5e1" : "#ea580c";
-    }
-    if (b12) {
-      b12.style.background = is12 ? "linear-gradient(135deg,#6d28d9,#7c3aed)" : "#fff";
-      b12.style.color = is12 ? "#fff" : "#4c1d95";
-      b12.style.borderColor = is12 ? "#7c3aed" : "#cbd5e1";
-    }
-    if (is12) window.renderAdmin12thDcsMappingPanelV1122();
-    else if (typeof window.renderAdmin10thDcsMappingPanelV1119 === "function") window.renderAdmin10thDcsMappingPanelV1119();
-  };
+  // [v11.47] Consolidated into single 4-tab window.switchAdminDcsTabV1122 below
 
   async function persistDcs12DataAndSchoolsV1122(affectedUNos) {
     const data = window._ceosvgDcs12LiveDataV1122;
@@ -4083,39 +3988,9 @@
     window.print();
   };
 
-  // Enhance School Portal Banner to also append 12th (+2) Exam Centre card below 10th Exam Centre card!
-  const origSchBanner = window.renderSchool10thExamCentreBannerV1121;
-  window.renderSchool10thExamCentreBannerV1121 = function() {
-    if (typeof origSchBanner === "function") origSchBanner();
-    const box = document.getElementById("sch10thExamCentreBannerV1121");
-    const s = (typeof activeSchoolSession !== "undefined" && activeSchoolSession) ? activeSchoolSession : null;
-    if (!box || !s || !s.uNo) return;
-    const uNo = String(s.uNo).trim();
-    const dge = String(s.dgeNo || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-    const data12 = window._ceosvgDcs12LiveDataV1122;
-    let c12 = null, isHost12 = false;
-    if (data12 && Array.isArray(data12.centres)) {
-      recomputeDcs12TotalsV1122(data12);
-      c12 = data12.centres.find(c => String(c.hostUNo) === uNo);
-      if (c12) isHost12 = true;
-      else c12 = data12.centres.find(c => (c.schools || []).some(x => String(x.uNo) === uNo || (dge && String(x.dgeCode) === dge)));
-    }
-    if (!c12) {
-      const ext = typeof getSchoolExtra === "function" ? getSchoolExtra(uNo) : (schoolExtraDataStore[uNo] || {});
-      if (ext && ext.dcs12Link && ext.dcs12Link.attachedCentre12Code) {
-        isHost12 = Boolean(ext.dcs12Link.is12thCentreHost);
-        c12 = { centreCode: ext.dcs12Link.attachedCentre12Code, hostNameTa: ext.dcs12Link.attachedCentre12Name, totalCandidates: getLive12thCountV1122(uNo, ext.dcs12Link.dcs12Count), schools: [] };
-      }
-    }
-    if (!c12) return;
-    box.style.display = "block";
-    const card12 = isHost12
-      ? `<div style="margin-top:8px;background:linear-gradient(135deg,#f5f3ff 0%,#ede9fe 100%);border:2px solid #7c3aed;border-left:6px solid #5b21b6;border-radius:12px;padding:11px 16px;"><span style="background:#5b21b6;color:#fff;font-size:0.72rem;font-weight:900;padding:2px 9px;border-radius:999px;">🎓 12-ஆம் வகுப்பு (+2) பொதுத்தேர்வு மையம் (12th Centre Host)</span><div style="font-size:0.95rem;font-weight:900;color:#4c1d95;margin-top:5px;">மைய எண்: <span style="background:#fef08a;color:#0f294a;padding:1px 8px;border-radius:6px;">${esc22(c12.centreCode)}</span> &nbsp;•&nbsp; இணைப்புப் பள்ளிகள்: <strong>${(c12.schools||[]).length||1}</strong> &nbsp;•&nbsp; மொத்த +2 மாணவர்கள்: <strong>${c12.totalCandidates||0}</strong></div></div>`
-      : `<div style="margin-top:8px;background:linear-gradient(135deg,#fdf4ff 0%,#fae8ff 100%);border:2px solid #a855f7;border-left:6px solid #7e22ce;border-radius:12px;padding:11px 16px;"><span style="background:#7e22ce;color:#fff;font-size:0.72rem;font-weight:900;padding:2px 9px;border-radius:999px;">📍 12-ஆம் வகுப்பு (+2) இணைக்கப்பட்ட தேர்வு மையம்</span><div style="font-size:0.94rem;font-weight:900;color:#581c87;margin-top:5px;">மைய எண்: <span style="background:#fef08a;color:#0f294a;padding:1px 8px;border-radius:6px;">${esc22(c12.centreCode)}</span> &nbsp;—&nbsp; ${esc22(c12.hostNameTa||c12.centreName)}</div></div>`;
-    box.insertAdjacentHTML("beforeend", card12);
-  };
+  // [v11.47] Consolidated into single unified renderer window.renderSchoolAllExamCentresBannerV1147 below
 
-  setTimeout(() => { window.loadAdmin12thDcsMappingFromD1V1122(false); }, 2100);
+  // [v11.47] Managed by event-driven initCeosvgD1HydrationCoordinatorV1147
 })();
 
 
@@ -4214,45 +4089,7 @@
     return data;
   }
 
-  // Upgrade 3-tab switcher (10th DCS | 12th DCS | 12th Practical Centres)
-  const _origSwitchDcsTab = window.switchAdminDcsTabV1122;
-  window.switchAdminDcsTabV1122 = function(tab) {
-    const p10 = document.getElementById("admDcs10PaneWrapV1122");
-    const p12 = document.getElementById("admDcs12PaneWrapV1122");
-    const pPrac = document.getElementById("admDcs12PracPaneWrapV1124");
-    const b10 = document.getElementById("admDcsTabBtn10V1122");
-    const b12 = document.getElementById("admDcsTabBtn12V1122");
-    const bPrac = document.getElementById("admDcsTabBtn12PracV1124");
-    const mode = (tab === "12prac") ? "12prac" : (tab === "12" ? "12" : "10");
-
-    if (p10) p10.style.display = mode === "10" ? "block" : "none";
-    if (p12) p12.style.display = mode === "12" ? "block" : "none";
-    if (pPrac) pPrac.style.display = mode === "12prac" ? "block" : "none";
-
-    if (b10) {
-      b10.style.background = mode === "10" ? "linear-gradient(135deg,#ea580c,#c2410c)" : "#fff";
-      b10.style.color = mode === "10" ? "#fff" : "#9a3412";
-      b10.style.borderColor = mode === "10" ? "#ea580c" : "#cbd5e1";
-    }
-    if (b12) {
-      b12.style.background = mode === "12" ? "linear-gradient(135deg,#6d28d9,#7c3aed)" : "#fff";
-      b12.style.color = mode === "12" ? "#fff" : "#4c1d95";
-      b12.style.borderColor = mode === "12" ? "#7c3aed" : "#cbd5e1";
-    }
-    if (bPrac) {
-      bPrac.style.background = mode === "12prac" ? "linear-gradient(135deg,#0f766e,#0891b2)" : "#fff";
-      bPrac.style.color = mode === "12prac" ? "#fff" : "#0f766e";
-      bPrac.style.borderColor = mode === "12prac" ? "#0891b2" : "#cbd5e1";
-    }
-
-    if (mode === "12prac") {
-      window.renderAdmin12thPracPanelV1124();
-    } else if (mode === "12") {
-      if (typeof window.renderAdmin12thDcsMappingPanelV1122 === "function") window.renderAdmin12thDcsMappingPanelV1122();
-    } else {
-      if (typeof window.renderAdmin10thDcsMappingPanelV1119 === "function") window.renderAdmin10thDcsMappingPanelV1119();
-    }
-  };
+  // [v11.47] Consolidated into single 4-tab window.switchAdminDcsTabV1122 below
 
   async function persistPrac12DataAndSchoolsV1124(affectedUNos) {
     const data = window._ceosvgPrac12LiveDataV1124;
@@ -4999,42 +4836,9 @@
     window.print();
   };
 
-  // Enhance School Portal Banner to also show 12th Practical Exam Centre card!
-  const origSchBanner24 = window.renderSchool10thExamCentreBannerV1121;
-  window.renderSchool10thExamCentreBannerV1121 = function() {
-    if (typeof origSchBanner24 === "function") origSchBanner24();
-    const box = document.getElementById("sch10thExamCentreBannerV1121");
-    const s = (typeof activeSchoolSession !== "undefined" && activeSchoolSession) ? activeSchoolSession : null;
-    if (!box || !s || !s.uNo) return;
-    const uNo = String(s.uNo).trim();
-    const dataP = window._ceosvgPrac12LiveDataV1124;
-    let cp = null, isHostP = false;
-    if (dataP && Array.isArray(dataP.centres)) {
-      recomputePrac12TotalsV1124(dataP);
-      cp = dataP.centres.find(c => String(c.hostUNo) === uNo);
-      if (cp) isHostP = true;
-      else cp = dataP.centres.find(c => (c.schools || []).some(x => String(x.uNo) === uNo));
-    }
-    if (!cp) {
-      const ext = typeof getSchoolExtra === "function" ? getSchoolExtra(uNo) : (schoolExtraDataStore[uNo] || {});
-      if (ext && ext.prac12Link && ext.prac12Link.centreNo) {
-        isHostP = Boolean(ext.prac12Link.is12thPracHost);
-        cp = { centreCode: ext.prac12Link.centreNo, zone: ext.prac12Link.zone, hostNameTa: ext.prac12Link.hostNameTa, schools: [] };
-      }
-    }
-    if (!cp) return;
-    box.style.display = "block";
-    const attSchools = (cp.schools || []).slice(1);
-    const attListHtml = attSchools.length
-      ? `<div style="margin-top:5px;font-size:0.74rem;color:#115e59;"><strong>இணைப்புப் பள்ளிகள் (${attSchools.length}):</strong> ${attSchools.map(a => `<span style="display:inline-block;background:#fff;border:1px solid #5eead4;border-radius:6px;padding:1px 7px;margin:2px 4px 0 0;font-weight:800;">U.${esc24(a.uNo)} ${esc24(a.nameTa || a.schoolName)}</span>`).join("")}</div>`
-      : "";
-    const cardPrac = isHostP
-      ? `<div style="margin-top:8px;background:linear-gradient(135deg,#f0fdfa 0%,#ccfbf1 100%);border:2px solid #0d9488;border-left:6px solid #0f766e;border-radius:12px;padding:11px 16px;"><span style="background:#0f766e;color:#fff;font-size:0.72rem;font-weight:900;padding:2px 9px;border-radius:999px;">🔬 12-ஆம் வகுப்பு செய்முறைத் தேர்வு மையம் (Practical Centre Host)</span><div style="font-size:0.94rem;font-weight:900;color:#115e59;margin-top:5px;">Zone: <span style="background:#dbeafe;color:#1d4ed8;padding:1px 7px;border-radius:6px;">${esc24(cp.zone || "Z1")}</span> &nbsp;•&nbsp; செய்முறை மைய எண்: <span style="background:#fef08a;color:#0f294a;padding:1px 8px;border-radius:6px;">${esc24(cp.centreCode)}</span> &nbsp;•&nbsp; இணைப்புப் பள்ளிகள்: <strong>${attSchools.length}</strong></div>${attListHtml}</div>`
-      : `<div style="margin-top:8px;background:linear-gradient(135deg,#ecfeff 0%,#cffafe 100%);border:2px solid #0891b2;border-left:6px solid #0e7490;border-radius:12px;padding:11px 16px;"><span style="background:#0e7490;color:#fff;font-size:0.72rem;font-weight:900;padding:2px 9px;border-radius:999px;">🔬 12-ஆம் வகுப்பு இணைக்கப்பட்ட செய்முறைத் தேர்வு மையம்</span><div style="font-size:0.93rem;font-weight:900;color:#155e75;margin-top:5px;">Zone: <span style="background:#dbeafe;color:#1d4ed8;padding:1px 7px;border-radius:6px;">${esc24(cp.zone || "Z1")}</span> &nbsp;•&nbsp; மைய எண்: <span style="background:#fef08a;color:#0f294a;padding:1px 8px;border-radius:6px;">${esc24(cp.centreCode)}</span> &nbsp;—&nbsp; ${esc24(cp.hostNameTa || cp.centreName)}</div></div>`;
-    box.insertAdjacentHTML("beforeend", cardPrac);
-  };
+  // [v11.47] Consolidated into single unified renderer window.renderSchoolAllExamCentresBannerV1147 below
 
-  setTimeout(() => { window.loadAdmin12thPracFromD1V1124(false); }, 2300);
+  // [v11.47] Managed by event-driven initCeosvgD1HydrationCoordinatorV1147
 })();
 
 
@@ -5129,8 +4933,12 @@
     return data;
   }
 
-  // Upgrade 4-tab switcher (10th DCS | 12th DCS | 10th Practical | 12th Practical)
+  // [v11.47] Unified Single 4-Tab Switcher (10th DCS | 12th DCS | 10th Practical | 12th Practical)
   window.switchAdminDcsTabV1122 = function(tab) {
+    window._ebsLiveEnrollMapCacheV1118 = null;
+    if (typeof window.syncAll4LiveCentresToEbsDropdownsV1126 === "function") {
+      try { window.syncAll4LiveCentresToEbsDropdownsV1126(); } catch (e) {}
+    }
     const p10 = document.getElementById("admDcs10PaneWrapV1122");
     const p12 = document.getElementById("admDcs12PaneWrapV1122");
     const p10Prac = document.getElementById("admDcs10PracPaneWrapV1125");
@@ -5858,42 +5666,9 @@
     window.print();
   };
 
-  // Enhance School Portal Banner to also show 10th Science Practical Exam Centre card!
-  const origSchBanner25 = window.renderSchool10thExamCentreBannerV1121;
-  window.renderSchool10thExamCentreBannerV1121 = function() {
-    if (typeof origSchBanner25 === "function") origSchBanner25();
-    const box = document.getElementById("sch10thExamCentreBannerV1121");
-    const s = (typeof activeSchoolSession !== "undefined" && activeSchoolSession) ? activeSchoolSession : null;
-    if (!box || !s || !s.uNo) return;
-    const uNo = String(s.uNo).trim();
-    const dataP = window._ceosvgPrac10LiveDataV1125;
-    let cp = null, isHostP = false;
-    if (dataP && Array.isArray(dataP.centres)) {
-      recomputePrac10TotalsV1125(dataP);
-      cp = dataP.centres.find(c => String(c.hostUNo) === uNo);
-      if (cp) isHostP = true;
-      else cp = dataP.centres.find(c => (c.schools || []).some(x => String(x.uNo) === uNo));
-    }
-    if (!cp) {
-      const ext = typeof getSchoolExtra === "function" ? getSchoolExtra(uNo) : (schoolExtraDataStore[uNo] || {});
-      if (ext && ext.prac10Link && ext.prac10Link.centreNo) {
-        isHostP = Boolean(ext.prac10Link.is10thPracHost);
-        cp = { centreCode: ext.prac10Link.centreNo, hostNameTa: ext.prac10Link.hostNameTa, schools: [] };
-      }
-    }
-    if (!cp) return;
-    box.style.display = "block";
-    const attSchools = (cp.schools || []).slice(1);
-    const attListHtml = attSchools.length
-      ? `<div style="margin-top:5px;font-size:0.74rem;color:#0c4a6e;"><strong>இணைப்புப் பள்ளிகள் (${attSchools.length}):</strong> ${attSchools.map(a => `<span style="display:inline-block;background:#fff;border:1px solid #7dd3fc;border-radius:6px;padding:1px 7px;margin:2px 4px 0 0;font-weight:800;">U.${esc25(a.uNo || "-")} ${esc25(a.nameTa || a.schoolName)}</span>`).join("")}</div>`
-      : "";
-    const cardPrac10 = isHostP
-      ? `<div style="margin-top:8px;background:linear-gradient(135deg,#f0f9ff 0%,#e0f2fe 100%);border:2px solid #0284c7;border-left:6px solid #0369a1;border-radius:12px;padding:11px 16px;"><span style="background:#0369a1;color:#fff;font-size:0.72rem;font-weight:900;padding:2px 9px;border-radius:999px;">🧪 10-ஆம் வகுப்பு அறிவியல் செய்முறைத் தேர்வு மையம் (10th Practical Host)</span><div style="font-size:0.94rem;font-weight:900;color:#0c4a6e;margin-top:5px;">செய்முறை மைய எண்: <span style="background:#fef08a;color:#0f294a;padding:1px 8px;border-radius:6px;">${esc25(cp.centreCode)}</span> &nbsp;•&nbsp; இணைப்புப் பள்ளிகள்: <strong>${attSchools.length}</strong></div>${attListHtml}</div>`
-      : `<div style="margin-top:8px;background:linear-gradient(135deg,#eff6ff 0%,#dbeafe 100%);border:2px solid #2563eb;border-left:6px solid #1d4ed8;border-radius:12px;padding:11px 16px;"><span style="background:#1d4ed8;color:#fff;font-size:0.72rem;font-weight:900;padding:2px 9px;border-radius:999px;">🧪 10-ஆம் வகுப்பு இணைக்கப்பட்ட செய்முறைத் தேர்வு மையம்</span><div style="font-size:0.93rem;font-weight:900;color:#1e3a8a;margin-top:5px;">மைய எண்: <span style="background:#fef08a;color:#0f294a;padding:1px 8px;border-radius:6px;">${esc25(cp.centreCode)}</span> &nbsp;—&nbsp; ${esc25(cp.hostNameTa || cp.centreName)}</div></div>`;
-    box.insertAdjacentHTML("beforeend", cardPrac10);
-  };
+  // [v11.47] Consolidated into single unified renderer window.renderSchoolAllExamCentresBannerV1147 below
 
-  setTimeout(() => { window.loadAdmin10thPracFromD1V1125(false); }, 2500);
+  // [v11.47] Managed by event-driven initCeosvgD1HydrationCoordinatorV1147
 })();
 
 
@@ -6021,28 +5796,9 @@
     window.syncAll4LiveCentresToEbsDropdownsV1126();
   };
 
-  // Wrap tab switcher to always invalidate enrollment cache & refresh live Portal strength + EBS dropdowns
-  const _origTab26 = window.switchAdminDcsTabV1122;
-  window.switchAdminDcsTabV1122 = function(tab) {
-    window._ebsLiveEnrollMapCacheV1118 = null;
-    window.syncAll4LiveCentresToEbsDropdownsV1126();
-    if (typeof _origTab26 === "function") _origTab26(tab);
-  };
+  // [v11.47] Cache invalidation & EBS sync merged directly into single 4-tab switchAdminDcsTabV1122
 
-  // Re-sync EBS dropdowns & refresh active centre tab after D1 finishes hydrating live student counts
-  [3200, 6500, 11000].forEach(delay => {
-    setTimeout(() => {
-      window._ebsLiveEnrollMapCacheV1118 = null;
-      window.syncAll4LiveCentresToEbsDropdownsV1126();
-      const pane = document.getElementById("admPaneCentres");
-      if (pane && pane.style.display !== "none") {
-        if (document.getElementById("admDcs10PaneWrapV1122")?.style.display !== "none" && typeof window.renderAdmin10thDcsMappingPanelV1119 === "function") window.renderAdmin10thDcsMappingPanelV1119();
-        if (document.getElementById("admDcs12PaneWrapV1122")?.style.display !== "none" && typeof window.renderAdmin12thDcsMappingPanelV1122 === "function") window.renderAdmin12thDcsMappingPanelV1122();
-        if (document.getElementById("admDcs10PracPaneWrapV1125")?.style.display !== "none" && typeof window.renderAdmin10thPracPanelV1125 === "function") window.renderAdmin10thPracPanelV1125();
-        if (document.getElementById("admDcs12PracPaneWrapV1124")?.style.display !== "none" && typeof window.renderAdmin12thPracPanelV1124 === "function") window.renderAdmin12thPracPanelV1124();
-      }
-    }, delay);
-  });
+  // [v11.47] Replaced by event-driven initCeosvgD1HydrationCoordinatorV1147 (zero polling delays)
 })();
 
 
@@ -6100,7 +5856,7 @@
   }
 
   window.addEventListener("hashchange", () => setTimeout(() => window.applyCentresCleanHeaderModeV1127(), 80));
-  [300, 1200, 2600].forEach(ms => setTimeout(() => window.applyCentresCleanHeaderModeV1127(), ms));
+  // [v11.47] Clean header mode applied synchronously & on ceosvg:d1-hydrated
 })();
 
 
@@ -7599,7 +7355,7 @@
     }
   };
 
-  setTimeout(() => { window.loadAdminSchoolLocationsFromD1V1130(); }, 1800);
+  // [v11.47] Managed by event-driven initCeosvgD1HydrationCoordinatorV1147
 })();
 
 
@@ -8458,10 +8214,8 @@
     });
   }
 
-  setTimeout(() => {
-    hookSchoolPortalForFacilitiesV1142();
-    window.loadAdminSchoolFacilitiesFromD1V1142();
-  }, 1500);
+  hookSchoolPortalForFacilitiesV1142();
+  // [v11.47] D1 facilities load managed by event-driven initCeosvgD1HydrationCoordinatorV1147
 })();
 
 
@@ -8647,4 +8401,97 @@
         </div>
       </div>`;
   };
+})();
+
+
+/* ============================================================================
+ * CEOSVG v11.47: UNIFIED BANNER ALIAS & EVENT-DRIVEN D1 HYDRATION COORDINATOR
+ * - Aliases single consolidated 4-card banner as renderSchoolAllExamCentresBannerV1147
+ * - Replaces 9 staggered setTimeout timers (300ms..11000ms) with a single
+ *   ceosvg:d1-hydrated event coordinator that hydrates all D1 stores in parallel
+ *   and updates active Admin / School views in one clean pass.
+ * ============================================================================ */
+(function initCeosvgD1HydrationCoordinatorV1147() {
+  if (window.__CEOSVG_D1_COORDINATOR_V1147__) return;
+  window.__CEOSVG_D1_COORDINATOR_V1147__ = true;
+
+  if (typeof window.renderSchool10thExamCentreBannerV1121 === "function") {
+    window.renderSchoolAllExamCentresBannerV1147 = window.renderSchool10thExamCentreBannerV1121;
+  }
+
+  let _d1AuxLoadedOnce = false;
+  let _d1AuxLoadingPromise = null;
+
+  function refreshActiveInfraViewsV1147() {
+    try {
+      window._ebsLiveEnrollMapCacheV1118 = null;
+      if (typeof window.syncAll4LiveCentresToEbsDropdownsV1126 === "function") {
+        window.syncAll4LiveCentresToEbsDropdownsV1126();
+      }
+      if (typeof window.applyCentresCleanHeaderModeV1127 === "function") {
+        window.applyCentresCleanHeaderModeV1127();
+      }
+      const pane = document.getElementById("admPaneCentres");
+      if (pane && pane.style.display !== "none") {
+        if (document.getElementById("admDcs10PaneWrapV1122")?.style.display !== "none" && typeof window.renderAdmin10thDcsMappingPanelV1119 === "function") window.renderAdmin10thDcsMappingPanelV1119();
+        if (document.getElementById("admDcs12PaneWrapV1122")?.style.display !== "none" && typeof window.renderAdmin12thDcsMappingPanelV1122 === "function") window.renderAdmin12thDcsMappingPanelV1122();
+        if (document.getElementById("admDcs10PracPaneWrapV1125")?.style.display !== "none" && typeof window.renderAdmin10thPracPanelV1125 === "function") window.renderAdmin10thPracPanelV1125();
+        if (document.getElementById("admDcs12PracPaneWrapV1124")?.style.display !== "none" && typeof window.renderAdmin12thPracPanelV1124 === "function") window.renderAdmin12thPracPanelV1124();
+      }
+      if (typeof activeSchoolSession !== "undefined" && activeSchoolSession && activeSchoolSession.uNo) {
+        if (typeof window.renderSchoolAllExamCentresBannerV1147 === "function") window.renderSchoolAllExamCentresBannerV1147();
+        if (typeof window.renderSchoolExistingFacilitiesV1142 === "function") window.renderSchoolExistingFacilitiesV1142(activeSchoolSession);
+      }
+    } catch (e) {}
+  }
+
+  window.hydrateAllInfraD1StoresV1147 = async function(forceReload) {
+    if (_d1AuxLoadedOnce && !forceReload) {
+      refreshActiveInfraViewsV1147();
+      return true;
+    }
+    if (_d1AuxLoadingPromise && !forceReload) return _d1AuxLoadingPromise;
+
+    _d1AuxLoadingPromise = (async () => {
+      const jobs = [];
+      if (typeof window.hydrateBlockTamilNamesFromCloudV1104 === "function") jobs.push(Promise.resolve().then(() => window.hydrateBlockTamilNamesFromCloudV1104()));
+      if (typeof window.loadAdmin10thDcsMappingFromD1V1119 === "function") jobs.push(Promise.resolve().then(() => window.loadAdmin10thDcsMappingFromD1V1119(false)));
+      if (typeof window.loadAdmin12thDcsMappingFromD1V1122 === "function") jobs.push(Promise.resolve().then(() => window.loadAdmin12thDcsMappingFromD1V1122(false)));
+      if (typeof window.loadAdmin12thPracFromD1V1124 === "function") jobs.push(Promise.resolve().then(() => window.loadAdmin12thPracFromD1V1124(false)));
+      if (typeof window.loadAdmin10thPracFromD1V1125 === "function") jobs.push(Promise.resolve().then(() => window.loadAdmin10thPracFromD1V1125(false)));
+      if (typeof window.loadAdminSchoolLocationsFromD1V1130 === "function") jobs.push(Promise.resolve().then(() => window.loadAdminSchoolLocationsFromD1V1130()));
+      if (typeof window.loadAdminSchoolFacilitiesFromD1V1142 === "function") jobs.push(Promise.resolve().then(() => window.loadAdminSchoolFacilitiesFromD1V1142()));
+      await Promise.allSettled(jobs);
+      _d1AuxLoadedOnce = true;
+      refreshActiveInfraViewsV1147();
+      return true;
+    })().finally(() => { _d1AuxLoadingPromise = null; });
+
+    return _d1AuxLoadingPromise;
+  };
+
+  // Immediate synchronous chrome alignment when module finishes lazy-loading
+  if (typeof window.applyCentresCleanHeaderModeV1127 === "function") {
+    try { window.applyCentresCleanHeaderModeV1127(); } catch (e) {}
+  }
+
+  // Subscribe to single ceosvg:d1-hydrated event bus (sticky replay if already hydrated!)
+  if (typeof window.onCeosvgD1Hydrated === "function") {
+    window.onCeosvgD1Hydrated(function() {
+      window.hydrateAllInfraD1StoresV1147(false);
+    });
+  } else {
+    window.addEventListener("ceosvg:d1-hydrated", function() {
+      window.hydrateAllInfraD1StoresV1147(false);
+    });
+  }
+
+  // If module was lazy-loaded directly inside an active Admin/School session before bus fired, hydrate now
+  const viewAdminEl = document.getElementById("viewAdmin");
+  const viewSchoolEl = document.getElementById("viewSchool");
+  const isAlreadyInPortal = (viewAdminEl && viewAdminEl.style.display !== "none" && !viewAdminEl.classList.contains("hidden"))
+    || (viewSchoolEl && viewSchoolEl.style.display !== "none" && !viewSchoolEl.classList.contains("hidden"));
+  if (isAlreadyInPortal) {
+    window.hydrateAllInfraD1StoresV1147(false);
+  }
 })();
