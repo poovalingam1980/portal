@@ -17634,16 +17634,20 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
     const hssCount = scopedSchools.filter(s => String(s.level || "").toUpperCase() === "HSS" || (/மேல்நிலை|HSS/i.test(s.nameTa || "") && !/உயர்நிலை/i.test(s.nameTa || ""))).length;
     const hsCount = Math.max(0, totalSch - hssCount);
 
-    let totalStudents = 0;
-    try {
-      const allEnroll = (typeof getDistrictAllSchoolsEnrollmentList === "function") ? getDistrictAllSchoolsEnrollmentList() : [];
-      const unoSet = new Set(scopedSchools.map(s => String(s.uNo || "").trim()));
-      allEnroll.forEach(item => {
-        if (!unoSet.has(String(item.uNo || "").trim())) return;
-        const tot = Number(item.grandTotal || item.total || 0);
-        if (tot > 0) totalStudents += tot;
-      });
-    } catch (_e) {}
+    function computeDisvgScopedTotalStudentsV1151() {
+      let totAll = 0;
+      try {
+        const allEnroll = (typeof getDistrictAllSchoolsEnrollmentList === "function") ? getDistrictAllSchoolsEnrollmentList() : [];
+        const unoSet = new Set(scopedSchools.map(s => String(s.uNo || "").trim()));
+        allEnroll.forEach(item => {
+          if (!unoSet.has(String(item.uNo || "").trim())) return;
+          const tot = Number(item.totalStudents || item.grandTotal || item.total || 0);
+          if (tot > 0) totAll += tot;
+        });
+      } catch (_e) {}
+      return totAll;
+    }
+    let totalStudents = computeDisvgScopedTotalStudentsV1151();
 
     const scopeLabel = (typeof formatOfficeUserScopeLabel === "function") ? formatOfficeUserScopeLabel(u) : "சிவகங்கை மாவட்டம்";
     const officerTitle = u.sectionTitle || "அலுவலர் முகப்பு (DISVG)";
@@ -17672,27 +17676,29 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
               <div style="font-size:1.35rem; font-weight:900; color:#86efac;">${hssCount} / ${hsCount}</div>
               <div style="font-size:0.72rem; font-weight:800; color:#e2e8f0;">HSS / HS பள்ளிகள்</div>
             </div>
-            ${totalStudents > 0 ? `
-            <div style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.22); border-radius:10px; padding:10px 16px; min-width:130px; text-align:center;">
-              <div style="font-size:1.35rem; font-weight:900; color:#7dd3fc;">${totalStudents.toLocaleString("en-IN")}</div>
+            <div id="disvgHomeTotalStuCardV1151" style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.22); border-radius:10px; padding:10px 16px; min-width:130px; text-align:center;">
+              <div id="disvgHomeTotalStuValV1151" style="font-size:1.35rem; font-weight:900; color:#7dd3fc;">${totalStudents > 0 ? totalStudents.toLocaleString("en-IN") : "⏳"}</div>
               <div style="font-size:0.72rem; font-weight:800; color:#e2e8f0;">மொத்த மாணவர்கள்</div>
-            </div>` : ""}
+            </div>
           </div>
         </div>
       </div>
 
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(310px, 1fr)); gap:18px;">
+      <div style="display:grid; grid-template-columns:1fr; max-width:680px; gap:18px;">
         <div onclick="openOfficerAllowedModule('schoolMaster')" style="cursor:pointer; background:#ffffff; border:2px solid #bfdbfe; border-top:6px solid #1d4ed8; border-radius:14px; padding:22px; box-shadow:0 6px 20px rgba(29,78,216,0.08); transition:transform 0.16s ease, box-shadow 0.16s ease; display:flex; flex-direction:column; justify-content:space-between; gap:14px;" onmouseover="this.style.transform='translateY(-3px)';this.style.boxShadow='0 12px 26px rgba(29,78,216,0.16)';" onmouseout="this.style.transform='';this.style.boxShadow='0 6px 20px rgba(29,78,216,0.08)';">
           <div>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
               <span style="width:52px; height:52px; border-radius:12px; background:linear-gradient(135deg,#dbeafe,#eff6ff); display:inline-flex; align-items:center; justify-content:center; font-size:1.7rem; border:1px solid #93c5fd;">🏫</span>
-              <span style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:0.73rem; font-weight:900; padding:4px 10px; border-radius:999px;">👁️ VIEW SCHOOL (Read-Only)</span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <span style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:0.73rem; font-weight:900; padding:4px 10px; border-radius:999px;">👁️ VIEW SCHOOL</span>
+                <span style="background:#f5f3ff; color:#6d28d9; border:1px solid #ddd6fe; font-size:0.73rem; font-weight:900; padding:4px 10px; border-radius:999px;">📊 RESULT ANALYSIS (3 PDF)</span>
+              </div>
             </div>
             <h3 style="margin:0 0 8px 0; font-size:1.15rem; font-weight:900; color:#0f294a;">
-              1. பள்ளிகள் பட்டியல் &amp; தகவல் பலகை
+              பள்ளிகள் பட்டியல், தகவல் பலகை &amp; தேர்ச்சிப் பகுப்பாய்வு அறிக்கைகள்
             </h3>
             <p style="margin:0; font-size:0.84rem; color:#475569; line-height:1.55; font-weight:600;">
-              ஒன்றியம், நிர்வாகப் பிரிவு, நிலை வாரியாகப் பள்ளிகளைத் தேடி, ஒவ்வொரு பள்ளியின் <strong>VIEW SCHOOL</strong> பொத்தான் மூலம் பள்ளி தகவல் பலகை (அடிப்படை விவரங்கள், தலைமையாசிரியர் தொடர்பு, முகவரி, தேர்வு மையம், மாணவர் &amp; ஆசிரியர் எண்ணிக்கை) மட்டும் பார்வையிடவும்.
+              ஒன்றியம், நிர்வாகப் பிரிவு, நிலை வாரியாகப் பள்ளிகளைத் தேடி, ஒவ்வொரு பள்ளியின் <strong>VIEW SCHOOL</strong> பொத்தான் மூலம் பள்ளி தகவல் பலகையையும் (மாணவர் &amp; ஆசிரியர் எண்ணிக்கை), அதன் கீழுள்ள <strong>RESULT ANALYSIS</strong> பொத்தான் மூலம் தேர்வினைத் தேர்ந்தெடுத்து 3 அதிகாரப்பூர்வ அறிக்கைகளையும் பதிவிறக்கம் செய்யவும்.
             </p>
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center; padding-top:12px; border-top:1px dashed #cbd5e1;">
@@ -17700,27 +17706,34 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
             <span style="background:linear-gradient(135deg,#1d4ed8,#0284c7); color:#ffffff; padding:8px 16px; border-radius:8px; font-size:0.82rem; font-weight:900;">பட்டியல் திறக்க ➔</span>
           </div>
         </div>
-
-        <div onclick="openOfficerAllowedModule('midTermMaster')" style="cursor:pointer; background:#ffffff; border:2px solid #99f6e4; border-top:6px solid #0f766e; border-radius:14px; padding:22px; box-shadow:0 6px 20px rgba(15,118,110,0.08); transition:transform 0.16s ease, box-shadow 0.16s ease; display:flex; flex-direction:column; justify-content:space-between; gap:14px;" onmouseover="this.style.transform='translateY(-3px)';this.style.boxShadow='0 12px 26px rgba(15,118,110,0.16)';" onmouseout="this.style.transform='';this.style.boxShadow='0 6px 20px rgba(15,118,110,0.08)';">
-          <div>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-              <span style="width:52px; height:52px; border-radius:12px; background:linear-gradient(135deg,#ccfbf1,#f0fdfa); display:inline-flex; align-items:center; justify-content:center; font-size:1.7rem; border:1px solid #5eead4;">📈</span>
-              <span style="background:#f0fdfa; color:#0f766e; border:1px solid #99f6e4; font-size:0.73rem; font-weight:900; padding:4px 10px; border-radius:999px;">📥 பார்வை &amp; பதிவிறக்கம் (View &amp; Download)</span>
-            </div>
-            <h3 style="margin:0 0 8px 0; font-size:1.15rem; font-weight:900; color:#134e4a;">
-              2. தேர்ச்சிப் பகுப்பாய்வு அறிக்கைகள் (Result Analysis)
-            </h3>
-            <p style="margin:0; font-size:0.84rem; color:#475569; line-height:1.55; font-weight:600;">
-              10-ஆம் வகுப்பு (FORM-I) மற்றும் 12-ஆம் வகுப்பு (FORM-II) தேர்வு வாரியான பள்ளி &amp; பாட ஆசிரியர் தேர்ச்சிப் பகுப்பாய்வு அறிக்கைகளைப் பார்வையிடவும், <strong>PDF / Excel / CSV / அச்சு</strong> வடிவங்களில் பதிவிறக்கம் செய்யவும்.
-            </p>
-          </div>
-          <div style="display:flex; justify-content:space-between; align-items:center; padding-top:12px; border-top:1px dashed #cbd5e1;">
-            <span style="font-size:0.78rem; font-weight:800; color:#0f766e;">📊 F1 &amp; F2 Master Reports</span>
-            <span style="background:linear-gradient(135deg,#0f766e,#0d9488); color:#ffffff; padding:8px 16px; border-radius:8px; font-size:0.82rem; font-weight:900;">அறிக்கைகள் திறக்க ➔</span>
-          </div>
-        </div>
       </div>
     `;
+
+    if (totalStudents === 0 && typeof buildFirebaseEndpoint === "function") {
+      (async () => {
+        try {
+          let fullStu = null;
+          const r1 = await fetch(buildFirebaseEndpoint("ceosvg_live/static_master/emis_student_data"));
+          if (r1 && r1.ok) fullStu = await r1.json().catch(() => null);
+          if (!fullStu) {
+            const r2 = await fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_EMIS_STUDENT_DATA"));
+            if (r2 && r2.ok) fullStu = await r2.json().catch(() => null);
+          }
+          if (fullStu && typeof fullStu === "object" && typeof EMIS_STUDENT_DATA !== "undefined") {
+            const enr = fullStu.schoolEnrollments || fullStu;
+            if (enr && typeof enr === "object") {
+              EMIS_STUDENT_DATA.schoolEnrollments = Object.assign(EMIS_STUDENT_DATA.schoolEnrollments || {}, enr);
+            }
+          }
+          const updatedTot = computeDisvgScopedTotalStudentsV1151();
+          const valEl = document.getElementById("disvgHomeTotalStuValV1151");
+          if (valEl) valEl.textContent = updatedTot > 0 ? updatedTot.toLocaleString("en-IN") : "0";
+        } catch (_hErr) {
+          const valEl = document.getElementById("disvgHomeTotalStuValV1151");
+          if (valEl && valEl.textContent === "⏳") valEl.textContent = "0";
+        }
+      })();
+    }
 
     if (!skipUiStateSave && typeof saveActivePortalUiState === "function") {
       saveActivePortalUiState({ role: "admin", view: "viewAdmin", adminMode: "disvgHome" });
@@ -18133,12 +18146,14 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
     }
 
     const bodyHtml = buildDisvgSchoolInfoBoardHtmlV1150(s);
+    modal.dataset.activeUno = cleanUNo;
     modal.innerHTML = `
       <div style="background:#f8fafc; width:100%; max-width:1040px; max-height:92vh; border-radius:14px; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 24px 60px rgba(0,0,0,0.35); border:2px solid #0f294a;">
         <div style="background:#0f294a; color:#ffffff; padding:12px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:3px solid #f59e0b;">
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
             <span style="font-size:1.05rem; font-weight:900; color:#fde047;">📊 பள்ளித்தகவல் பலகை (School Info Board)</span>
             <span style="background:rgba(255,255,255,0.16); padding:2px 10px; border-radius:999px; font-size:0.76rem; font-weight:800;">U.No: ${escD50(s.uNo)} | UDISE: ${escD50(s.udiseNo || "-")}</span>
+            <span id="disvgInfoSyncBadgeV1151" style="display:none; background:#fef3c7; color:#92400e; padding:2px 10px; border-radius:999px; font-size:0.72rem; font-weight:900;">⏳ D1 மாணவர் தரவு ஏற்றப்படுகிறது...</span>
           </div>
           <div style="display:flex; gap:8px; align-items:center;">
             <button type="button" onclick="window.printDisvgSchoolInfoBoardV1150()" style="cursor:pointer; background:#fef08a; color:#0f294a; border:none; border-radius:7px; padding:6px 12px; font-size:0.8rem; font-weight:900;">🖨️ அச்சிடுக (Print)</button>
@@ -18151,6 +18166,263 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
       </div>
     `;
     modal.style.display = "flex";
+
+    // v11.51: Hydrate EMIS_STUDENT_DATA & school_extra from Cloudflare D1 so Student Strength never shows 0
+    const _hydratedSet = (window._disvgHydratedInfoUnosV1151 = window._disvgHydratedInfoUnosV1151 || new Set());
+    const _hasLocalEnroll = Boolean(typeof EMIS_STUDENT_DATA !== "undefined" && EMIS_STUDENT_DATA && EMIS_STUDENT_DATA.schoolEnrollments && EMIS_STUDENT_DATA.schoolEnrollments[cleanUNo] && Number(EMIS_STUDENT_DATA.schoolEnrollments[cleanUNo].totalStudents || 0) > 0);
+    const _hasLocalExtraStu = Boolean(typeof schoolExtraDataStore !== "undefined" && schoolExtraDataStore[cleanUNo] && schoolExtraDataStore[cleanUNo].students && Object.keys(schoolExtraDataStore[cleanUNo].students).length > 0);
+    if ((!_hydratedSet.has(cleanUNo) || (!_hasLocalEnroll && !_hasLocalExtraStu)) && typeof buildFirebaseEndpoint === "function") {
+      const syncBadge = document.getElementById("disvgInfoSyncBadgeV1151");
+      if (syncBadge) syncBadge.style.display = "inline-block";
+      (async () => {
+        try {
+          const uEnc = encodeURIComponent(cleanUNo);
+          const [enrSingle, extraPkt] = await Promise.all([
+            fetch(buildFirebaseEndpoint(`ceosvg_live/static_master/emis_student_data/schoolEnrollments/${uEnc}`)).then(r => r.ok ? r.json() : null).catch(() => null),
+            fetch(buildFirebaseEndpoint(`ceosvg_live/school_extra/${uEnc}`)).then(r => r.ok ? r.json() : null).catch(() => null)
+          ]);
+          let updated = false;
+          if (enrSingle && typeof enrSingle === "object" && typeof EMIS_STUDENT_DATA !== "undefined") {
+            EMIS_STUDENT_DATA.schoolEnrollments = EMIS_STUDENT_DATA.schoolEnrollments || {};
+            EMIS_STUDENT_DATA.schoolEnrollments[cleanUNo] = enrSingle;
+            updated = true;
+          } else if (!_hasLocalEnroll && typeof EMIS_STUDENT_DATA !== "undefined") {
+            const fullStu = await fetch(buildFirebaseEndpoint("ceosvg_live/static_master/emis_student_data")).then(r => r.ok ? r.json() : null).catch(() => null);
+            const enrMap = fullStu && (fullStu.schoolEnrollments || fullStu);
+            if (enrMap && typeof enrMap === "object") {
+              EMIS_STUDENT_DATA.schoolEnrollments = Object.assign(EMIS_STUDENT_DATA.schoolEnrollments || {}, enrMap);
+              if (EMIS_STUDENT_DATA.schoolEnrollments[cleanUNo]) updated = true;
+            }
+          }
+          if (extraPkt && typeof extraPkt === "object" && typeof schoolExtraDataStore !== "undefined") {
+            schoolExtraDataStore[cleanUNo] = Object.assign({}, schoolExtraDataStore[cleanUNo] || {}, extraPkt);
+            updated = true;
+          }
+          _hydratedSet.add(cleanUNo);
+          if (updated && modal.style.display !== "none" && modal.dataset.activeUno === cleanUNo) {
+            const contentEl = document.getElementById("disvgSchoolInfoBoardContentV1150");
+            if (contentEl) contentEl.innerHTML = buildDisvgSchoolInfoBoardHtmlV1150(s);
+          }
+        } catch (_dErr) {}
+        finally {
+          const b = document.getElementById("disvgInfoSyncBadgeV1151");
+          if (b) b.style.display = "none";
+        }
+      })();
+    }
+  };
+
+  // === v11.51: DISVG DEDICATED RESULT ANALYSIS DOWNLOAD MODAL (3 REPORTS ONLY) ===
+  async function hydrateDisvgSchoolRaFromD1V1151(uNo) {
+    const cleanU = String(uNo || "").trim();
+    if (!cleanU) return;
+    if (typeof ensureSchoolRaD1V1077 === "function") {
+      try { await ensureSchoolRaD1V1077(cleanU); } catch (_e) {}
+    }
+    try {
+      const store = (typeof getExamResultAnalysisStore === "function") ? getExamResultAnalysisStore() : {};
+      if (store && store[cleanU] && Object.keys(store[cleanU]).length > 0) return;
+      if (typeof buildFirebaseEndpoint === "function") {
+        const r = await fetch(buildFirebaseEndpoint(`ceosvg_live/exam_result_analysis_by_uno/${encodeURIComponent(cleanU)}`));
+        if (r && r.ok) {
+          const pkt = await r.json().catch(() => null);
+          if (pkt && typeof pkt === "object" && typeof deepMergeExamResultAnalysisStore === "function") {
+            const cur = (typeof getExamResultAnalysisStore === "function") ? getExamResultAnalysisStore() : {};
+            const merged = deepMergeExamResultAnalysisStore(cur, null, { [cleanU]: pkt });
+            if (typeof _examResultAnalysisStoreCache !== "undefined") _examResultAnalysisStoreCache = merged;
+            if (typeof saveExamResultAnalysisStore === "function") {
+              try { saveExamResultAnalysisStore(merged, true); } catch (_se) {}
+            }
+          }
+        }
+      }
+    } catch (_raErr) {}
+  }
+
+  function renderDisvgRaModalBodyV1151(uNo, selectedStd, selectedTermKey, isLoading) {
+    const s = (typeof findSchoolByUNoOrUdise === "function") ? findSchoolByUNoOrUdise(uNo) : null;
+    if (!s) return "";
+    const isHSS = (String(s.level || "").toUpperCase() === "HSS" || (/மேல்நிலை|HSS/i.test(s.nameTa || "") && !/உயர்நிலை/i.test(s.nameTa || "")));
+    const std = (isHSS && selectedStd === "12") ? "12" : "10";
+    const is12 = (std === "12");
+    const termKeys = (typeof ORDERED_EXAM_TERM_KEYS !== "undefined" && Array.isArray(ORDERED_EXAM_TERM_KEYS))
+      ? ORDERED_EXAM_TERM_KEYS
+      : ["2026_MIDTERM_1", "2026_QUARTERLY", "2026_MIDTERM_2", "2026_HALF_YEARLY", "2027_REVISION_1", "2027_REVISION_2", "2027_REVISION_3", "2027_SPECIAL_MODEL"];
+    const catalog = (typeof EXAM_TERM_CATALOG !== "undefined" && EXAM_TERM_CATALOG) ? EXAM_TERM_CATALOG : {};
+
+    // Check which exams have data for this school & std
+    const termCounts = {};
+    let autoBestTerm = "";
+    termKeys.forEach(tk => {
+      let appCnt = 0;
+      try {
+        if (!isLoading && typeof computeSchoolExamResultAnalysis === "function") {
+          const c = computeSchoolExamResultAnalysis(uNo, tk, std);
+          if (c && c.schoolTotals) {
+            appCnt = Number(c.schoolTotals.appeared || c.schoolTotals.appTotal || c.schoolTotals.registered || 0);
+          }
+          if (appCnt === 0 && c && Array.isArray(c.students)) appCnt = c.students.length;
+        }
+      } catch (_ce) {}
+      termCounts[tk] = appCnt;
+      if (appCnt > 0) autoBestTerm = tk;
+    });
+
+    const activeTerm = selectedTermKey || autoBestTerm || (typeof _activeMidTermTermKey !== "undefined" && _activeMidTermTermKey) || "2026_HALF_YEARLY";
+    let activeCalc = null;
+    let appearedCnt = 0, passedCnt = 0, passPct = "0.00";
+    if (!isLoading && typeof computeSchoolExamResultAnalysis === "function") {
+      try {
+        activeCalc = computeSchoolExamResultAnalysis(uNo, activeTerm, std);
+        if (activeCalc && activeCalc.schoolTotals) {
+          appearedCnt = Number(activeCalc.schoolTotals.appeared || activeCalc.schoolTotals.appTotal || 0);
+          passedCnt = Number(activeCalc.schoolTotals.passed || activeCalc.schoolTotals.passTotal || 0);
+          passPct = appearedCnt > 0 ? ((passedCnt / appearedCnt) * 100).toFixed(2) : "0.00";
+        }
+      } catch (_acErr) {}
+    }
+
+    const f1Label = is12 ? "FORM - II (1)" : "FORM - I (1)";
+    const f2Label = is12 ? "FORM - II (2)" : "FORM - I (2)";
+    const revLabel = is12 ? "R1 ஆய்வு அறிக்கை (Review Report)" : "ஆய்வு அறிக்கை (Review Report)";
+
+    const termOptionsHtml = termKeys.map(tk => {
+      const meta = catalog[tk] || {};
+      const lbl = meta.shortName || meta.reportHeaderTa || tk;
+      const hasData = termCounts[tk] > 0;
+      const suffix = hasData ? ` ✓ (${termCounts[tk]} மாணவர்கள்)` : "";
+      return `<option value="${escD50(tk)}" ${tk === activeTerm ? "selected" : ""}>${escD50(lbl + suffix)}</option>`;
+    }).join("");
+
+    return `
+      <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; padding:16px 18px; margin-bottom:14px;">
+        <div style="font-size:1.02rem; font-weight:900; color:#0f294a; margin-bottom:3px;">${escD50(s.nameTa || s.nameEn || "")}</div>
+        <div style="font-size:0.78rem; font-weight:700; color:#475569;">
+          U.No: <strong>${escD50(uNo)}</strong> • UDISE: <strong>${escD50(s.udiseNo || "-")}</strong> • ஒன்றியம்: <strong>${escD50(s.block || "-")}</strong>
+        </div>
+      </div>
+
+      ${isLoading ? `
+      <div style="text-align:center; padding:34px 16px; background:#f0f9ff; border:1.5px solid #7dd3fc; border-radius:12px;">
+        <div style="display:inline-block; width:30px; height:30px; border:4px solid #bae6fd; border-top-color:#0284c7; border-radius:50%; animation:spin 0.8s linear infinite; margin-bottom:8px;"></div>
+        <div style="font-size:0.9rem; font-weight:900; color:#0c4a6e;">⏳ Cloudflare D1-இலிருந்து இப்பள்ளியின் தேர்ச்சிப் பகுப்பாய்வுத் தரவு ஏற்றப்படுகிறது...</div>
+      </div>` : `
+      <div style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:14px 16px; margin-bottom:14px;">
+        ${isHSS ? `
+        <div style="margin-bottom:12px;">
+          <label style="display:block; font-size:0.8rem; font-weight:900; color:#1e293b; margin-bottom:6px;">🎓 வகுப்பு தேர்ந்தெடுக்கவும் (Standard):</label>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" onclick="window.onDisvgRaModalChangeV1151('${escD50(uNo)}','10','${escD50(activeTerm)}')" style="cursor:pointer; padding:7px 16px; border-radius:8px; font-size:0.82rem; font-weight:900; border:2px solid ${!is12 ? "#0f766e" : "#cbd5e1"}; background:${!is12 ? "#0f766e" : "#ffffff"}; color:${!is12 ? "#ffffff" : "#334155"};">
+              10-ஆம் வகுப்பு (SSLC)
+            </button>
+            <button type="button" onclick="window.onDisvgRaModalChangeV1151('${escD50(uNo)}','12','${escD50(activeTerm)}')" style="cursor:pointer; padding:7px 16px; border-radius:8px; font-size:0.82rem; font-weight:900; border:2px solid ${is12 ? "#4f46e5" : "#cbd5e1"}; background:${is12 ? "#4f46e5" : "#ffffff"}; color:${is12 ? "#ffffff" : "#334155"};">
+              12-ஆம் வகுப்பு (HSC +2)
+            </button>
+          </div>
+        </div>` : `
+        <div style="margin-bottom:10px;">
+          <span style="display:inline-block; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; padding:4px 12px; border-radius:999px; font-size:0.78rem; font-weight:900;">🎓 10-ஆம் வகுப்பு (SSLC)</span>
+        </div>`}
+
+        <div>
+          <label for="disvgRaExamSelectV1151" style="display:block; font-size:0.8rem; font-weight:900; color:#1e293b; margin-bottom:6px;">📝 தேர்வினைத் தேர்ந்தெடுக்கவும் (Select Exam):</label>
+          <select id="disvgRaExamSelectV1151" onchange="window.onDisvgRaModalChangeV1151('${escD50(uNo)}','${escD50(std)}',this.value)" style="width:100%; padding:10px 12px; border-radius:9px; border:2px solid #94a3b8; font-size:0.88rem; font-weight:800; color:#0f172a; background:#ffffff;">
+            ${termOptionsHtml}
+          </select>
+        </div>
+
+        <div style="margin-top:10px; padding:9px 12px; border-radius:8px; font-size:0.8rem; font-weight:800; ${appearedCnt > 0 ? "background:#ecfdf5; border:1px solid #86efac; color:#166534;" : "background:#fffbeb; border:1px solid #fde68a; color:#92400e;"}">
+          ${appearedCnt > 0
+            ? `✅ தரவு தயார் நிலையில் உள்ளது — தேர்வெழுதியோர்: <strong>${appearedCnt}</strong> | தேர்ச்சி: <strong>${passedCnt}</strong> | தேர்ச்சி %: <strong>${passPct}%</strong>`
+            : `⚠️ தேர்ந்தெடுக்கப்பட்ட தேர்விற்கு (${escD50((catalog[activeTerm] && catalog[activeTerm].shortName) || activeTerm)}) இதுவரை மதிப்பெண் தரவு பதிவேற்றப்படவில்லை.`}
+        </div>
+      </div>
+
+      <div style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:12px; padding:16px;">
+        <div style="font-size:0.84rem; font-weight:900; color:#0f294a; margin-bottom:12px;">📥 அதிகாரப்பூர்வ தேர்ச்சிப் பகுப்பாய்வு அறிக்கைகள் (3 PDF பதிவிறக்கம்):</div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <button type="button" onclick="window.downloadDisvgRaReportV1151('${escD50(uNo)}','${escD50(std)}','${escD50(activeTerm)}','F1_1',this)" style="cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; padding:12px 16px; border:none; border-radius:10px; background:linear-gradient(135deg,#0f766e,#0d9488); color:#ffffff; font-size:0.88rem; font-weight:900; box-shadow:0 3px 10px rgba(15,118,110,0.22); text-align:left;">
+            <span>📊 1. பள்ளி செயல்திறன் அறிக்கை — ${escD50(f1Label)}</span>
+            <span style="background:rgba(255,255,255,0.2); padding:4px 10px; border-radius:6px; font-size:0.76rem; white-space:nowrap;">📥 PDF பதிவிறக்கு</span>
+          </button>
+          <button type="button" onclick="window.downloadDisvgRaReportV1151('${escD50(uNo)}','${escD50(std)}','${escD50(activeTerm)}','F1_2',this)" style="cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; padding:12px 16px; border:none; border-radius:10px; background:linear-gradient(135deg,#1d4ed8,#2563eb); color:#ffffff; font-size:0.88rem; font-weight:900; box-shadow:0 3px 10px rgba(29,78,216,0.22); text-align:left;">
+            <span>📚 2. பாட &amp; ஆசிரியர் செயல்திறன் அறிக்கை — ${escD50(f2Label)}</span>
+            <span style="background:rgba(255,255,255,0.2); padding:4px 10px; border-radius:6px; font-size:0.76rem; white-space:nowrap;">📥 PDF பதிவிறக்கு</span>
+          </button>
+          <button type="button" onclick="window.downloadDisvgRaReportV1151('${escD50(uNo)}','${escD50(std)}','${escD50(activeTerm)}','REVIEW',this)" style="cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; padding:12px 16px; border:none; border-radius:10px; background:linear-gradient(135deg,#6d28d9,#7c3aed); color:#ffffff; font-size:0.88rem; font-weight:900; box-shadow:0 3px 10px rgba(109,40,217,0.22); text-align:left;">
+            <span>📋 3. ${escD50(revLabel)}</span>
+            <span style="background:rgba(255,255,255,0.2); padding:4px 10px; border-radius:6px; font-size:0.76rem; white-space:nowrap;">📥 PDF பதிவிறக்கு</span>
+          </button>
+        </div>
+      </div>`}
+    `;
+  }
+
+  window.onDisvgRaModalChangeV1151 = function onDisvgRaModalChangeV1151(uNo, std, termKey) {
+    const body = document.getElementById("disvgRaModalBodyV1151");
+    if (!body) return;
+    body.innerHTML = renderDisvgRaModalBodyV1151(uNo, std, termKey, false);
+  };
+
+  window.downloadDisvgRaReportV1151 = async function downloadDisvgRaReportV1151(uNo, std, termKey, mode, btnEl) {
+    const cleanU = String(uNo || "").trim();
+    if (!cleanU) return;
+    const prevTerm = (typeof _activeMidTermTermKey !== "undefined") ? _activeMidTermTermKey : "2026_HALF_YEARLY";
+    const prevStd = (typeof _activeResultAnalysisStd !== "undefined") ? _activeResultAnalysisStd : "10";
+    try {
+      if (typeof _activeMidTermTermKey !== "undefined") _activeMidTermTermKey = termKey;
+      if (typeof _activeResultAnalysisStd !== "undefined") _activeResultAnalysisStd = std;
+      if (typeof downloadSchoolMidTermFormsPdfLandscape === "function") {
+        await downloadSchoolMidTermFormsPdfLandscape(mode, cleanU, btnEl);
+      } else if (typeof printSchoolMidTermFormsA4 === "function") {
+        printSchoolMidTermFormsA4(mode, cleanU);
+      }
+    } finally {
+      if (typeof _activeMidTermTermKey !== "undefined") _activeMidTermTermKey = prevTerm;
+      if (typeof _activeResultAnalysisStd !== "undefined") _activeResultAnalysisStd = prevStd;
+    }
+  };
+
+  window.openDisvgResultAnalysisModalV1151 = async function openDisvgResultAnalysisModalV1151(uNo) {
+    const cleanUNo = String(uNo || "").trim();
+    const s = (typeof findSchoolByUNoOrUdise === "function") ? findSchoolByUNoOrUdise(cleanUNo) : null;
+    if (!s) {
+      if (typeof showToast === "function") showToast(`❌ U.No ${cleanUNo} பள்ளி விவரம் காணப்படவில்லை!`, "#dc2626");
+      return;
+    }
+
+    let modal = document.getElementById("disvgResultAnalysisModalV1151");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "disvgResultAnalysisModalV1151";
+      modal.style.cssText = "position:fixed; inset:0; background:rgba(15,23,42,0.72); z-index:99999; display:flex; align-items:center; justify-content:center; padding:14px; backdrop-filter:blur(3px);";
+      modal.addEventListener("click", function (ev) {
+        if (ev.target === modal) modal.style.display = "none";
+      });
+      document.body.appendChild(modal);
+    }
+
+    modal.dataset.activeUno = cleanUNo;
+    modal.innerHTML = `
+      <div style="background:#f8fafc; width:100%; max-width:640px; max-height:92vh; border-radius:14px; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 24px 60px rgba(0,0,0,0.35); border:2px solid #4c1d95;">
+        <div style="background:linear-gradient(135deg,#0f294a,#4c1d95); color:#ffffff; padding:12px 18px; display:flex; justify-content:space-between; align-items:center; gap:10px; border-bottom:3px solid #f59e0b;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span style="font-size:1.02rem; font-weight:900; color:#fde047;">📊 RESULT ANALYSIS — அறிக்கைகள் பதிவிறக்கம்</span>
+          </div>
+          <button type="button" onclick="document.getElementById('disvgResultAnalysisModalV1151').style.display='none'" style="cursor:pointer; background:#dc2626; color:#ffffff; border:none; border-radius:7px; padding:6px 12px; font-size:0.8rem; font-weight:900;">✖ மூடு</button>
+        </div>
+        <div id="disvgRaModalBodyV1151" style="padding:16px; overflow-y:auto; flex:1;">
+          ${renderDisvgRaModalBodyV1151(cleanUNo, "10", "", true)}
+        </div>
+      </div>
+    `;
+    modal.style.display = "flex";
+
+    await hydrateDisvgSchoolRaFromD1V1151(cleanUNo);
+    if (modal.style.display !== "none" && modal.dataset.activeUno === cleanUNo) {
+      const body = document.getElementById("disvgRaModalBodyV1151");
+      if (body) body.innerHTML = renderDisvgRaModalBodyV1151(cleanUNo, "10", "", false);
+    }
   };
 
   window.printDisvgSchoolInfoBoardV1150 = function printDisvgSchoolInfoBoardV1150() {
@@ -18169,7 +18441,7 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
   if (typeof _origHasModPerm === "function") {
     window.hasAdminModulePermission = function (modKey) {
       if (window.isDisvgOfficerModeV1150()) {
-        return modKey === "schoolMaster" || modKey === "midTermMaster";
+        return modKey === "schoolMaster";
       }
       return _origHasModPerm.apply(this, arguments);
     };
@@ -18242,11 +18514,6 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
             <span class="topmenu-label"><span class="topmenu-num">2.</span> <span class="topmenu-title">பள்ளிகள் விவரம்</span></span>
             <span class="topmenu-en">(Schools Directory)</span>
           </button>
-          <button type="button" class="school-topmenu-item ${curKey === "midTermMaster" ? "active" : ""}" data-disvg-nav="midTermMaster" onclick="openOfficerAllowedModule('midTermMaster')">
-            <span class="topmenu-icon">📈</span>
-            <span class="topmenu-label"><span class="topmenu-num">3.</span> <span class="topmenu-title">தேர்ச்சிப் பகுப்பாய்வு</span></span>
-            <span class="topmenu-en">(Result Analysis)</span>
-          </button>
         `;
       }
       return res;
@@ -18274,7 +18541,7 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
         window.openDisvgHomeDashboardV1150(skipUiStateSave);
         return;
       }
-      const validMod = (modKey === "midTermMaster") ? "midTermMaster" : "schoolMaster";
+      const validMod = "schoolMaster";
       window._activeOfficerSelectedModKey = validMod;
       const homeBox = document.getElementById("admDisvgHomeDashboardV1150");
       if (homeBox) homeBox.style.display = "none";
@@ -18292,7 +18559,7 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
   if (typeof _origSwitchAdminTab === "function") {
     window.switchAdminTab = function (tabKey) {
       if (window.isDisvgOfficerModeV1150()) {
-        const safeTab = (tabKey === "midTermMaster") ? "midTermMaster" : "directory";
+        const safeTab = "directory";
         const res = _origSwitchAdminTab.call(this, safeTab);
         const navBar = document.getElementById("admContextualSubNavBar");
         if (navBar) navBar.style.display = "none";
@@ -18315,9 +18582,14 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
         if (!uNo) return;
         const actionCell = tr.cells[tr.cells.length - 1];
         actionCell.innerHTML = `
-          <button type="button" class="btn btn-primary btn-sm" onclick="window.openDisvgSchoolInfoBoardModalV1150('${escD50(uNo)}')" style="background:linear-gradient(135deg,#0f766e,#0284c7); border:none; color:#ffffff; font-weight:900; padding:6px 13px; border-radius:7px; box-shadow:0 2px 8px rgba(2,132,199,0.28); cursor:pointer; white-space:nowrap;">
-            👁️ VIEW SCHOOL
-          </button>
+          <div style="display:flex; flex-direction:column; gap:5px; align-items:stretch; min-width:138px;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.openDisvgSchoolInfoBoardModalV1150('${escD50(uNo)}')" style="background:linear-gradient(135deg,#0f766e,#0284c7); border:none; color:#ffffff; font-weight:900; padding:6px 12px; border-radius:7px; box-shadow:0 2px 8px rgba(2,132,199,0.28); cursor:pointer; white-space:nowrap; font-size:0.76rem;">
+              👁️ VIEW SCHOOL
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.openDisvgResultAnalysisModalV1151('${escD50(uNo)}')" style="background:linear-gradient(135deg,#6d28d9,#4f46e5); border:none; color:#ffffff; font-weight:900; padding:6px 12px; border-radius:7px; box-shadow:0 2px 8px rgba(79,70,229,0.28); cursor:pointer; white-space:nowrap; font-size:0.76rem;">
+              📊 RESULT ANALYSIS
+            </button>
+          </div>
         `;
       });
       return res;
@@ -18383,6 +18655,8 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
       if (homeBox) homeBox.style.display = "none";
       const modal = document.getElementById("disvgSchoolInfoBoardModalV1150");
       if (modal) modal.style.display = "none";
+      const raModal = document.getElementById("disvgResultAnalysisModalV1151");
+      if (raModal) raModal.style.display = "none";
       return _origLogoutAdmin.apply(this, arguments);
     };
   }
@@ -18395,6 +18669,8 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
       if (homeBox) homeBox.style.display = "none";
       const modal = document.getElementById("disvgSchoolInfoBoardModalV1150");
       if (modal) modal.style.display = "none";
+      const raModal = document.getElementById("disvgResultAnalysisModalV1151");
+      if (raModal) raModal.style.display = "none";
       return _origSwitchBackSuper.apply(this, arguments);
     };
   }
