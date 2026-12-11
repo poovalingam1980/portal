@@ -17549,3 +17549,853 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
     window.pullSingleSchoolDataFromFirebase.__v1147Wrapped = true;
   }
 })();
+
+
+/* === CEOSVG v11.50: DISVG CUSTOM OFFICER PORTAL, READ-ONLY VIEW SCHOOL INFO BOARD MODAL & RESULT ANALYSIS === */
+(function initCeosvgDisvgOfficerPortalV1150() {
+  function escD50(v) {
+    return String(v == null ? "" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  window.isDisvgOfficerModeV1150 = function isDisvgOfficerModeV1150() {
+    try {
+      return Boolean(
+        typeof activeAdminOfficerSession !== "undefined" &&
+        activeAdminOfficerSession &&
+        String(activeAdminOfficerSession.username || "").trim().toLowerCase() === "disvg"
+      );
+    } catch (_e) {
+      return false;
+    }
+  };
+
+  function getDisvgScopedSchoolsV1150() {
+    if (typeof getFilteredAdminSchools === "function") {
+      try {
+        const all = (typeof masterSchools !== "undefined" && Array.isArray(masterSchools)) ? masterSchools : [];
+        if (typeof filterSchoolsByActiveOfficerScope === "function") {
+          return filterSchoolsByActiveOfficerScope(all);
+        }
+        return all;
+      } catch (_e) {}
+    }
+    return (typeof masterSchools !== "undefined" && Array.isArray(masterSchools)) ? masterSchools : [];
+  }
+
+  function ensureDisvgHomeContainerV1150() {
+    let box = document.getElementById("admDisvgHomeDashboardV1150");
+    if (box) return box;
+    const viewAdmin = document.getElementById("viewAdmin");
+    const headerWrap = document.getElementById("admOfficerPortalHeaderWrap");
+    if (!viewAdmin) return null;
+    box = document.createElement("div");
+    box.id = "admDisvgHomeDashboardV1150";
+    box.style.display = "none";
+    box.style.marginBottom = "18px";
+    if (headerWrap && headerWrap.parentNode === viewAdmin) {
+      headerWrap.insertAdjacentElement("afterend", box);
+    } else {
+      viewAdmin.insertBefore(box, viewAdmin.firstChild);
+    }
+    return box;
+  }
+
+  function setDisvgActiveTopNavV1150(navKey) {
+    const menuBar = document.getElementById("admOfficerTopMenuBar");
+    if (!menuBar) return;
+    menuBar.querySelectorAll(".school-topmenu-item").forEach(btn => {
+      const k = btn.getAttribute("data-disvg-nav");
+      if (k) btn.classList.toggle("active", k === navKey);
+    });
+  }
+
+  window.openDisvgHomeDashboardV1150 = function openDisvgHomeDashboardV1150(skipUiStateSave) {
+    if (!window.isDisvgOfficerModeV1150()) return;
+    const u = activeAdminOfficerSession || {};
+    window._activeOfficerSelectedModKey = "disvgHome";
+    setDisvgActiveTopNavV1150("home");
+
+    const chooser = document.getElementById("admMainPortalChooser");
+    const secSch = document.getElementById("admSectionSchoolMaster");
+    if (chooser) chooser.style.display = "none";
+    if (secSch) secSch.style.display = "none";
+
+    const box = ensureDisvgHomeContainerV1150();
+    if (!box) return;
+    box.style.display = "block";
+
+    const scopedSchools = getDisvgScopedSchoolsV1150();
+    const totalSch = scopedSchools.length;
+    const hssCount = scopedSchools.filter(s => String(s.level || "").toUpperCase() === "HSS" || (/மேல்நிலை|HSS/i.test(s.nameTa || "") && !/உயர்நிலை/i.test(s.nameTa || ""))).length;
+    const hsCount = Math.max(0, totalSch - hssCount);
+
+    let totalStudents = 0;
+    try {
+      const allEnroll = (typeof getDistrictAllSchoolsEnrollmentList === "function") ? getDistrictAllSchoolsEnrollmentList() : [];
+      const unoSet = new Set(scopedSchools.map(s => String(s.uNo || "").trim()));
+      allEnroll.forEach(item => {
+        if (!unoSet.has(String(item.uNo || "").trim())) return;
+        const tot = Number(item.grandTotal || item.total || 0);
+        if (tot > 0) totalStudents += tot;
+      });
+    } catch (_e) {}
+
+    const scopeLabel = (typeof formatOfficeUserScopeLabel === "function") ? formatOfficeUserScopeLabel(u) : "சிவகங்கை மாவட்டம்";
+    const officerTitle = u.sectionTitle || "அலுவலர் முகப்பு (DISVG)";
+    const officerName = u.nameTa || u.nameEn || "DISVG Officer";
+
+    box.innerHTML = `
+      <div style="background:linear-gradient(135deg,#0f294a 0%,#1e3a8a 58%,#0f766e 100%); color:#ffffff; border-radius:14px; padding:22px 24px; margin-bottom:18px; border-left:6px solid #f59e0b; box-shadow:0 8px 24px rgba(15,41,74,0.16);">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px;">
+          <div>
+            <div style="display:inline-flex; align-items:center; gap:8px; background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.28); padding:4px 12px; border-radius:999px; font-size:0.76rem; font-weight:900; color:#fde047; margin-bottom:8px;">
+              🎖️ ${escD50(officerTitle)} • Read-Only Inspection Portal
+            </div>
+            <h2 style="margin:0 0 6px 0; font-size:1.38rem; font-weight:900; color:#ffffff; line-height:1.3;">
+              நல்வரவு, ${escD50(officerName)}
+            </h2>
+            <div style="font-size:0.86rem; color:#dbeafe; font-weight:700;">
+              🗺️ அதிகார எல்லை: <strong style="color:#ffffff;">${escD50(scopeLabel)}</strong> — பள்ளிகள் தகவல் பலகை மற்றும் தேர்ச்சிப் பகுப்பாய்வு அறிக்கைகள் பார்வை முகப்பு
+            </div>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <div style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.22); border-radius:10px; padding:10px 16px; min-width:118px; text-align:center;">
+              <div style="font-size:1.35rem; font-weight:900; color:#fde047;">${totalSch.toLocaleString("en-IN")}</div>
+              <div style="font-size:0.72rem; font-weight:800; color:#e2e8f0;">மொத்தப் பள்ளிகள்</div>
+            </div>
+            <div style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.22); border-radius:10px; padding:10px 16px; min-width:118px; text-align:center;">
+              <div style="font-size:1.35rem; font-weight:900; color:#86efac;">${hssCount} / ${hsCount}</div>
+              <div style="font-size:0.72rem; font-weight:800; color:#e2e8f0;">HSS / HS பள்ளிகள்</div>
+            </div>
+            ${totalStudents > 0 ? `
+            <div style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.22); border-radius:10px; padding:10px 16px; min-width:130px; text-align:center;">
+              <div style="font-size:1.35rem; font-weight:900; color:#7dd3fc;">${totalStudents.toLocaleString("en-IN")}</div>
+              <div style="font-size:0.72rem; font-weight:800; color:#e2e8f0;">மொத்த மாணவர்கள்</div>
+            </div>` : ""}
+          </div>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(310px, 1fr)); gap:18px;">
+        <div onclick="openOfficerAllowedModule('schoolMaster')" style="cursor:pointer; background:#ffffff; border:2px solid #bfdbfe; border-top:6px solid #1d4ed8; border-radius:14px; padding:22px; box-shadow:0 6px 20px rgba(29,78,216,0.08); transition:transform 0.16s ease, box-shadow 0.16s ease; display:flex; flex-direction:column; justify-content:space-between; gap:14px;" onmouseover="this.style.transform='translateY(-3px)';this.style.boxShadow='0 12px 26px rgba(29,78,216,0.16)';" onmouseout="this.style.transform='';this.style.boxShadow='0 6px 20px rgba(29,78,216,0.08)';">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <span style="width:52px; height:52px; border-radius:12px; background:linear-gradient(135deg,#dbeafe,#eff6ff); display:inline-flex; align-items:center; justify-content:center; font-size:1.7rem; border:1px solid #93c5fd;">🏫</span>
+              <span style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:0.73rem; font-weight:900; padding:4px 10px; border-radius:999px;">👁️ VIEW SCHOOL (Read-Only)</span>
+            </div>
+            <h3 style="margin:0 0 8px 0; font-size:1.15rem; font-weight:900; color:#0f294a;">
+              1. பள்ளிகள் பட்டியல் &amp; தகவல் பலகை
+            </h3>
+            <p style="margin:0; font-size:0.84rem; color:#475569; line-height:1.55; font-weight:600;">
+              ஒன்றியம், நிர்வாகப் பிரிவு, நிலை வாரியாகப் பள்ளிகளைத் தேடி, ஒவ்வொரு பள்ளியின் <strong>VIEW SCHOOL</strong> பொத்தான் மூலம் பள்ளி தகவல் பலகை (அடிப்படை விவரங்கள், தலைமையாசிரியர் தொடர்பு, முகவரி, தேர்வு மையம், மாணவர் &amp; ஆசிரியர் எண்ணிக்கை) மட்டும் பார்வையிடவும்.
+            </p>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; padding-top:12px; border-top:1px dashed #cbd5e1;">
+            <span style="font-size:0.78rem; font-weight:800; color:#0369a1;">📋 ${totalSch} பள்ளிகள் தயார் நிலையில்</span>
+            <span style="background:linear-gradient(135deg,#1d4ed8,#0284c7); color:#ffffff; padding:8px 16px; border-radius:8px; font-size:0.82rem; font-weight:900;">பட்டியல் திறக்க ➔</span>
+          </div>
+        </div>
+
+        <div onclick="openOfficerAllowedModule('midTermMaster')" style="cursor:pointer; background:#ffffff; border:2px solid #99f6e4; border-top:6px solid #0f766e; border-radius:14px; padding:22px; box-shadow:0 6px 20px rgba(15,118,110,0.08); transition:transform 0.16s ease, box-shadow 0.16s ease; display:flex; flex-direction:column; justify-content:space-between; gap:14px;" onmouseover="this.style.transform='translateY(-3px)';this.style.boxShadow='0 12px 26px rgba(15,118,110,0.16)';" onmouseout="this.style.transform='';this.style.boxShadow='0 6px 20px rgba(15,118,110,0.08)';">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <span style="width:52px; height:52px; border-radius:12px; background:linear-gradient(135deg,#ccfbf1,#f0fdfa); display:inline-flex; align-items:center; justify-content:center; font-size:1.7rem; border:1px solid #5eead4;">📈</span>
+              <span style="background:#f0fdfa; color:#0f766e; border:1px solid #99f6e4; font-size:0.73rem; font-weight:900; padding:4px 10px; border-radius:999px;">📥 பார்வை &amp; பதிவிறக்கம் (View &amp; Download)</span>
+            </div>
+            <h3 style="margin:0 0 8px 0; font-size:1.15rem; font-weight:900; color:#134e4a;">
+              2. தேர்ச்சிப் பகுப்பாய்வு அறிக்கைகள் (Result Analysis)
+            </h3>
+            <p style="margin:0; font-size:0.84rem; color:#475569; line-height:1.55; font-weight:600;">
+              10-ஆம் வகுப்பு (FORM-I) மற்றும் 12-ஆம் வகுப்பு (FORM-II) தேர்வு வாரியான பள்ளி &amp; பாட ஆசிரியர் தேர்ச்சிப் பகுப்பாய்வு அறிக்கைகளைப் பார்வையிடவும், <strong>PDF / Excel / CSV / அச்சு</strong> வடிவங்களில் பதிவிறக்கம் செய்யவும்.
+            </p>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; padding-top:12px; border-top:1px dashed #cbd5e1;">
+            <span style="font-size:0.78rem; font-weight:800; color:#0f766e;">📊 F1 &amp; F2 Master Reports</span>
+            <span style="background:linear-gradient(135deg,#0f766e,#0d9488); color:#ffffff; padding:8px 16px; border-radius:8px; font-size:0.82rem; font-weight:900;">அறிக்கைகள் திறக்க ➔</span>
+          </div>
+        </div>
+      </div>
+    `;
+
+    if (!skipUiStateSave && typeof saveActivePortalUiState === "function") {
+      saveActivePortalUiState({ role: "admin", view: "viewAdmin", adminMode: "disvgHome" });
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  function buildDisvgSchoolInfoBoardHtmlV1150(s) {
+    const uNo = String(s.uNo || "").trim();
+    const allEnroll = (typeof getDistrictAllSchoolsEnrollmentList === "function") ? getDistrictAllSchoolsEnrollmentList() : [];
+    const liveSch = allEnroll.find(item => String(item.uNo) === uNo) || s;
+    const extra = (typeof getSchoolExtra === "function") ? getSchoolExtra(uNo) : null;
+    const isHSS = (liveSch.level === "HSS" || (/மேல்நிலை|HSS/i.test(liveSch.nameTa || "") && !/உயர்நிலை/i.test(liveSch.nameTa || "")));
+    const hssData = (isHSS && typeof getSchoolActiveHssGroups === "function") ? getSchoolActiveHssGroups(liveSch, extra) : null;
+    const classesList = (typeof getDynamicSchoolClassesListV1073 === "function")
+      ? getDynamicSchoolClassesListV1073(liveSch, extra, isHSS)
+      : (isHSS ? ["6", "7", "8", "9", "10", "11", "12"] : ["6", "7", "8", "9", "10"]);
+
+    let rowsHtml1 = "";
+    let tot_tm_b = 0, tot_tm_g = 0, tot_tm_tot = 0;
+    let tot_em_b = 0, tot_em_g = 0, tot_em_tot = 0;
+    let tot_b = 0, tot_g = 0, tot_grand = 0;
+
+    classesList.forEach(cls => {
+      let tm_b = 0, tm_g = 0, em_b = 0, em_g = 0;
+      const hasActiveHss = Boolean(isHSS && (cls === "11" || cls === "12") && hssData && Array.isArray(hssData[cls]) && hssData[cls].length > 0);
+      if (hasActiveHss) {
+        hssData[cls].forEach(gr => {
+          tm_b += Number(gr.tm_b || 0);
+          tm_g += Number(gr.tm_g || 0);
+          em_b += Number(gr.em_b || 0);
+          em_g += Number(gr.em_g || 0);
+        });
+      } else {
+        let c = (liveSch.classes && liveSch.classes[cls]) ? liveSch.classes[cls] : null;
+        if (extra && extra.students && extra.students[cls]) {
+          const ec = extra.students[cls];
+          if (extra.userEditedStudentsV40 || extra.userEditedHssGroupsV39 || Number(ec.boys || 0) + Number(ec.girls || 0) > 0 || !c) {
+            c = ec;
+          }
+        }
+        if (typeof resolveClass4Cells === "function") {
+          const cells = resolveClass4Cells(c);
+          tm_b = cells.tm_b; tm_g = cells.tm_g; em_b = cells.em_b; em_g = cells.em_g;
+        } else if (c) {
+          tm_b = Number(c.tm_b || 0); tm_g = Number(c.tm_g || 0);
+          em_b = Number(c.em_b || 0); em_g = Number(c.em_g || 0);
+        }
+      }
+      const tm_tot = tm_b + tm_g;
+      const em_tot = em_b + em_g;
+      const b = tm_b + em_b;
+      const g = tm_g + em_g;
+      const tot = b + g;
+
+      tot_tm_b += tm_b; tot_tm_g += tm_g; tot_tm_tot += tm_tot;
+      tot_em_b += em_b; tot_em_g += em_g; tot_em_tot += em_tot;
+      tot_b += b; tot_g += g; tot_grand += tot;
+
+      rowsHtml1 += `
+        <tr>
+          <td style="font-weight:900; color:#0f294a; background:#f8fafc;">வகுப்பு ${escD50(cls)}</td>
+          <td style="text-align:center;">${tm_b}</td>
+          <td style="text-align:center;">${tm_g}</td>
+          <td style="text-align:center; font-weight:800; color:#0f766e; background:#f0fdfa;">${tm_tot}</td>
+          <td style="text-align:center;">${em_b}</td>
+          <td style="text-align:center;">${em_g}</td>
+          <td style="text-align:center; font-weight:800; color:#1d4ed8; background:#eff6ff;">${em_tot}</td>
+          <td style="text-align:center; font-weight:800;">${b}</td>
+          <td style="text-align:center; font-weight:800;">${g}</td>
+          <td style="text-align:center; font-weight:900; color:#0f294a; background:#fefce8;">${tot}</td>
+        </tr>
+      `;
+    });
+
+    const pct = (n) => tot_grand > 0 ? ((n / tot_grand) * 100).toFixed(1) + "%" : "0.0%";
+
+    // HSS Group-wise summary table
+    let hssTableHtml = "";
+    if (isHSS && hssData) {
+      const grpMap = {};
+      ["11", "12"].forEach(std => {
+        (hssData[std] || []).forEach(gr => {
+          const code = String(gr.code || gr.groupCode || "").trim() || "-";
+          if (!grpMap[code]) {
+            grpMap[code] = {
+              code,
+              name: gr.name || gr.groupName || gr.label || code,
+              b11: 0, g11: 0, b12: 0, g12: 0
+            };
+          }
+          const b = Number(gr.tm_b || 0) + Number(gr.em_b || 0);
+          const g = Number(gr.tm_g || 0) + Number(gr.em_g || 0);
+          if (std === "11") { grpMap[code].b11 += b; grpMap[code].g11 += g; }
+          else { grpMap[code].b12 += b; grpMap[code].g12 += g; }
+        });
+      });
+      const grpRows = Object.values(grpMap).filter(x => (x.b11 + x.g11 + x.b12 + x.g12) > 0);
+      if (grpRows.length > 0) {
+        let g11b = 0, g11g = 0, g12b = 0, g12g = 0;
+        const bodyRows = grpRows.map(r => {
+          g11b += r.b11; g11g += r.g11; g12b += r.b12; g12g += r.g12;
+          const t11 = r.b11 + r.g11, t12 = r.b12 + r.g12;
+          return `
+            <tr>
+              <td style="font-weight:900; color:#7c3aed; text-align:center;">${escD50(r.code)}</td>
+              <td style="font-weight:700; color:#1e293b;">${escD50(r.name)}</td>
+              <td style="text-align:center;">${r.b11}</td>
+              <td style="text-align:center;">${r.g11}</td>
+              <td style="text-align:center; font-weight:800; background:#f5f3ff;">${t11}</td>
+              <td style="text-align:center;">${r.b12}</td>
+              <td style="text-align:center;">${r.g12}</td>
+              <td style="text-align:center; font-weight:800; background:#ecfeff;">${t12}</td>
+              <td style="text-align:center; font-weight:900; background:#fefce8;">${t11 + t12}</td>
+            </tr>
+          `;
+        }).join("");
+        hssTableHtml = `
+          <div style="margin-top:16px;">
+            <div style="font-size:0.9rem; font-weight:900; color:#4c1d95; margin-bottom:8px;">
+              🎓 மேல்நிலை (+1 &amp; +2) பாடப்பிரிவு வாரியான மாணவர் எண்ணிக்கை (HSS Group-wise Strength)
+            </div>
+            <div style="overflow-x:auto; border:1px solid #cbd5e1; border-radius:10px;">
+              <table style="width:100%; border-collapse:collapse; font-size:0.78rem;">
+                <thead>
+                  <tr style="background:#4c1d95; color:#ffffff;">
+                    <th style="padding:7px; border:1px solid #6d28d9;">குறியீடு</th>
+                    <th style="padding:7px; border:1px solid #6d28d9; text-align:left;">பாடப்பிரிவு (Group)</th>
+                    <th style="padding:7px; border:1px solid #6d28d9;">+1 ஆண்</th>
+                    <th style="padding:7px; border:1px solid #6d28d9;">+1 பெண்</th>
+                    <th style="padding:7px; border:1px solid #6d28d9;">+1 மொத்தம்</th>
+                    <th style="padding:7px; border:1px solid #6d28d9;">+2 ஆண்</th>
+                    <th style="padding:7px; border:1px solid #6d28d9;">+2 பெண்</th>
+                    <th style="padding:7px; border:1px solid #6d28d9;">+2 மொத்தம்</th>
+                    <th style="padding:7px; border:1px solid #6d28d9;">மொத்தம்</th>
+                  </tr>
+                </thead>
+                <tbody>${bodyRows}</tbody>
+                <tfoot>
+                  <tr style="background:#f1f5f9; font-weight:900;">
+                    <td colspan="2" style="padding:7px; text-align:right;">மொத்தம் (Total):</td>
+                    <td style="text-align:center; padding:7px;">${g11b}</td>
+                    <td style="text-align:center; padding:7px;">${g11g}</td>
+                    <td style="text-align:center; padding:7px;">${g11b + g11g}</td>
+                    <td style="text-align:center; padding:7px;">${g12b}</td>
+                    <td style="text-align:center; padding:7px;">${g12g}</td>
+                    <td style="text-align:center; padding:7px;">${g12b + g12g}</td>
+                    <td style="text-align:center; padding:7px; color:#4c1d95;">${g11b + g11g + g12b + g12g}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // Staff Strength summary (mirroring renderSchoolStaffStrengthUI)
+    if (extra && typeof initSchoolStaffFromEmis === "function") {
+      try { initSchoolStaffFromEmis(s, extra); } catch (_e) {}
+    }
+    let staffList = (extra && Array.isArray(extra.staff) && extra.staff.length > 0) ? extra.staff : [];
+    if (staffList.length === 0 && typeof getEmisStaffData === "function") {
+      try {
+        const emis = getEmisStaffData();
+        const pool = (emis && emis.pool) ? emis.pool : [];
+        const cleanUNo = uNo.replace(/^0+/, "");
+        const rawRows = (emis && emis.byUNo) ? (emis.byUNo[uNo] || (cleanUNo ? emis.byUNo[cleanUNo] : null) || []) : [];
+        if (rawRows.length > 0) {
+          staffList = rawRows.map(r => ({
+            isTeaching: r[0] === 1,
+            staffId: String(r[1] || ""),
+            name: String(r[2] || ""),
+            desig: pool[r[3]] || (r[0] === 1 ? "TEACHER" : "OFFICE STAFF"),
+            subject: pool[r[7]] || ""
+          }));
+        }
+      } catch (_e) {}
+    }
+
+    let teachCount = 0, nonTeachCount = 0;
+    const desigMap = {}, desigCat = {}, desigSub = {};
+    staffList.forEach(st => {
+      if (st.isTeaching) teachCount++; else nonTeachCount++;
+      const d = st.desig || (st.isTeaching ? "TEACHER" : "NON-TEACHING");
+      desigMap[d] = (desigMap[d] || 0) + 1;
+      desigCat[d] = st.isTeaching ? "கற்பித்தல் (Teaching)" : "அலுவலகப் பணி (Non-Teaching)";
+      if (!desigSub[d]) desigSub[d] = {};
+      const sub = st.subject && st.subject !== "other" && st.subject !== "All Subjects" ? st.subject : "";
+      if (sub) desigSub[d][sub] = (desigSub[d][sub] || 0) + 1;
+    });
+    const totalStaff = teachCount + nonTeachCount;
+    const ptrText = (tot_grand > 0 && teachCount > 0) ? `1 : ${Math.round(tot_grand / teachCount)}` : "N/A";
+
+    function rankD(d) {
+      const u = String(d || "").toUpperCase();
+      if (u.includes("HEADTEACHER") || u.includes("PRINCIPAL") || u.includes("HEADMASTER")) return 1;
+      if (u.includes("P.G.") || u.includes("PG ASSISTANT")) return 2;
+      if (u.includes("GRADUATE") || u.includes("BT ASSISTANT")) return 3;
+      if (u.includes("PHYSICAL DIRECTOR")) return 4;
+      if (u.includes("COMPUTER")) return 5;
+      if (u.includes("PHYSICAL EDUCATION") || u.includes("PET")) return 6;
+      if (u.includes("VOCATIONAL")) return 7;
+      if (u.includes("SECONDARY GRADE") || u.includes("SG ASST")) return 8;
+      if (u.includes("SPECIAL") || u.includes("MUSIC") || u.includes("DRAWING") || u.includes("SEWING")) return 9;
+      if (u.includes("JUNIOR ASSISTANT")) return 11;
+      if (u.includes("LAB ASSISTANT")) return 12;
+      if (u.includes("OFFICE ASSISTANT")) return 15;
+      return 20;
+    }
+    const sortedDesigs = Object.keys(desigMap).sort((a, b) => rankD(a) - rankD(b) || desigMap[b] - desigMap[a]);
+    const staffRowsHtml = sortedDesigs.length === 0
+      ? `<tr><td colspan="5" style="text-align:center; padding:14px; color:#64748b;">இப்பள்ளிக்கான ஆசிரியர் விவரங்கள் EMIS பதிவேட்டில் இல்லை.</td></tr>`
+      : sortedDesigs.map((d, idx) => {
+          const subs = Object.keys(desigSub[d] || {}).map(k => desigSub[d][k] > 1 ? `${k} (${desigSub[d][k]})` : k).join(", ") || "-";
+          const isT = desigCat[d].includes("Teaching");
+          return `
+            <tr>
+              <td style="text-align:center; padding:6px;">${idx + 1}</td>
+              <td style="font-weight:800; color:#0f294a; padding:6px;">${escD50(d)}</td>
+              <td style="padding:6px;"><span style="background:${isT ? "#dbeafe" : "#f3e8ff"}; color:${isT ? "#1e40af" : "#6b21a8"}; padding:2px 8px; border-radius:999px; font-size:0.71rem; font-weight:800;">${desigCat[d]}</span></td>
+              <td style="font-size:0.75rem; color:#475569; padding:6px;">${escD50(subs)}</td>
+              <td style="text-align:center; font-weight:900; color:#0f294a; padding:6px;">${desigMap[d]}</td>
+            </tr>
+          `;
+        }).join("");
+
+    const hmTa = (extra && extra.hmTa) || s.hmTa || "";
+    const hmEn = (extra && extra.hmName) || s.hmName || "";
+    const hmDisplay = [hmTa, hmEn && hmEn !== hmTa ? `(${hmEn})` : ""].filter(Boolean).join(" ") || "-";
+    const hmMobile = (extra && extra.mobile) || s.mobile || "-";
+    const hmEmail = (extra && extra.email) || s.email || "-";
+    const addr = (extra && extra.address) || s.address || "";
+    const pincode = (extra && extra.pincode) || s.pincode || "";
+    const lat = (extra && extra.latitude) || s.latitude || "";
+    const lng = (extra && extra.longitude) || s.longitude || "";
+    const estDate = (extra && extra.estDate) || s.estDate || "-";
+    const hssUpDate = (extra && extra.hssUpgradedDate) || s.hssUpgradedDate || "";
+    const hssGo = (extra && extra.hssGoDetails) || s.hssGoDetails || "";
+
+    return `
+      <!-- 1. School Identity Banner (பள்ளித்தகவல் பலகை) -->
+      <div style="background:linear-gradient(135deg,#0f294a 0%,#1e3a8a 100%); color:#ffffff; border-radius:12px; padding:16px 18px; margin-bottom:16px; border-left:6px solid #f59e0b;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span style="background:#22c55e; color:#ffffff; font-weight:900; padding:3px 10px; border-radius:999px; font-size:0.74rem;">${escD50(s.mgmt1 || "-")} ${s.mgmt2 ? "• " + escD50(s.mgmt2) : ""} ${s.level ? "• " + escD50(s.level) : ""}</span>
+            <span style="font-size:0.8rem; color:#fde68a; font-weight:800;">ஒன்றியம்: ${escD50(s.block || "-")} | தொகுதி: ${escD50(s.assembly || "-")}</span>
+          </div>
+          <span style="background:rgba(255,255,255,0.16); color:#fde047; padding:3px 10px; border-radius:999px; font-size:0.72rem; font-weight:900;">🔒 Read-Only Info Board</span>
+        </div>
+        <div style="font-size:1.18rem; font-weight:900; color:#ffffff; line-height:1.3;">${escD50(s.nameTa || s.nameEn || "-")}</div>
+        <div style="font-size:0.84rem; color:#cbd5e1; font-weight:700; margin-top:2px;">${escD50(s.nameEn || "")}</div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:8px; margin-top:12px; background:rgba(255,255,255,0.10); border-radius:9px; padding:10px 12px; font-size:0.79rem;">
+          <div><span style="color:#fde68a; font-weight:800;">👤 தலைமையாசிரியர்:</span> <strong>${escD50(hmDisplay)}</strong></div>
+          <div><span style="color:#fde68a; font-weight:800;">📞 அலைபேசி:</span> <strong>${escD50(hmMobile)}</strong></div>
+          <div><span style="color:#fde68a; font-weight:800;">📧 மின்னஞ்சல்:</span> <strong>${escD50(hmEmail)}</strong></div>
+          <div><span style="color:#fde68a; font-weight:800;">📍 முகவரி:</span> <strong>${escD50(addr || "-")}${pincode ? " - " + escD50(pincode) : ""}</strong>
+            ${(lat && lng) ? ` <a href="https://www.google.com/maps?q=${encodeURIComponent(lat + "," + lng)}" target="_blank" rel="noopener" style="color:#7dd3fc; font-weight:900; text-decoration:underline; margin-left:4px;">🗺️ Map</a>` : ""}
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(135px, 1fr)); gap:8px; margin-top:10px;">
+          <div style="background:rgba(15,23,42,0.45); border:1px solid rgba(255,255,255,0.16); border-radius:8px; padding:7px 10px;">
+            <div style="font-size:0.68rem; color:#93c5fd; font-weight:800;">U.NO</div>
+            <div style="font-size:0.95rem; font-weight:900; color:#fde047;">${escD50(uNo)}</div>
+          </div>
+          <div style="background:rgba(15,23,42,0.45); border:1px solid rgba(255,255,255,0.16); border-radius:8px; padding:7px 10px;">
+            <div style="font-size:0.68rem; color:#93c5fd; font-weight:800;">UDISE CODE</div>
+            <div style="font-size:0.92rem; font-weight:900; font-family:monospace;">${escD50(s.udiseNo || "-")}</div>
+          </div>
+          <div style="background:rgba(15,23,42,0.45); border:1px solid rgba(255,255,255,0.16); border-radius:8px; padding:7px 10px;">
+            <div style="font-size:0.68rem; color:#93c5fd; font-weight:800;">DGE CODE</div>
+            <div style="font-size:0.92rem; font-weight:900;">${escD50(s.dgeNo || "-")}</div>
+          </div>
+          <div style="background:rgba(15,23,42,0.45); border:1px solid rgba(255,255,255,0.16); border-radius:8px; padding:7px 10px;">
+            <div style="font-size:0.68rem; color:#93c5fd; font-weight:800;">துவக்க நாள் (Est.)</div>
+            <div style="font-size:0.86rem; font-weight:900;">${escD50(estDate)}</div>
+          </div>
+          ${s.centre10 ? `
+          <div style="background:rgba(15,23,42,0.45); border:1px solid rgba(255,255,255,0.16); border-radius:8px; padding:7px 10px;">
+            <div style="font-size:0.68rem; color:#93c5fd; font-weight:800;">10th Exam Centre</div>
+            <div style="font-size:0.9rem; font-weight:900; color:#86efac;">${escD50(s.centre10)}</div>
+          </div>` : ""}
+          ${s.centre12 ? `
+          <div style="background:rgba(15,23,42,0.45); border:1px solid rgba(255,255,255,0.16); border-radius:8px; padding:7px 10px;">
+            <div style="font-size:0.68rem; color:#93c5fd; font-weight:800;">12th Exam Centre</div>
+            <div style="font-size:0.9rem; font-weight:900; color:#86efac;">${escD50(s.centre12)}</div>
+          </div>` : ""}
+          ${(isHSS && (hssUpDate || hssGo)) ? `
+          <div style="background:rgba(15,23,42,0.45); border:1px solid rgba(255,255,255,0.16); border-radius:8px; padding:7px 10px;">
+            <div style="font-size:0.68rem; color:#93c5fd; font-weight:800;">HSS தரம் உயர்வு</div>
+            <div style="font-size:0.8rem; font-weight:900;">${escD50([hssUpDate, hssGo].filter(Boolean).join(" • "))}</div>
+          </div>` : ""}
+        </div>
+      </div>
+
+      <!-- 2. Student Strength Section -->
+      <div style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:12px; padding:14px 16px; margin-bottom:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+          <div style="font-size:0.96rem; font-weight:900; color:#0f294a;">👨‍🎓 வகுப்பு வாரியான மாணவர் எண்ணிக்கை விவரம் (Student Strength)</div>
+          <span style="background:#f0fdf4; color:#166534; border:1px solid #86efac; padding:3px 10px; border-radius:999px; font-size:0.72rem; font-weight:900;">🔒 EMIS அதிகாரப்பூர்வ தரவு</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:10px; margin-bottom:14px;">
+          <div style="background:linear-gradient(135deg,#eff6ff,#dbeafe); border:1.5px solid #93c5fd; border-radius:10px; padding:10px 12px; text-align:center;">
+            <div style="font-size:0.72rem; font-weight:800; color:#1e40af;">மொத்த மாணவர்கள்</div>
+            <div style="font-size:1.35rem; font-weight:900; color:#0f294a;">${tot_grand.toLocaleString("en-IN")}</div>
+          </div>
+          <div style="background:#f0f9ff; border:1.5px solid #bae6fd; border-radius:10px; padding:10px 12px; text-align:center;">
+            <div style="font-size:0.72rem; font-weight:800; color:#0369a1;">மாணவர்கள் (Boys)</div>
+            <div style="font-size:1.25rem; font-weight:900; color:#0c4a6e;">${tot_b.toLocaleString("en-IN")} <span style="font-size:0.74rem; color:#0284c7;">(${pct(tot_b)})</span></div>
+          </div>
+          <div style="background:#fdf2f8; border:1.5px solid #fbcfe8; border-radius:10px; padding:10px 12px; text-align:center;">
+            <div style="font-size:0.72rem; font-weight:800; color:#be185d;">மாணவியர்கள் (Girls)</div>
+            <div style="font-size:1.25rem; font-weight:900; color:#831843;">${tot_g.toLocaleString("en-IN")} <span style="font-size:0.74rem; color:#db2777;">(${pct(tot_g)})</span></div>
+          </div>
+          <div style="background:#f0fdfa; border:1.5px solid #99f6e4; border-radius:10px; padding:10px 12px; text-align:center;">
+            <div style="font-size:0.72rem; font-weight:800; color:#0f766e;">தமிழ் வழி (TM)</div>
+            <div style="font-size:1.2rem; font-weight:900; color:#134e4a;">${tot_tm_tot.toLocaleString("en-IN")} <span style="font-size:0.74rem; color:#0d9488;">(${pct(tot_tm_tot)})</span></div>
+          </div>
+          <div style="background:#eef2ff; border:1.5px solid #c7d2fe; border-radius:10px; padding:10px 12px; text-align:center;">
+            <div style="font-size:0.72rem; font-weight:800; color:#3730a3;">ஆங்கில வழி (EM)</div>
+            <div style="font-size:1.2rem; font-weight:900; color:#1e1b4b;">${tot_em_tot.toLocaleString("en-IN")} <span style="font-size:0.74rem; color:#4f46e5;">(${pct(tot_em_tot)})</span></div>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto; border:1px solid #cbd5e1; border-radius:10px;">
+          <table style="width:100%; border-collapse:collapse; font-size:0.8rem;">
+            <thead>
+              <tr style="background:#0f294a; color:#ffffff;">
+                <th style="padding:8px; border:1px solid #334155;">வகுப்பு</th>
+                <th style="padding:8px; border:1px solid #334155;">TM ஆண்</th>
+                <th style="padding:8px; border:1px solid #334155;">TM பெண்</th>
+                <th style="padding:8px; border:1px solid #334155; background:#0f766e;">TM மொத்தம்</th>
+                <th style="padding:8px; border:1px solid #334155;">EM ஆண்</th>
+                <th style="padding:8px; border:1px solid #334155;">EM பெண்</th>
+                <th style="padding:8px; border:1px solid #334155; background:#1d4ed8;">EM மொத்தம்</th>
+                <th style="padding:8px; border:1px solid #334155;">மொ.ஆண்</th>
+                <th style="padding:8px; border:1px solid #334155;">மொ.பெண்</th>
+                <th style="padding:8px; border:1px solid #334155; background:#b45309;">மொத்தம்</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml1}</tbody>
+            <tfoot>
+              <tr style="background:#f1f5f9; font-weight:900; color:#0f294a;">
+                <td style="padding:8px; border-top:2px solid #94a3b8;">மொத்தம்</td>
+                <td style="text-align:center; padding:8px; border-top:2px solid #94a3b8;">${tot_tm_b}</td>
+                <td style="text-align:center; padding:8px; border-top:2px solid #94a3b8;">${tot_tm_g}</td>
+                <td style="text-align:center; padding:8px; border-top:2px solid #94a3b8; color:#0f766e;">${tot_tm_tot}</td>
+                <td style="text-align:center; padding:8px; border-top:2px solid #94a3b8;">${tot_em_b}</td>
+                <td style="text-align:center; padding:8px; border-top:2px solid #94a3b8;">${tot_em_g}</td>
+                <td style="text-align:center; padding:8px; border-top:2px solid #94a3b8; color:#1d4ed8;">${tot_em_tot}</td>
+                <td style="text-align:center; padding:8px; border-top:2px solid #94a3b8;">${tot_b}</td>
+                <td style="text-align:center; padding:8px; border-top:2px solid #94a3b8;">${tot_g}</td>
+                <td style="text-align:center; padding:8px; border-top:2px solid #94a3b8; background:#fef08a; font-size:0.9rem;">${tot_grand}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        ${hssTableHtml}
+      </div>
+
+      <!-- 3. Staff Strength Section -->
+      <div style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:12px; padding:14px 16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+          <div style="font-size:0.96rem; font-weight:900; color:#0f294a;">👩‍🏫 ஆசிரியர் &amp; பணியாளர் எண்ணிக்கை விவரம் (Staff Strength)</div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <span style="background:#dbeafe; color:#1e40af; padding:3px 10px; border-radius:999px; font-size:0.75rem; font-weight:900;">கற்பித்தல்: ${teachCount}</span>
+            <span style="background:#f3e8ff; color:#6b21a8; padding:3px 10px; border-radius:999px; font-size:0.75rem; font-weight:900;">அலுவலகப் பணி: ${nonTeachCount}</span>
+            <span style="background:#dcfce7; color:#166534; padding:3px 10px; border-radius:999px; font-size:0.75rem; font-weight:900;">மொத்தம்: ${totalStaff}</span>
+            <span style="background:#fef3c7; color:#92400e; padding:3px 10px; border-radius:999px; font-size:0.75rem; font-weight:900;">PTR: ${ptrText}</span>
+          </div>
+        </div>
+        <div style="overflow-x:auto; border:1px solid #cbd5e1; border-radius:10px;">
+          <table style="width:100%; border-collapse:collapse; font-size:0.8rem;">
+            <thead>
+              <tr style="background:#1e3a8a; color:#ffffff;">
+                <th style="padding:7px; width:46px;">வ.எண்</th>
+                <th style="padding:7px; text-align:left;">பதவி (Designation)</th>
+                <th style="padding:7px; text-align:left;">பிரிவு (Category)</th>
+                <th style="padding:7px; text-align:left;">பாட வாரியாக (Subjects)</th>
+                <th style="padding:7px; width:76px;">எண்ணிக்கை</th>
+              </tr>
+            </thead>
+            <tbody>${staffRowsHtml}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  window.openDisvgSchoolInfoBoardModalV1150 = function openDisvgSchoolInfoBoardModalV1150(uNo) {
+    const cleanUNo = String(uNo || "").trim();
+    const s = (typeof findSchoolByUNoOrUdise === "function") ? findSchoolByUNoOrUdise(cleanUNo) : null;
+    if (!s) {
+      if (typeof showToast === "function") showToast(`❌ U.No ${cleanUNo} பள்ளி விவரம் காணப்படவில்லை!`, "#dc2626");
+      return;
+    }
+
+    let modal = document.getElementById("disvgSchoolInfoBoardModalV1150");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "disvgSchoolInfoBoardModalV1150";
+      modal.style.cssText = "position:fixed; inset:0; background:rgba(15,23,42,0.72); z-index:99999; display:flex; align-items:center; justify-content:center; padding:14px; backdrop-filter:blur(3px);";
+      modal.addEventListener("click", function (ev) {
+        if (ev.target === modal) modal.style.display = "none";
+      });
+      document.body.appendChild(modal);
+    }
+
+    const bodyHtml = buildDisvgSchoolInfoBoardHtmlV1150(s);
+    modal.innerHTML = `
+      <div style="background:#f8fafc; width:100%; max-width:1040px; max-height:92vh; border-radius:14px; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 24px 60px rgba(0,0,0,0.35); border:2px solid #0f294a;">
+        <div style="background:#0f294a; color:#ffffff; padding:12px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:3px solid #f59e0b;">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <span style="font-size:1.05rem; font-weight:900; color:#fde047;">📊 பள்ளித்தகவல் பலகை (School Info Board)</span>
+            <span style="background:rgba(255,255,255,0.16); padding:2px 10px; border-radius:999px; font-size:0.76rem; font-weight:800;">U.No: ${escD50(s.uNo)} | UDISE: ${escD50(s.udiseNo || "-")}</span>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button type="button" onclick="window.printDisvgSchoolInfoBoardV1150()" style="cursor:pointer; background:#fef08a; color:#0f294a; border:none; border-radius:7px; padding:6px 12px; font-size:0.8rem; font-weight:900;">🖨️ அச்சிடுக (Print)</button>
+            <button type="button" onclick="document.getElementById('disvgSchoolInfoBoardModalV1150').style.display='none'" style="cursor:pointer; background:#dc2626; color:#ffffff; border:none; border-radius:7px; padding:6px 12px; font-size:0.8rem; font-weight:900;">✖ மூடு</button>
+          </div>
+        </div>
+        <div id="disvgSchoolInfoBoardContentV1150" style="padding:16px; overflow-y:auto; flex:1;">
+          ${bodyHtml}
+        </div>
+      </div>
+    `;
+    modal.style.display = "flex";
+  };
+
+  window.printDisvgSchoolInfoBoardV1150 = function printDisvgSchoolInfoBoardV1150() {
+    const contentEl = document.getElementById("disvgSchoolInfoBoardContentV1150");
+    if (!contentEl) return;
+    const w = window.open("", "_blank", "width=1024,height=780");
+    if (!w) return;
+    w.document.write(`<!DOCTYPE html><html lang="ta"><head><meta charset="utf-8"><title>பள்ளித்தகவல் பலகை — portal.ceosvg.in</title>
+      <style>body{font-family:'Noto Sans Tamil','Latha','Segoe UI',sans-serif;margin:14px;color:#0f172a;} table{border-collapse:collapse;width:100%;} th,td{border:1px solid #cbd5e1;padding:5px 7px;} @media print{body{margin:8px;}}</style>
+      </head><body>${contentEl.innerHTML}<script>setTimeout(function(){window.print();},250);</script></body></html>`);
+    w.document.close();
+  };
+
+  // --- WRAP EXISTING GLOBAL FUNCTIONS CLEANLY FOR DISVG ---
+  const _origHasModPerm = window.hasAdminModulePermission;
+  if (typeof _origHasModPerm === "function") {
+    window.hasAdminModulePermission = function (modKey) {
+      if (window.isDisvgOfficerModeV1150()) {
+        return modKey === "schoolMaster" || modKey === "midTermMaster";
+      }
+      return _origHasModPerm.apply(this, arguments);
+    };
+  }
+
+  const _origHasActPerm = window.hasAdminActionPermission;
+  if (typeof _origHasActPerm === "function") {
+    window.hasAdminActionPermission = function (actionKey) {
+      if (window.isDisvgOfficerModeV1150() && !activeAdminOfficerSession._isSuperAdminPreview) {
+        return actionKey === "canView";
+      }
+      return _origHasActPerm.apply(this, arguments);
+    };
+  }
+
+  const _origApplyOfficerUi = window.applyActiveOfficerPermissionsToAdminUi;
+  if (typeof _origApplyOfficerUi === "function") {
+    window.applyActiveOfficerPermissionsToAdminUi = function () {
+      const res = _origApplyOfficerUi.apply(this, arguments);
+      const isDisvg = window.isDisvgOfficerModeV1150();
+      if (document.body) {
+        document.body.classList.toggle("disvg-officer-mode", isDisvg);
+      }
+      const homeBox = document.getElementById("admDisvgHomeDashboardV1150");
+      if (!isDisvg) {
+        if (homeBox) homeBox.style.display = "none";
+        return res;
+      }
+      const u = activeAdminOfficerSession || {};
+      const quickBar = document.getElementById("admOfficerTopQuickBar");
+      const topMenuBar = document.getElementById("admOfficerTopMenuBar");
+      const navBar = document.getElementById("admContextualSubNavBar");
+      if (navBar) navBar.style.display = "none";
+
+      if (quickBar) {
+        const scopeLabel = (typeof formatOfficeUserScopeLabel === "function") ? formatOfficeUserScopeLabel(u) : "சிவகங்கை மாவட்டம்";
+        quickBar.innerHTML = `
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <span style="font-size:0.86rem; font-weight:900; color:#fde047;">🎖️ ${escD50(u.sectionTitle || "DISVG Officer")}</span>
+            <span style="font-size:0.84rem; font-weight:800; color:#ffffff;">| 👤 ${escD50(u.nameTa || u.nameEn || "disvg")}</span>
+            <span style="background:rgba(255,255,255,0.14); color:#e2e8f0; border:1px solid rgba(255,255,255,0.28); padding:2px 9px; border-radius:6px; font-size:0.74rem; font-weight:800;">
+              🗺️ ${escD50(scopeLabel)}
+            </span>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="window.openDisvgHomeDashboardV1150()" style="background:#ffffff; color:#0f294a; border-color:#cbd5e1; font-weight:900; padding:4px 12px; font-size:0.78rem;">
+              🏠 முகப்பு (Home)
+            </button>
+            ${u._isSuperAdminPreview ? `
+            <button type="button" class="btn btn-outline btn-sm" onclick="switchBackToSuperAdminMode()" style="background:#fef3c7; color:#92400e; border-color:#f59e0b; font-weight:900; padding:4px 10px; font-size:0.76rem;">
+              🛡️⬅️ CEO Super Admin நிலைக்குத் திரும்பு
+            </button>` : ""}
+            <button type="button" class="btn btn-danger btn-sm" onclick="logoutAdmin()" style="padding:4px 12px; font-size:0.78rem; font-weight:900;">
+              🚪 வெளியேறு (Logout)
+            </button>
+          </div>
+        `;
+      }
+
+      if (topMenuBar) {
+        const curKey = window._activeOfficerSelectedModKey || "disvgHome";
+        topMenuBar.innerHTML = `
+          <button type="button" class="school-topmenu-item ${curKey === "disvgHome" ? "active" : ""}" data-disvg-nav="home" onclick="window.openDisvgHomeDashboardV1150()">
+            <span class="topmenu-icon">🏠</span>
+            <span class="topmenu-label"><span class="topmenu-num">1.</span> <span class="topmenu-title">முகப்புப் பக்கம்</span></span>
+            <span class="topmenu-en">(Home Dashboard)</span>
+          </button>
+          <button type="button" class="school-topmenu-item ${curKey === "schoolMaster" ? "active" : ""}" data-disvg-nav="schoolMaster" onclick="openOfficerAllowedModule('schoolMaster')">
+            <span class="topmenu-icon">🏫</span>
+            <span class="topmenu-label"><span class="topmenu-num">2.</span> <span class="topmenu-title">பள்ளிகள் விவரம்</span></span>
+            <span class="topmenu-en">(Schools Directory)</span>
+          </button>
+          <button type="button" class="school-topmenu-item ${curKey === "midTermMaster" ? "active" : ""}" data-disvg-nav="midTermMaster" onclick="openOfficerAllowedModule('midTermMaster')">
+            <span class="topmenu-icon">📈</span>
+            <span class="topmenu-label"><span class="topmenu-num">3.</span> <span class="topmenu-title">தேர்ச்சிப் பகுப்பாய்வு</span></span>
+            <span class="topmenu-en">(Result Analysis)</span>
+          </button>
+        `;
+      }
+      return res;
+    };
+  }
+
+  const _origReturnToAdminDash = window.returnToAdminDashboard;
+  if (typeof _origReturnToAdminDash === "function") {
+    window.returnToAdminDashboard = function (skipUiStateSave) {
+      if (window.isDisvgOfficerModeV1150()) {
+        window.openDisvgHomeDashboardV1150(skipUiStateSave);
+        return;
+      }
+      return _origReturnToAdminDash.apply(this, arguments);
+    };
+  }
+
+  const _origOpenOfficerMod = window.openOfficerAllowedModule;
+  if (typeof _origOpenOfficerMod === "function") {
+    window.openOfficerAllowedModule = function (modKey, skipUiStateSave) {
+      if (!window.isDisvgOfficerModeV1150()) {
+        return _origOpenOfficerMod.apply(this, arguments);
+      }
+      if (modKey === "disvgHome" || modKey === "home") {
+        window.openDisvgHomeDashboardV1150(skipUiStateSave);
+        return;
+      }
+      const validMod = (modKey === "midTermMaster") ? "midTermMaster" : "schoolMaster";
+      window._activeOfficerSelectedModKey = validMod;
+      const homeBox = document.getElementById("admDisvgHomeDashboardV1150");
+      if (homeBox) homeBox.style.display = "none";
+      setDisvgActiveTopNavV1150(validMod);
+      if (typeof openAdminModule === "function") openAdminModule(validMod);
+      const navBar = document.getElementById("admContextualSubNavBar");
+      if (navBar) navBar.style.display = "none";
+      if (validMod === "schoolMaster" && typeof renderAdminDirectoryTable === "function") {
+        renderAdminDirectoryTable();
+      }
+    };
+  }
+
+  const _origSwitchAdminTab = window.switchAdminTab;
+  if (typeof _origSwitchAdminTab === "function") {
+    window.switchAdminTab = function (tabKey) {
+      if (window.isDisvgOfficerModeV1150()) {
+        const safeTab = (tabKey === "midTermMaster") ? "midTermMaster" : "directory";
+        const res = _origSwitchAdminTab.call(this, safeTab);
+        const navBar = document.getElementById("admContextualSubNavBar");
+        if (navBar) navBar.style.display = "none";
+        return res;
+      }
+      return _origSwitchAdminTab.apply(this, arguments);
+    };
+  }
+
+  const _origRenderDirTable = window.renderAdminDirectoryTable;
+  if (typeof _origRenderDirTable === "function") {
+    window.renderAdminDirectoryTable = function () {
+      const res = _origRenderDirTable.apply(this, arguments);
+      if (!window.isDisvgOfficerModeV1150()) return res;
+      const tbody = document.getElementById("admDirectoryTableBody");
+      if (!tbody) return res;
+      tbody.querySelectorAll("tr").forEach(tr => {
+        if (!tr.cells || tr.cells.length < 9) return;
+        const uNo = String(tr.cells[1].textContent || "").trim();
+        if (!uNo) return;
+        const actionCell = tr.cells[tr.cells.length - 1];
+        actionCell.innerHTML = `
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.openDisvgSchoolInfoBoardModalV1150('${escD50(uNo)}')" style="background:linear-gradient(135deg,#0f766e,#0284c7); border:none; color:#ffffff; font-weight:900; padding:6px 13px; border-radius:7px; box-shadow:0 2px 8px rgba(2,132,199,0.28); cursor:pointer; white-space:nowrap;">
+            👁️ VIEW SCHOOL
+          </button>
+        `;
+      });
+      return res;
+    };
+  }
+
+  // Strictly block School Portal Login / Edit / Delete for disvg
+  function blockDisvgSchoolLoginNotice() {
+    if (typeof showToast === "function") {
+      showToast("🚫 பள்ளி உள்நுழைவிற்குள் செல்ல அனுமதி இல்லை — VIEW SCHOOL தகவல் பலகையை மட்டும் பார்வையிடவும்.", "#dc2626");
+    }
+  }
+
+  const _origAdminInspect = window.adminInspectSchoolPortal;
+  if (typeof _origAdminInspect === "function") {
+    window.adminInspectSchoolPortal = function () {
+      if (window.isDisvgOfficerModeV1150()) {
+        blockDisvgSchoolLoginNotice();
+        return;
+      }
+      return _origAdminInspect.apply(this, arguments);
+    };
+  }
+
+  const _origLoginAsSchool = window.loginAsSchool;
+  if (typeof _origLoginAsSchool === "function") {
+    window.loginAsSchool = function () {
+      if (window.isDisvgOfficerModeV1150()) {
+        blockDisvgSchoolLoginNotice();
+        return;
+      }
+      return _origLoginAsSchool.apply(this, arguments);
+    };
+  }
+
+  const _origAdminEditSch = window.adminEditSchool;
+  if (typeof _origAdminEditSch === "function") {
+    window.adminEditSchool = function () {
+      if (window.isDisvgOfficerModeV1150()) {
+        blockDisvgSchoolLoginNotice();
+        return;
+      }
+      return _origAdminEditSch.apply(this, arguments);
+    };
+  }
+
+  const _origAdminDelSch = window.adminDeleteSchoolFromMaster;
+  if (typeof _origAdminDelSch === "function") {
+    window.adminDeleteSchoolFromMaster = function () {
+      if (window.isDisvgOfficerModeV1150()) {
+        blockDisvgSchoolLoginNotice();
+        return;
+      }
+      return _origAdminDelSch.apply(this, arguments);
+    };
+  }
+
+  const _origLogoutAdmin = window.logoutAdmin;
+  if (typeof _origLogoutAdmin === "function") {
+    window.logoutAdmin = function () {
+      if (document.body) document.body.classList.remove("disvg-officer-mode");
+      const homeBox = document.getElementById("admDisvgHomeDashboardV1150");
+      if (homeBox) homeBox.style.display = "none";
+      const modal = document.getElementById("disvgSchoolInfoBoardModalV1150");
+      if (modal) modal.style.display = "none";
+      return _origLogoutAdmin.apply(this, arguments);
+    };
+  }
+
+  const _origSwitchBackSuper = window.switchBackToSuperAdminMode;
+  if (typeof _origSwitchBackSuper === "function") {
+    window.switchBackToSuperAdminMode = function () {
+      if (document.body) document.body.classList.remove("disvg-officer-mode");
+      const homeBox = document.getElementById("admDisvgHomeDashboardV1150");
+      if (homeBox) homeBox.style.display = "none";
+      const modal = document.getElementById("disvgSchoolInfoBoardModalV1150");
+      if (modal) modal.style.display = "none";
+      return _origSwitchBackSuper.apply(this, arguments);
+    };
+  }
+})();
