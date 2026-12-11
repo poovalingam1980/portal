@@ -8495,3 +8495,380 @@
     window.hydrateAllInfraD1StoresV1147(false);
   }
 })();
+
+/* ============================================================================
+ * CEOSVG v11.48: UNMAPPED SCHOOLS AUDIT CHECKER (4-EXAM MASTER MATRIX)
+ * - 1-click audit of all HS/HSS schools across:
+ *   1) 10th Public DCS   2) 12th Public DCS
+ *   3) 10th Practical    4) 12th Practical
+ * - Excludes CBSE/KV/ICSE/JNV by default (1-click toggle to include)
+ * - Clickable 4 KPI cards, Block & Category filters, Search, CSV & Print A4
+ * ============================================================================ */
+(function initCeosvgUnmappedCentresAuditV1130() {
+  function esc30(v) {
+    return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function getMasterSchools30() {
+    if (typeof masterSchools !== "undefined" && Array.isArray(masterSchools) && masterSchools.length) return masterSchools;
+    if (typeof INITIAL_MASTER_SCHOOLS !== "undefined" && Array.isArray(INITIAL_MASTER_SCHOOLS)) return INITIAL_MASTER_SCHOOLS;
+    return [];
+  }
+
+  function normDge30(d) {
+    return String(d || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  }
+
+  function isNonStateBoardSchool30(s) {
+    if (!s) return false;
+    const blob = `${s.mgmt1 || ""} ${s.mgmt2 || ""} ${s.mgmt3 || ""} ${s.nameEn || ""} ${s.nameTa || ""}`.toUpperCase();
+    const u = Number(s.uNo || 0);
+    if (u >= 900) return true;
+    return /\b(CBSE|ICSE|CISCE|KENDRIYA VIDYALAYA|NAVODAYA|JNV|PM SHRI KV|CENTRAL BOARD)\b/i.test(blob);
+  }
+
+  function buildCentreLookupMap30(dataset) {
+    const byUNo = {};
+    const byDge = {};
+    const loaded = Boolean(dataset && Array.isArray(dataset.centres) && dataset.centres.length > 0);
+    if (!loaded) return { loaded: false, byUNo, byDge };
+    dataset.centres.forEach(c => {
+      const code = String(c.centreCode || c.centreNo || "").trim();
+      const zone = c.zone ? String(c.zone).trim().toUpperCase() : "";
+      const hostU = String(c.hostUNo || "").trim();
+      const hostName = c.hostNameTa || c.hostNameEn || c.centreName || code;
+      if (hostU) {
+        byUNo[hostU] = { code, zone, isHost: true, hostName };
+      }
+      if (c.hostDge) {
+        const nd = normDge30(c.hostDge);
+        if (nd) byDge[nd] = { code, zone, isHost: true, hostName };
+      }
+      (c.schools || []).forEach((s, idx) => {
+        const u = String(s.uNo || "").trim();
+        const nd = normDge30(s.dgeCode || s.dgeNo || "");
+        const isHost = Boolean(s.isHost || idx === 0 && (!hostU || u === hostU) || (hostU && u === hostU));
+        const rec = { code, zone, isHost, hostName };
+        if (u && !byUNo[u]) byUNo[u] = rec;
+        if (nd && !byDge[nd]) byDge[nd] = rec;
+      });
+    });
+    return { loaded: true, byUNo, byDge };
+  }
+
+  function findMapping30(lookup, s) {
+    if (!lookup || !lookup.loaded) return { status: "NOT_LOADED" };
+    const u = String(s.uNo || "").trim();
+    const nd = normDge30(s.dgeNo || "");
+    const hit = (u && lookup.byUNo[u]) || (nd && lookup.byDge[nd]) || null;
+    if (!hit) return { status: "UNMAPPED" };
+    return { status: hit.isHost ? "HOST" : "ATTACHED", code: hit.code, zone: hit.zone, hostName: hit.hostName };
+  }
+
+  window.computeUnmappedSchoolsAuditV1130 = function(includeOtherBoards) {
+    const map10Pub = buildCentreLookupMap30(window._ceosvgDcs10LiveDataV1119);
+    const map12Pub = buildCentreLookupMap30(window._ceosvgDcs12LiveDataV1122);
+    const map10Prac = buildCentreLookupMap30(window._ceosvgPrac10LiveDataV1125);
+    const map12Prac = buildCentreLookupMap30(window._ceosvgPrac12LiveDataV1124);
+
+    const allSchools = getMasterSchools30().filter(s => {
+      if (!s || !s.uNo) return false;
+      const lvl = String(s.level || "").toUpperCase();
+      if (lvl !== "HS" && lvl !== "HSS") return false;
+      if (!includeOtherBoards && isNonStateBoardSchool30(s)) return false;
+      return true;
+    }).sort((a, b) => Number(a.uNo) - Number(b.uNo));
+
+    const rows = [];
+    const counts = {
+      totalEligible10: 0, totalEligible12: 0,
+      unmapped10Pub: 0, unmapped12Pub: 0, unmapped10Prac: 0, unmapped12Prac: 0,
+      anyUnmapped: 0, fullyMapped: 0,
+      loaded: { pub10: map10Pub.loaded, pub12: map12Pub.loaded, prac10: map10Prac.loaded, prac12: map12Prac.loaded }
+    };
+
+    allSchools.forEach(s => {
+      const lvl = String(s.level || "").toUpperCase();
+      const isHss = (lvl === "HSS");
+      counts.totalEligible10++;
+      if (isHss) counts.totalEligible12++;
+
+      const r10Pub = findMapping30(map10Pub, s);
+      const r10Prac = findMapping30(map10Prac, s);
+      const r12Pub = isHss ? findMapping30(map12Pub, s) : { status: "NA" };
+      const r12Prac = isHss ? findMapping30(map12Prac, s) : { status: "NA" };
+
+      const miss10Pub = (r10Pub.status === "UNMAPPED");
+      const miss12Pub = (r12Pub.status === "UNMAPPED");
+      const miss10Prac = (r10Prac.status === "UNMAPPED");
+      const miss12Prac = (r12Prac.status === "UNMAPPED");
+
+      if (miss10Pub) counts.unmapped10Pub++;
+      if (miss12Pub) counts.unmapped12Pub++;
+      if (miss10Prac) counts.unmapped10Prac++;
+      if (miss12Prac) counts.unmapped12Prac++;
+
+      const missingCount = (miss10Pub ? 1 : 0) + (miss12Pub ? 1 : 0) + (miss10Prac ? 1 : 0) + (miss12Prac ? 1 : 0);
+      if (missingCount > 0) counts.anyUnmapped++;
+      else counts.fullyMapped++;
+
+      const live10 = typeof window.getPortalLiveExamStrengthV1126 === "function" ? window.getPortalLiveExamStrengthV1126(s.uNo, "10", 0) : 0;
+      const live12 = isHss && typeof window.getPortalLiveExamStrengthV1126 === "function" ? window.getPortalLiveExamStrengthV1126(s.uNo, "12", 0) : 0;
+
+      rows.push({
+        uNo: String(s.uNo).trim(),
+        dgeNo: s.dgeNo || "",
+        udiseNo: s.udiseNo || s.udise || "",
+        nameTa: s.nameTa || s.nameEn || "",
+        nameEn: s.nameEn || "",
+        block: s.block || "-",
+        level: lvl,
+        mgmt1: s.mgmt1 || "",
+        isOtherBoard: isNonStateBoardSchool30(s),
+        r10Pub, r12Pub, r10Prac, r12Prac,
+        miss10Pub, miss12Pub, miss10Prac, miss12Prac,
+        missingCount,
+        live10, live12
+      });
+    });
+
+    return { rows, counts };
+  };
+
+  function renderStatusCell30(res) {
+    if (!res) return `<span style="color:#94a3b8;">—</span>`;
+    if (res.status === "NA") return `<span style="color:#cbd5e1;font-weight:700;">—</span>`;
+    if (res.status === "NOT_LOADED") return `<span style="background:#f1f5f9;color:#64748b;padding:2px 6px;border-radius:5px;font-size:0.69rem;font-weight:800;">⏳ D1 இல்லை</span>`;
+    if (res.status === "UNMAPPED") return `<span style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;padding:2px 7px;border-radius:6px;font-size:0.71rem;font-weight:900;">❌ விடுபட்டது</span>`;
+    const zPfx = res.zone ? (res.zone + "-") : "";
+    if (res.status === "HOST") {
+      return `<span title="${esc30(res.hostName)}" style="background:#dcfce7;color:#166534;border:1px solid #86efac;padding:2px 7px;border-radius:6px;font-size:0.7rem;font-weight:900;">✅ மையம் ${esc30(zPfx + res.code)}</span>`;
+    }
+    return `<span title="${esc30(res.hostName)}" style="background:#e0f2fe;color:#075985;border:1px solid #7dd3fc;padding:2px 7px;border-radius:6px;font-size:0.7rem;font-weight:800;">🔗 ${esc30(zPfx + res.code)}</span>`;
+  }
+
+  window.setUnmappedAuditFilterV1130 = function(mode) {
+    const sel = document.getElementById("admUnmapModeFilterV1130");
+    if (sel) sel.value = mode;
+    window.renderAdminUnmappedCentresAuditV1130();
+  };
+
+  window.refreshAll4CentresForAuditV1130 = async function() {
+    if (typeof showToast === "function") showToast("🔄 4 தேர்வு மையப் பட்டியல்களும் D1-இலிருந்து புதுப்பிக்கப்படுகின்றன...", "#0284c7");
+    try {
+      await Promise.all([
+        typeof window.loadAdmin10thDcsMappingFromD1V1119 === "function" ? window.loadAdmin10thDcsMappingFromD1V1119(false) : null,
+        typeof window.loadAdmin12thDcsMappingFromD1V1122 === "function" ? window.loadAdmin12thDcsMappingFromD1V1122(false) : null,
+        typeof window.loadAdmin10thPracFromD1V1125 === "function" ? window.loadAdmin10thPracFromD1V1125(false) : null,
+        typeof window.loadAdmin12thPracFromD1V1124 === "function" ? window.loadAdmin12thPracFromD1V1124(false) : null
+      ]);
+    } catch (e) {}
+    window.renderAdminUnmappedCentresAuditV1130();
+    if (typeof showToast === "function") showToast("✅ 4 தேர்வு மையப் பட்டியல்களின் தணிக்கை புதுப்பிக்கப்பட்டது!", "#15803d");
+  };
+
+  window.renderAdminUnmappedCentresAuditV1130 = function() {
+    const body = document.getElementById("admDcsUnmappedBodyV1130");
+    const meta = document.getElementById("admDcsUnmappedSummaryMetaV1130");
+    if (!body) return;
+
+    const includeOther = Boolean(document.getElementById("admUnmapIncludeOtherChkV1130")?.checked);
+    const { rows, counts } = window.computeUnmappedSchoolsAuditV1130(includeOther);
+    window._ceosvgLastUnmappedAuditV1130 = { rows, counts, includeOther };
+
+    if (meta) {
+      meta.innerHTML = `ஆய்வு செய்யப்பட்ட பள்ளிகள்: <strong>${counts.totalEligible10}</strong> (HSS: <strong>${counts.totalEligible12}</strong>) &nbsp;|&nbsp; ஏதேனும் ஒன்றில் விடுபட்டவை: <strong style="color:#dc2626;">${counts.anyUnmapped}</strong> &nbsp;|&nbsp; 4 பட்டியலிலும் முழுமையாக இணைந்தவை: <strong style="color:#15803d;">${counts.fullyMapped}</strong>`;
+    }
+
+    const prevMode = document.getElementById("admUnmapModeFilterV1130")?.value || "ANY_UNMAPPED";
+    const prevBlock = document.getElementById("admUnmapBlockFilterV1130")?.value || "ALL";
+    const prevQ = (document.getElementById("admUnmapSearchV1130")?.value || "").trim();
+
+    if (!document.getElementById("admUnmapControlsV1130")) {
+      const blocks = Array.from(new Set(rows.map(r => r.block).filter(Boolean))).sort();
+      body.innerHTML = `
+        <div id="admUnmapKpiRowV1130" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:10px;margin-bottom:12px;text-align:left;"></div>
+        <div id="admUnmapControlsV1130" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;text-align:left;background:#f8fafc;padding:9px 10px;border:1px solid #e2e8f0;border-radius:10px;">
+          <input type="text" id="admUnmapSearchV1130" placeholder="🔍 U.No, DGE, பள்ளிப் பெயர் அல்லது ஒன்றியம் தேடு..." oninput="window.renderAdminUnmappedCentresAuditV1130()" style="flex:1;min-width:210px;padding:7px 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.82rem;font-weight:700;">
+          <select id="admUnmapModeFilterV1130" onchange="window.renderAdminUnmappedCentresAuditV1130()" style="padding:7px 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.81rem;font-weight:800;color:#0f294a;">
+            <option value="ANY_UNMAPPED">❌ ஏதேனும் ஒன்றில் விடுபட்டவை மட்டும்</option>
+            <option value="MISS_10_PUB">📘 10th பொதுத்தேர்வு விடுபட்டவை</option>
+            <option value="MISS_12_PUB">🎓 12th பொதுத்தேர்வு விடுபட்டவை</option>
+            <option value="MISS_10_PRAC">🧪 10th செய்முறை விடுபட்டவை</option>
+            <option value="MISS_12_PRAC">🔬 12th செய்முறை விடுபட்டவை</option>
+            <option value="ALL">📋 அனைத்து HS/HSS பள்ளிகளும்</option>
+          </select>
+          <select id="admUnmapBlockFilterV1130" onchange="window.renderAdminUnmappedCentresAuditV1130()" style="padding:7px 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.81rem;font-weight:800;color:#0f294a;">
+            <option value="ALL">அனைத்து ஒன்றியங்கள்</option>
+            ${blocks.map(b => `<option value="${esc30(b)}">${esc30(b)}</option>`).join("")}
+          </select>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:0.77rem;font-weight:800;color:#475569;cursor:pointer;white-space:nowrap;">
+            <input type="checkbox" id="admUnmapIncludeOtherChkV1130" onchange="window.renderAdminUnmappedCentresAuditV1130()"> CBSE / KV பள்ளிகளையும் காட்டு
+          </label>
+        </div>
+        <div id="admUnmapTableWrapV1130" style="max-height:540px;overflow:auto;border:1.5px solid #fecaca;border-radius:10px;text-align:left;"></div>`;
+    }
+
+    const kpiBox = document.getElementById("admUnmapKpiRowV1130");
+    if (kpiBox) {
+      const card = (mode, title, sub, val, loaded, bg, bd, fg) => `
+        <div onclick="window.setUnmappedAuditFilterV1130('${mode}')" style="cursor:pointer;background:${bg};border:2px solid ${prevMode === mode ? fg : bd};border-radius:10px;padding:10px 12px;transition:transform 0.12s;">
+          <div style="font-size:0.74rem;font-weight:900;color:${fg};">${title}</div>
+          <div style="display:flex;align-items:baseline;justify-content:space-between;margin-top:4px;">
+            <span style="font-size:1.45rem;font-weight:900;color:${loaded ? (val > 0 ? '#dc2626' : '#15803d') : '#64748b'};">${loaded ? val : "⏳"}</span>
+            <span style="font-size:0.69rem;font-weight:800;color:#475569;">${loaded ? sub : "D1 தரவு இல்லை"}</span>
+          </div>
+        </div>`;
+      kpiBox.innerHTML =
+        card("MISS_10_PUB", "📘 10th பொதுத்தேர்வு விடுபட்டவை", `மொத்த HS/HSS: ${counts.totalEligible10}`, counts.unmapped10Pub, counts.loaded.pub10, "#fff7ed", "#fdba74", "#c2410c") +
+        card("MISS_12_PUB", "🎓 12th பொதுத்தேர்வு விடுபட்டவை", `மொத்த HSS: ${counts.totalEligible12}`, counts.unmapped12Pub, counts.loaded.pub12, "#faf5ff", "#d8b4fe", "#6d28d9") +
+        card("MISS_10_PRAC", "🧪 10th செய்முறை விடுபட்டவை", `மொத்த HS/HSS: ${counts.totalEligible10}`, counts.unmapped10Prac, counts.loaded.prac10, "#f0f9ff", "#7dd3fc", "#0369a1") +
+        card("MISS_12_PRAC", "🔬 12th செய்முறை விடுபட்டவை", `மொத்த HSS: ${counts.totalEligible12}`, counts.unmapped12Prac, counts.loaded.prac12, "#f0fdfa", "#5eead4", "#0f766e");
+    }
+
+    const mode = document.getElementById("admUnmapModeFilterV1130")?.value || "ANY_UNMAPPED";
+    const blk = document.getElementById("admUnmapBlockFilterV1130")?.value || "ALL";
+    const ql = prevQ.toLowerCase();
+
+    const filtered = rows.filter(r => {
+      if (mode === "ANY_UNMAPPED" && r.missingCount === 0) return false;
+      if (mode === "MISS_10_PUB" && !r.miss10Pub) return false;
+      if (mode === "MISS_12_PUB" && !r.miss12Pub) return false;
+      if (mode === "MISS_10_PRAC" && !r.miss10Prac) return false;
+      if (mode === "MISS_12_PRAC" && !r.miss12Prac) return false;
+      if (blk !== "ALL" && r.block !== blk) return false;
+      if (!ql) return true;
+      return `${r.uNo} ${r.dgeNo} ${r.nameTa} ${r.nameEn} ${r.block} ${r.level} ${r.mgmt1}`.toLowerCase().includes(ql);
+    });
+    window._ceosvgLastUnmappedFilteredV1130 = filtered;
+
+    const rowsHtml = filtered.map((r, i) => `
+      <tr style="border-bottom:1px solid #e2e8f0;background:${r.missingCount > 0 ? '#fff5f5' : '#ffffff'};">
+        <td style="padding:7px 6px;text-align:center;font-weight:800;color:#64748b;">${i + 1}</td>
+        <td style="padding:7px 6px;text-align:center;">
+          <div style="font-weight:900;color:#0f294a;">U.${esc30(r.uNo)}</div>
+          <div style="font-size:0.68rem;color:#64748b;">${esc30(r.dgeNo || "-")}</div>
+        </td>
+        <td style="padding:7px 8px;">
+          <div style="font-weight:900;color:#0f294a;font-size:0.79rem;">${esc30(r.nameTa || r.nameEn)}</div>
+          <div style="font-size:0.7rem;color:#475569;">${esc30(r.block)} • <span style="font-weight:800;color:${r.level === 'HSS' ? '#6d28d9' : '#0369a1'};">${esc30(r.level)}</span> • ${esc30(r.mgmt1)}</div>
+        </td>
+        <td style="padding:7px 6px;text-align:center;">${renderStatusCell30(r.r10Pub)}</td>
+        <td style="padding:7px 6px;text-align:center;">${renderStatusCell30(r.r12Pub)}</td>
+        <td style="padding:7px 6px;text-align:center;">${renderStatusCell30(r.r10Prac)}</td>
+        <td style="padding:7px 6px;text-align:center;">${renderStatusCell30(r.r12Prac)}</td>
+        <td style="padding:7px 6px;text-align:center;font-size:0.75rem;font-weight:800;color:#334155;">
+          10th: <strong>${r.live10}</strong>${r.level === "HSS" ? `<br>12th: <strong>${r.live12}</strong>` : ""}
+        </td>
+      </tr>`).join("");
+
+    const tw = document.getElementById("admUnmapTableWrapV1130");
+    if (tw) {
+      tw.innerHTML = `
+        <table style="width:100%;border-collapse:collapse;font-size:0.78rem;">
+          <thead style="position:sticky;top:0;z-index:2;background:linear-gradient(135deg,#b91c1c,#dc2626);color:#fff;">
+            <tr>
+              <th style="padding:8px 6px;width:38px;">#</th>
+              <th style="padding:8px 6px;width:96px;">U.No / DGE</th>
+              <th style="padding:8px 8px;text-align:left;">பள்ளிப் பெயர் &amp; ஒன்றியம்</th>
+              <th style="padding:8px 6px;width:118px;">10th பொது</th>
+              <th style="padding:8px 6px;width:118px;">12th பொது</th>
+              <th style="padding:8px 6px;width:118px;">10th செய்முறை</th>
+              <th style="padding:8px 6px;width:118px;">12th செய்முறை</th>
+              <th style="padding:8px 6px;width:84px;">மாணவர் (Live)</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml || `<tr><td colspan="8" style="padding:20px;text-align:center;color:#15803d;font-weight:900;">🎉 இந்தப் பிரிவில் விடுபட்ட பள்ளிகள் எதுவும் இல்லை! அனைத்துப் பள்ளிகளும் சரியாக இணைக்கப்பட்டுள்ளன.</td></tr>`}</tbody>
+        </table>`;
+    }
+  };
+
+  function statusPlain30(res) {
+    if (!res || res.status === "NA") return "-";
+    if (res.status === "NOT_LOADED") return "D1 Not Loaded";
+    if (res.status === "UNMAPPED") return "UNMAPPED";
+    const zPfx = res.zone ? (res.zone + "-") : "";
+    return (res.status === "HOST" ? "Host " : "Attached ") + zPfx + res.code;
+  }
+
+  window.exportAdminUnmappedAuditCsvV1130 = function() {
+    const list = window._ceosvgLastUnmappedFilteredV1130 || [];
+    if (!list.length) return alert("பதிவிறக்கப் பள்ளிகள் இல்லை.");
+    const lines = [["S.No", "U.No", "DGE No", "School Name", "Block", "Level", "Mgmt", "10th Public", "12th Public", "10th Practical", "12th Practical", "Live 10th", "Live 12th"]];
+    list.forEach((r, i) => {
+      lines.push([i + 1, r.uNo, r.dgeNo, r.nameEn || r.nameTa, r.block, r.level, r.mgmt1,
+        statusPlain30(r.r10Pub), statusPlain30(r.r12Pub), statusPlain30(r.r10Prac), statusPlain30(r.r12Prac),
+        r.live10, r.level === "HSS" ? r.live12 : "-"]);
+    });
+    const csv = "\uFEFF" + lines.map(r => r.map(v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+    a.download = "SIVAGANGAI_Unmapped_Exam_Centres_Audit.csv";
+    a.click();
+  };
+
+  window.printAdminUnmappedAuditReportV1130 = function() {
+    const list = window._ceosvgLastUnmappedFilteredV1130 || [];
+    const area = document.getElementById("printArea");
+    if (!area) return;
+    if (!list.length) return alert("அச்சிடப் பள்ளிகள் இல்லை.");
+    const rowsHtml = list.map((r, i) => `<tr>
+      <td style="text-align:center;">${i + 1}</td>
+      <td style="text-align:center;font-weight:800;">${esc30(r.uNo)}</td>
+      <td>${esc30(r.nameTa || r.nameEn)}<br><span style="font-size:0.66rem;color:#475569;">${esc30(r.block)} • ${esc30(r.level)} • ${esc30(r.dgeNo || "-")}</span></td>
+      <td style="text-align:center;${r.miss10Pub ? 'color:#b91c1c;font-weight:900;' : ''}">${esc30(statusPlain30(r.r10Pub))}</td>
+      <td style="text-align:center;${r.miss12Pub ? 'color:#b91c1c;font-weight:900;' : ''}">${esc30(statusPlain30(r.r12Pub))}</td>
+      <td style="text-align:center;${r.miss10Prac ? 'color:#b91c1c;font-weight:900;' : ''}">${esc30(statusPlain30(r.r10Prac))}</td>
+      <td style="text-align:center;${r.miss12Prac ? 'color:#b91c1c;font-weight:900;' : ''}">${esc30(statusPlain30(r.r12Prac))}</td>
+      <td style="text-align:center;">${r.live10} / ${r.level === "HSS" ? r.live12 : "-"}</td>
+    </tr>`).join("");
+    area.innerHTML = `<div style="font-family:sans-serif;padding:12px;">
+      <div style="text-align:center;margin-bottom:10px;">
+        <div style="font-size:1.05rem;font-weight:900;">முதன்மைக் கல்வி அலுவலகம், சிவகங்கை மாவட்டம்</div>
+        <div style="font-size:0.9rem;font-weight:800;color:#b91c1c;">தேர்வு மைய விடுபட்ட பள்ளிகள் தணிக்கை அறிக்கை (Unmapped Schools Audit)</div>
+        <div style="font-size:0.74rem;color:#475569;">பட்டியலிடப்பட்ட பள்ளிகள்: ${list.length} | நாள்: ${new Date().toLocaleDateString("en-IN")}</div>
+      </div>
+      <table border="1" cellpadding="4" style="width:100%;border-collapse:collapse;font-size:0.72rem;">
+        <thead><tr style="background:#e2e8f0;"><th>வ.எண்</th><th>U.No</th><th>பள்ளிப் பெயர்</th><th>10th பொது</th><th>12th பொது</th><th>10th செய்முறை</th><th>12th செய்முறை</th><th>10th/12th</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>`;
+    window.print();
+  };
+
+  // Upgrade 5-tab switcher (10 | 12 | 10prac | 12prac | unmapped)
+  const _origTab30 = window.switchAdminDcsTabV1122;
+  window.switchAdminDcsTabV1122 = function(tab) {
+    const pUnmap = document.getElementById("admDcsUnmappedPaneWrapV1130");
+    const bUnmap = document.getElementById("admDcsTabBtnUnmappedV1130");
+    if (tab === "unmapped") {
+      ["admDcs10PaneWrapV1122", "admDcs12PaneWrapV1122", "admDcs10PracPaneWrapV1125", "admDcs12PracPaneWrapV1124"].forEach(id => {
+        const el = document.getElementById(id); if (el) el.style.display = "none";
+      });
+      [
+        ["admDcsTabBtn10V1122", "#9a3412"],
+        ["admDcsTabBtn12V1122", "#4c1d95"],
+        ["admDcsTabBtn10PracV1125", "#0369a1"],
+        ["admDcsTabBtn12PracV1124", "#0f766e"]
+      ].forEach(([id, fg]) => {
+        const b = document.getElementById(id);
+        if (b) { b.style.background = "#fff"; b.style.color = fg; b.style.borderColor = "#cbd5e1"; }
+      });
+      if (pUnmap) pUnmap.style.display = "block";
+      if (bUnmap) {
+        bUnmap.style.background = "linear-gradient(135deg,#dc2626,#b91c1c)";
+        bUnmap.style.color = "#fff";
+        bUnmap.style.borderColor = "#b91c1c";
+      }
+      window.renderAdminUnmappedCentresAuditV1130();
+      return;
+    }
+    if (pUnmap) pUnmap.style.display = "none";
+    if (bUnmap) {
+      bUnmap.style.background = "#fff";
+      bUnmap.style.color = "#b91c1c";
+      bUnmap.style.borderColor = "#fca5a5";
+    }
+    if (typeof _origTab30 === "function") _origTab30(tab);
+  };
+})();
