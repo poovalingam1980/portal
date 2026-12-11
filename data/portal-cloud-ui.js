@@ -17661,56 +17661,15 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
     const officerName = u.nameTa || u.nameEn || "DISVG Officer";
 
     box.innerHTML = `
-      <div style="background:linear-gradient(135deg,#0f294a 0%,#1e3a8a 58%,#0f766e 100%); color:#ffffff; border-radius:14px; padding:22px 24px; margin-bottom:18px; border-left:6px solid #f59e0b; box-shadow:0 8px 24px rgba(15,41,74,0.16);">
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px;">
+      <div style="background:linear-gradient(135deg,#0f294a 0%,#1e3a8a 58%,#0f766e 100%); color:#ffffff; border-radius:14px; padding:18px 24px; margin-bottom:18px; border-left:6px solid #f59e0b; box-shadow:0 8px 24px rgba(15,41,74,0.16);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
           <div>
             <div style="display:inline-flex; align-items:center; gap:8px; background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.28); padding:4px 12px; border-radius:999px; font-size:0.76rem; font-weight:900; color:#fde047; margin-bottom:8px;">
-              🎖️ ${escD50(officerTitle)} • Read-Only Inspection Portal
+              🎖️ ${escD50(officerTitle)}
             </div>
-            <h2 style="margin:0 0 6px 0; font-size:1.38rem; font-weight:900; color:#ffffff; line-height:1.3;">
+            <h2 style="margin:0; font-size:1.38rem; font-weight:900; color:#ffffff; line-height:1.3;">
               நல்வரவு, ${escD50(officerName)}
             </h2>
-            <div style="font-size:0.86rem; color:#dbeafe; font-weight:700;">
-              🗺️ அதிகார எல்லை: <strong style="color:#ffffff;">${escD50(scopeLabel)}</strong> — பள்ளிகள் தகவல் பலகை மற்றும் தேர்ச்சிப் பகுப்பாய்வு அறிக்கைகள் பார்வை முகப்பு
-            </div>
-          </div>
-          <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <div style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.22); border-radius:10px; padding:10px 16px; min-width:118px; text-align:center;">
-              <div style="font-size:1.35rem; font-weight:900; color:#fde047;">${totalSch.toLocaleString("en-IN")}</div>
-              <div style="font-size:0.72rem; font-weight:800; color:#e2e8f0;">மொத்தப் பள்ளிகள்</div>
-            </div>
-            <div style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.22); border-radius:10px; padding:10px 16px; min-width:118px; text-align:center;">
-              <div style="font-size:1.35rem; font-weight:900; color:#86efac;">${hssCount} / ${hsCount}</div>
-              <div style="font-size:0.72rem; font-weight:800; color:#e2e8f0;">HSS / HS பள்ளிகள்</div>
-            </div>
-            <div id="disvgHomeTotalStuCardV1151" style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.22); border-radius:10px; padding:10px 16px; min-width:130px; text-align:center;">
-              <div id="disvgHomeTotalStuValV1151" style="font-size:1.35rem; font-weight:900; color:#7dd3fc;">${totalStudents > 0 ? totalStudents.toLocaleString("en-IN") : "⏳"}</div>
-              <div style="font-size:0.72rem; font-weight:800; color:#e2e8f0;">மொத்த மாணவர்கள்</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div style="display:grid; grid-template-columns:1fr; max-width:680px; gap:18px;">
-        <div onclick="openOfficerAllowedModule('schoolMaster')" style="cursor:pointer; background:#ffffff; border:2px solid #bfdbfe; border-top:6px solid #1d4ed8; border-radius:14px; padding:22px; box-shadow:0 6px 20px rgba(29,78,216,0.08); transition:transform 0.16s ease, box-shadow 0.16s ease; display:flex; flex-direction:column; justify-content:space-between; gap:14px;" onmouseover="this.style.transform='translateY(-3px)';this.style.boxShadow='0 12px 26px rgba(29,78,216,0.16)';" onmouseout="this.style.transform='';this.style.boxShadow='0 6px 20px rgba(29,78,216,0.08)';">
-          <div>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
-              <span style="width:52px; height:52px; border-radius:12px; background:linear-gradient(135deg,#dbeafe,#eff6ff); display:inline-flex; align-items:center; justify-content:center; font-size:1.7rem; border:1px solid #93c5fd;">🏫</span>
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <span style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:0.73rem; font-weight:900; padding:4px 10px; border-radius:999px;">👁️ VIEW SCHOOL</span>
-                <span style="background:#f5f3ff; color:#6d28d9; border:1px solid #ddd6fe; font-size:0.73rem; font-weight:900; padding:4px 10px; border-radius:999px;">📊 RESULT ANALYSIS (3 PDF)</span>
-              </div>
-            </div>
-            <h3 style="margin:0 0 8px 0; font-size:1.15rem; font-weight:900; color:#0f294a;">
-              பள்ளிகள் பட்டியல், தகவல் பலகை &amp; தேர்ச்சிப் பகுப்பாய்வு அறிக்கைகள்
-            </h3>
-            <p style="margin:0; font-size:0.84rem; color:#475569; line-height:1.55; font-weight:600;">
-              ஒன்றியம், நிர்வாகப் பிரிவு, நிலை வாரியாகப் பள்ளிகளைத் தேடி, ஒவ்வொரு பள்ளியின் <strong>VIEW SCHOOL</strong> பொத்தான் மூலம் பள்ளி தகவல் பலகையையும் (மாணவர் &amp; ஆசிரியர் எண்ணிக்கை), அதன் கீழுள்ள <strong>RESULT ANALYSIS</strong> பொத்தான் மூலம் தேர்வினைத் தேர்ந்தெடுத்து 3 அதிகாரப்பூர்வ அறிக்கைகளையும் பதிவிறக்கம் செய்யவும்.
-            </p>
-          </div>
-          <div style="display:flex; justify-content:space-between; align-items:center; padding-top:12px; border-top:1px dashed #cbd5e1;">
-            <span style="font-size:0.78rem; font-weight:800; color:#0369a1;">📋 ${totalSch} பள்ளிகள் தயார் நிலையில்</span>
-            <span style="background:linear-gradient(135deg,#1d4ed8,#0284c7); color:#ffffff; padding:8px 16px; border-radius:8px; font-size:0.82rem; font-weight:900;">பட்டியல் திறக்க ➔</span>
           </div>
         </div>
       </div>
