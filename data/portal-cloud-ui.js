@@ -17865,7 +17865,7 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
               🎓 மேல்நிலை (+1 &amp; +2) பாடப்பிரிவு வாரியான மாணவர் எண்ணிக்கை (HSS Group-wise Strength)
             </div>
             <div style="overflow-x:auto; border:1px solid #cbd5e1; border-radius:10px;">
-              <table style="width:100%; border-collapse:collapse; font-size:0.78rem;">
+              <table style="width:100%; border-collapse:collapse; font-size:0.96rem; font-variant-numeric:tabular-nums;">
                 <thead>
                   <tr style="background:#4c1d95; color:#ffffff;">
                     <th style="padding:7px; border:1px solid #6d28d9;">குறியீடு</th>
@@ -17964,7 +17964,7 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
               <td style="font-weight:800; color:#0f294a; padding:6px;">${escD50(d)}</td>
               <td style="padding:6px;"><span style="background:${isT ? "#dbeafe" : "#f3e8ff"}; color:${isT ? "#1e40af" : "#6b21a8"}; padding:2px 8px; border-radius:999px; font-size:0.71rem; font-weight:800;">${desigCat[d]}</span></td>
               <td style="font-size:0.75rem; color:#475569; padding:6px;">${escD50(subs)}</td>
-              <td style="text-align:center; font-weight:900; color:#0f294a; padding:6px;">${desigMap[d]}</td>
+              <td style="text-align:center; font-weight:900; font-size:1.05rem; color:#0f294a; padding:6px;">${desigMap[d]}</td>
             </tr>
           `;
         }).join("");
@@ -18007,15 +18007,15 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(135px, 1fr)); gap:8px; margin-top:10px;">
           <div style="background:rgba(15,23,42,0.45); border:1px solid rgba(255,255,255,0.16); border-radius:8px; padding:7px 10px;">
             <div style="font-size:0.68rem; color:#93c5fd; font-weight:800;">U.NO</div>
-            <div style="font-size:0.95rem; font-weight:900; color:#fde047;">${escD50(uNo)}</div>
+            <div style="font-size:1.12rem; font-weight:900; color:#fde047; font-variant-numeric:tabular-nums;">${escD50(uNo)}</div>
           </div>
           <div style="background:rgba(15,23,42,0.45); border:1px solid rgba(255,255,255,0.16); border-radius:8px; padding:7px 10px;">
             <div style="font-size:0.68rem; color:#93c5fd; font-weight:800;">UDISE CODE</div>
-            <div style="font-size:0.92rem; font-weight:900; font-family:monospace;">${escD50(s.udiseNo || "-")}</div>
+            <div style="font-size:1.06rem; font-weight:900; font-family:monospace; letter-spacing:0.3px;">${escD50(s.udiseNo || "-")}</div>
           </div>
           <div style="background:rgba(15,23,42,0.45); border:1px solid rgba(255,255,255,0.16); border-radius:8px; padding:7px 10px;">
             <div style="font-size:0.68rem; color:#93c5fd; font-weight:800;">DGE CODE</div>
-            <div style="font-size:0.92rem; font-weight:900;">${escD50(s.dgeNo || "-")}</div>
+            <div style="font-size:1.06rem; font-weight:900; font-variant-numeric:tabular-nums;">${escD50(s.dgeNo || "-")}</div>
           </div>
           <div style="background:rgba(15,23,42,0.45); border:1px solid rgba(255,255,255,0.16); border-radius:8px; padding:7px 10px;">
             <div style="font-size:0.68rem; color:#93c5fd; font-weight:800;">துவக்க நாள் (Est.)</div>
@@ -18024,12 +18024,12 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
           ${s.centre10 ? `
           <div style="background:rgba(15,23,42,0.45); border:1px solid rgba(255,255,255,0.16); border-radius:8px; padding:7px 10px;">
             <div style="font-size:0.68rem; color:#93c5fd; font-weight:800;">10th Exam Centre</div>
-            <div style="font-size:0.9rem; font-weight:900; color:#86efac;">${escD50(s.centre10)}</div>
+            <div style="font-size:1.04rem; font-weight:900; color:#86efac; font-variant-numeric:tabular-nums;">${escD50(s.centre10)}</div>
           </div>` : ""}
           ${s.centre12 ? `
           <div style="background:rgba(15,23,42,0.45); border:1px solid rgba(255,255,255,0.16); border-radius:8px; padding:7px 10px;">
             <div style="font-size:0.68rem; color:#93c5fd; font-weight:800;">12th Exam Centre</div>
-            <div style="font-size:0.9rem; font-weight:900; color:#86efac;">${escD50(s.centre12)}</div>
+            <div style="font-size:1.04rem; font-weight:900; color:#86efac; font-variant-numeric:tabular-nums;">${escD50(s.centre12)}</div>
           </div>` : ""}
           ${(isHSS && (hssUpDate || hssGo)) ? `
           <div style="background:rgba(15,23,42,0.45); border:1px solid rgba(255,255,255,0.16); border-radius:8px; padding:7px 10px;">
@@ -18049,28 +18049,28 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:10px; margin-bottom:14px;">
           <div style="background:linear-gradient(135deg,#eff6ff,#dbeafe); border:1.5px solid #93c5fd; border-radius:10px; padding:10px 12px; text-align:center;">
             <div style="font-size:0.72rem; font-weight:800; color:#1e40af;">மொத்த மாணவர்கள்</div>
-            <div style="font-size:1.35rem; font-weight:900; color:#0f294a;">${tot_grand.toLocaleString("en-IN")}</div>
+            <div style="font-size:1.68rem; font-weight:900; color:#0f294a; font-variant-numeric:tabular-nums;">${tot_grand.toLocaleString("en-IN")}</div>
           </div>
           <div style="background:#f0f9ff; border:1.5px solid #bae6fd; border-radius:10px; padding:10px 12px; text-align:center;">
             <div style="font-size:0.72rem; font-weight:800; color:#0369a1;">மாணவர்கள் (Boys)</div>
-            <div style="font-size:1.25rem; font-weight:900; color:#0c4a6e;">${tot_b.toLocaleString("en-IN")} <span style="font-size:0.74rem; color:#0284c7;">(${pct(tot_b)})</span></div>
+            <div style="font-size:1.52rem; font-weight:900; color:#0c4a6e; font-variant-numeric:tabular-nums;">${tot_b.toLocaleString("en-IN")} <span style="font-size:0.86rem; color:#0284c7;">(${pct(tot_b)})</span></div>
           </div>
           <div style="background:#fdf2f8; border:1.5px solid #fbcfe8; border-radius:10px; padding:10px 12px; text-align:center;">
             <div style="font-size:0.72rem; font-weight:800; color:#be185d;">மாணவியர்கள் (Girls)</div>
-            <div style="font-size:1.25rem; font-weight:900; color:#831843;">${tot_g.toLocaleString("en-IN")} <span style="font-size:0.74rem; color:#db2777;">(${pct(tot_g)})</span></div>
+            <div style="font-size:1.52rem; font-weight:900; color:#831843; font-variant-numeric:tabular-nums;">${tot_g.toLocaleString("en-IN")} <span style="font-size:0.86rem; color:#db2777;">(${pct(tot_g)})</span></div>
           </div>
           <div style="background:#f0fdfa; border:1.5px solid #99f6e4; border-radius:10px; padding:10px 12px; text-align:center;">
             <div style="font-size:0.72rem; font-weight:800; color:#0f766e;">தமிழ் வழி (TM)</div>
-            <div style="font-size:1.2rem; font-weight:900; color:#134e4a;">${tot_tm_tot.toLocaleString("en-IN")} <span style="font-size:0.74rem; color:#0d9488;">(${pct(tot_tm_tot)})</span></div>
+            <div style="font-size:1.48rem; font-weight:900; color:#134e4a; font-variant-numeric:tabular-nums;">${tot_tm_tot.toLocaleString("en-IN")} <span style="font-size:0.86rem; color:#0d9488;">(${pct(tot_tm_tot)})</span></div>
           </div>
           <div style="background:#eef2ff; border:1.5px solid #c7d2fe; border-radius:10px; padding:10px 12px; text-align:center;">
             <div style="font-size:0.72rem; font-weight:800; color:#3730a3;">ஆங்கில வழி (EM)</div>
-            <div style="font-size:1.2rem; font-weight:900; color:#1e1b4b;">${tot_em_tot.toLocaleString("en-IN")} <span style="font-size:0.74rem; color:#4f46e5;">(${pct(tot_em_tot)})</span></div>
+            <div style="font-size:1.48rem; font-weight:900; color:#1e1b4b; font-variant-numeric:tabular-nums;">${tot_em_tot.toLocaleString("en-IN")} <span style="font-size:0.86rem; color:#4f46e5;">(${pct(tot_em_tot)})</span></div>
           </div>
         </div>
 
         <div style="overflow-x:auto; border:1px solid #cbd5e1; border-radius:10px;">
-          <table style="width:100%; border-collapse:collapse; font-size:0.8rem;">
+          <table style="width:100%; border-collapse:collapse; font-size:1.02rem; font-weight:700; font-variant-numeric:tabular-nums;">
             <thead>
               <tr style="background:#0f294a; color:#ffffff;">
                 <th style="padding:8px; border:1px solid #334155;">வகுப்பு</th>
@@ -18097,7 +18097,7 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
                 <td style="text-align:center; padding:8px; border-top:2px solid #94a3b8; color:#1d4ed8;">${tot_em_tot}</td>
                 <td style="text-align:center; padding:8px; border-top:2px solid #94a3b8;">${tot_b}</td>
                 <td style="text-align:center; padding:8px; border-top:2px solid #94a3b8;">${tot_g}</td>
-                <td style="text-align:center; padding:8px; border-top:2px solid #94a3b8; background:#fef08a; font-size:0.9rem;">${tot_grand}</td>
+                <td style="text-align:center; padding:8px; border-top:2px solid #94a3b8; background:#fef08a; font-size:1.15rem; font-weight:900;">${tot_grand}</td>
               </tr>
             </tfoot>
           </table>
@@ -18110,14 +18110,14 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
           <div style="font-size:0.96rem; font-weight:900; color:#0f294a;">👩‍🏫 ஆசிரியர் &amp; பணியாளர் எண்ணிக்கை விவரம் (Staff Strength)</div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <span style="background:#dbeafe; color:#1e40af; padding:3px 10px; border-radius:999px; font-size:0.75rem; font-weight:900;">கற்பித்தல்: ${teachCount}</span>
-            <span style="background:#f3e8ff; color:#6b21a8; padding:3px 10px; border-radius:999px; font-size:0.75rem; font-weight:900;">அலுவலகப் பணி: ${nonTeachCount}</span>
-            <span style="background:#dcfce7; color:#166534; padding:3px 10px; border-radius:999px; font-size:0.75rem; font-weight:900;">மொத்தம்: ${totalStaff}</span>
-            <span style="background:#fef3c7; color:#92400e; padding:3px 10px; border-radius:999px; font-size:0.75rem; font-weight:900;">PTR: ${ptrText}</span>
+            <span style="background:#dbeafe; color:#1e40af; padding:4px 12px; border-radius:999px; font-size:0.88rem; font-weight:900;">கற்பித்தல்: ${teachCount}</span>
+            <span style="background:#f3e8ff; color:#6b21a8; padding:4px 12px; border-radius:999px; font-size:0.88rem; font-weight:900;">அலுவலகப் பணி: ${nonTeachCount}</span>
+            <span style="background:#dcfce7; color:#166534; padding:4px 12px; border-radius:999px; font-size:0.88rem; font-weight:900;">மொத்தம்: ${totalStaff}</span>
+            <span style="background:#fef3c7; color:#92400e; padding:4px 12px; border-radius:999px; font-size:0.88rem; font-weight:900;">PTR: ${ptrText}</span>
           </div>
         </div>
         <div style="overflow-x:auto; border:1px solid #cbd5e1; border-radius:10px;">
-          <table style="width:100%; border-collapse:collapse; font-size:0.8rem;">
+          <table style="width:100%; border-collapse:collapse; font-size:1.02rem; font-weight:700; font-variant-numeric:tabular-nums;">
             <thead>
               <tr style="background:#1e3a8a; color:#ffffff;">
                 <th style="padding:7px; width:46px;">வ.எண்</th>
