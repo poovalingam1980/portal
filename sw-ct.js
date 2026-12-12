@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ceosvg-ct-v2-8';
+const CACHE_NAME = 'ceosvg-ct-v2-9';
 const SHELL_URLS = ['/ct.html', '/manifest-ct.json'];
 
 self.addEventListener('install', (event) => {
