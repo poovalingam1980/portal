@@ -6876,7 +6876,9 @@ window.openBulkDeleteDummyStudentsModalV1081 = function(ctx, missingItems) {
     const box = document.getElementById("schActionCenterBoxV1088");
     if (!box) return;
     const s = schObj || (typeof activeSchoolSession !== "undefined" ? activeSchoolSession : null);
-    if (!s || !s.uNo || window.activeClassTeacherSession) {
+    const _mgAc = s ? String(s.mgmt1 || "").trim().toUpperCase() : "";
+    const _isNonStateAc = Boolean(s && (_mgAc === "4CG" || _mgAc === "5IC" || _mgAc === "6CB" || Number(s.uNo) >= 900 || (typeof window.isNonStateBoardSchool === "function" && window.isNonStateBoardSchool(s))));
+    if (!s || !s.uNo || window.activeClassTeacherSession || _isNonStateAc) {
       box.style.display = "none";
       return;
     }

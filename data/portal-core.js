@@ -3006,6 +3006,8 @@ function loginAsSchool(school, isRestoringSession) {
 if (!school) return;
 sanitizeAllPortalStores();
 activeSchoolSession = school;
+const _isNonStateV1154 = isNonStateBoardSchool(school);
+if (document.body) document.body.classList.toggle("non-state-board-school", _isNonStateV1154);
 if (!school.isAdminInspection) {
 safeSetStorage("CEOSVG_ACTIVE_SESSION", { role: "school", uNo: String(school.uNo), timestamp: Date.now() }, true);
 if (!isRestoringSession) {
@@ -3039,6 +3041,7 @@ if (window._raFinalSubmitInFlightV1130) {
   showToast("⏳ இறுதிச் சமர்ப்பிப்பு Cloud-இல் சேமிக்கப்படுகிறது! முடிந்தவுடன் (2–3 வினாடிகள்) Logout செய்யவும்.", "#dc2626", true);
   return;
 }
+if (document.body) document.body.classList.remove("non-state-board-school");
 if (activeSchoolSession && activeSchoolSession.isAdminInspection) {
 const fromEbs = Boolean(activeSchoolSession._fromAdminEbs);
 activeSchoolSession = null;
@@ -3509,6 +3512,9 @@ document.getElementById("schoolLoginIdInput").value = s.uNo;
 onSchoolLoginIdType(s.uNo);
 }
 function switchSchoolTab(tabKey) {
+  if (activeSchoolSession && isNonStateBoardSchool(activeSchoolSession) && (tabKey === "ebs" || tabKey === "midTerm")) {
+    tabKey = "staffStrength";
+  }
   setTimeout(() => { if (typeof sendLiveUserHeartbeat === "function") sendLiveUserHeartbeat(); }, 50);
 currentSchoolTabKey = tabKey;
 if (activeSchoolSession) {
@@ -18213,6 +18219,15 @@ if (typeof normalizeFirebaseDbUrl === "function" && typeof firebaseDbUrl !== "un
 }
 } catch (e) {}
 }
+function isNonStateBoardSchool(sch) {
+if (!sch) return false;
+const m = String(sch.mgmt1 || "").trim().toUpperCase();
+if (m === "4CG" || m === "5IC" || m === "6CB") return true;
+const uNum = Number(String(sch.uNo || "").trim());
+if (!isNaN(uNum) && uNum >= 900) return true;
+return false;
+}
+if (typeof window !== "undefined") window.isNonStateBoardSchool = isNonStateBoardSchool;
 function getEbs282MasterSchools() {
 if ((!Array.isArray(masterSchools) || masterSchools.length < 280) && typeof INITIAL_MASTER_SCHOOLS !== "undefined" && Array.isArray(INITIAL_MASTER_SCHOOLS)) {
 if (!Array.isArray(masterSchools) || masterSchools.length === 0) {
@@ -18238,7 +18253,7 @@ const seen = new Set();
 const list = sourceList.filter(s => {
 if (!s || !s.uNo) return false;
 const u = String(s.uNo).trim();
-if (Number(u) >= 900 || seen.has(u)) return false;
+if (isNonStateBoardSchool(s) || Number(u) >= 900 || seen.has(u)) return false;
 if (validInitUNos.size > 0 && !validInitUNos.has(u)) return false;
 seen.add(u);
 return true;
@@ -19150,6 +19165,10 @@ ebs.staffProfiles = {};
 return { sch, extra, ebs, staffList, stu10_12, isHSS };
 }
 function openSchoolEbsStandaloneMode() {
+if (activeSchoolSession && isNonStateBoardSchool(activeSchoolSession)) {
+  if (typeof showToast === "function") showToast("ℹ️ EBS படிவங்கள் மாநில அரசுப் பாடத்திட்டப் பள்ளிகளுக்கு மட்டுமே.", "#0284c7");
+  return;
+}
 if (document.body) {
 document.body.classList.add("ebs-standalone-mode");
 }
@@ -26697,6 +26716,10 @@ function buildSchoolEbsReminderMessage(r) {
 
 function sendSingleSchoolEbsWaReminder(uNo) {
   const r = evaluateSchoolEbsOverallReadiness(uNo);
+  if (r && r.sch && isNonStateBoardSchool(r.sch)) {
+    showToast("ℹ️ 4CG / 5IC / 6CB பள்ளிகளுக்கு EBS நினைவூட்டல் தேவையில்லை.", "#0284c7");
+    return;
+  }
   const mob = String(r.f1.hmMobile || r.sch.hmMobile || "").replace(/\D/g, "").slice(-10);
   const msg = buildSchoolEbsReminderMessage(r);
   if (mob.length !== 10) {
@@ -26708,6 +26731,10 @@ function sendSingleSchoolEbsWaReminder(uNo) {
 
 async function dispatchSingleSchoolWaReminderViaApi(uNo, btnEl) {
   const r = evaluateSchoolEbsOverallReadiness(uNo);
+  if (r && r.sch && isNonStateBoardSchool(r.sch)) {
+    showToast("ℹ️ 4CG / 5IC / 6CB பள்ளிகளுக்கு EBS நினைவூட்டல் தேவையில்லை.", "#0284c7");
+    return false;
+  }
   const mob = String(r.f1.hmMobile || r.sch.hmMobile || "").replace(/\D/g, "").slice(-10);
   if (mob.length !== 10) {
     showToast(`⚠️ [U.NO: ${uNo}] சரியான HM கைபேசி எண் இல்லை.`, "#dc2626");

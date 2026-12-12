@@ -6791,6 +6791,9 @@
     const is12 = String(stdStr) === "12";
     return ms.filter(s => {
       if (!s || !s.uNo) return false;
+      const mg = String(s.mgmt1 || "").trim().toUpperCase();
+      if (mg === "4CG" || mg === "5IC" || mg === "6CB" || Number(s.uNo) >= 900) return false;
+      if (typeof window.isNonStateBoardSchool === "function" && window.isNonStateBoardSchool(s)) return false;
       const lv = String(s.level || "").toUpperCase();
       if (is12) return lv === "HSS" || (typeof isHigherSecondarySchool === "function" && isHigherSecondarySchool(s));
       return lv === "HS" || lv === "HSS" || lv === "MS";

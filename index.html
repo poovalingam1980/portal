@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="ta">
 <head>
-<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v11.54)</title>
+<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v11.55)</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <script>
 // === CEOSVG v11.49: Auto-Detect Newer Live index.html & Bypass Stale Browser Cache ===
 (function(){
-  var CUR_VER = "v11.54";
+  var CUR_VER = "v11.55";
   window.CEOSVG_PORTAL_VERSION = CUR_VER;
   try {
     if (location.protocol.indexOf("http") !== 0) return;
@@ -355,6 +355,16 @@ body.disvg-officer-mode #admRaPendingEmailBtnV1138,
 body.disvg-officer-mode #admRaInspectSchoolD1Btn,
 body.disvg-officer-mode #admRaMigrateSplitBtnV1029,
 body.disvg-officer-mode #admRaRestoreJsonBtn {
+  display: none !important;
+}
+/* === CEOSVG v11.55: HIDE EBS & RESULT ANALYSIS FOR NON-STATE-BOARD SCHOOLS (4CG KV, 5IC ICSE, 6CB CBSE) === */
+body.non-state-board-school #schTabBtnMidTerm,
+body.non-state-board-school #schDashEbsNotificationStrip,
+body.non-state-board-school #schPaneMidTerm,
+body.non-state-board-school #schPaneEbs,
+body.non-state-board-school #schActionCenterBoxV1088,
+body.non-state-board-school #schoolFinalLockedBanner,
+body.non-state-board-school #schoolContactIntegrityBanner {
   display: none !important;
 }
 
@@ -905,7 +915,7 @@ document.addEventListener("click", function(ev) {
 </div>
 <!-- 1A. UNIFIED SIGN-IN FORM (BOTH SCHOOL & ADMIN IN ONE WINDOW) -->
 <div id="authPaneSchoolLogin">
-<h2 class="signin-right-title" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>Sign in</span><span id="portalVersionLoginBadge" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; font-size:0.72rem; font-weight:900; padding:2px 9px; border-radius:999px;">பதிப்பு v11.54</span></h2>
+<h2 class="signin-right-title" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>Sign in</span><span id="portalVersionLoginBadge" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; font-size:0.72rem; font-weight:900; padding:2px 9px; border-radius:999px;">பதிப்பு v11.55</span></h2>
 <form action="javascript:void(0);" onsubmit="handleSchoolLoginSubmit(event); return false;">
 <!-- User Name Input (School U.NO / UDISE / Admin ID) -->
 <div class="modern-input-box">
@@ -7391,7 +7401,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
 தமிழ்நாடு பள்ளிக் கல்வித்துறை | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை மாவட்டம் - 630562 | <a href="tel:04575240408" style="color:#0284c7; text-decoration:none;">☎️ 04575-240408</a>
 </p>
 <p style="font-size:0.8rem; color:#64748b;">
-© 2026 Chief Educational Office, Sivagangai (<strong>portal.ceosvg.in</strong>) &bull; பதிப்பு (Version): <strong>v11.54</strong>
+© 2026 Chief Educational Office, Sivagangai (<strong>portal.ceosvg.in</strong>) &bull; பதிப்பு (Version): <strong>v11.55</strong>
 </p>
 </footer>
 </div>
@@ -8408,7 +8418,7 @@ if (typeof EMIS_STUDENT_DATA === "undefined" || !EMIS_STUDENT_DATA) {
 }
 </script>
 <script>
-// === CEOSVG v11.54: Global Compatibility Helper for showPortalAlertToastV1131 ===
+// === CEOSVG v11.55: Global Compatibility Helper for showPortalAlertToastV1131 ===
 if (typeof window.showPortalAlertToastV1131 !== "function") {
   window.showPortalAlertToastV1131 = function(message, typeOrColor) {
     var colorMap = {
@@ -8439,7 +8449,7 @@ if (typeof window.showPortalAlertToastV1131 !== "function") {
   };
 }
 </script>
-<script src="data/portal-core.js?v=11.54"></script>
+<script src="data/portal-core.js?v=11.55"></script>
 
 <!-- HM FINAL DECLARATION LOCK MODAL -->
 <div id="ebsHmFinalLockModal" class="modal-backdrop">
@@ -9622,7 +9632,7 @@ label[for] { cursor: pointer; }
 
 
 <!-- v11.49: Modular External JS Architecture (81% Smaller index.html) -->
-<script src="data/portal-cloud-ui.js?v=11.54"></script>
+<script src="data/portal-cloud-ui.js?v=11.55"></script>
 <script>
 /* ============================================================================
  * CEOSVG v11.47: ON-DEMAND LAZY LOADER FOR POST-LOGIN MODULES
@@ -9633,8 +9643,8 @@ label[for] { cursor: pointer; }
   if (window.CEOSVG_LAZY_LOADER) return;
 
   const MODULES = {
-    ra: "data/portal-ra-engine.js?v=11.54",
-    infra: "data/portal-infra-modules.js?v=11.54"
+    ra: "data/portal-ra-engine.js?v=11.55",
+    infra: "data/portal-infra-modules.js?v=11.55"
   };
   const loaded = { ra: false, infra: false };
   const loading = { ra: null, infra: null };

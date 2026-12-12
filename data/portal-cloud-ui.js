@@ -13617,6 +13617,11 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
 
   window.sendSingleSchoolEbsEmailReminder = function(uNo) {
     const r = evaluateSchoolEbsOverallReadiness(uNo);
+    const _mgRem = r && r.sch ? String(r.sch.mgmt1 || "").trim().toUpperCase() : "";
+    if (_mgRem === "4CG" || _mgRem === "5IC" || _mgRem === "6CB" || Number(uNo) >= 900 || (r && r.sch && typeof window.isNonStateBoardSchool === "function" && window.isNonStateBoardSchool(r.sch))) {
+      showToast("ℹ️ 4CG / 5IC / 6CB பள்ளிகளுக்கு EBS நினைவூட்டல் தேவையில்லை.", "#0284c7");
+      return;
+    }
     const email = resolveSchoolEmailV90(r);
     if (!email) {
       showToast(`⚠️ [U.NO: ${uNo}] பள்ளியின் மின்னஞ்சல் முகவரி பதிவு செய்யப்படவில்லை!`, "#dc2626", true);
@@ -13645,6 +13650,8 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
     const fBlock = (document.getElementById("admEbsFilterBlock")?.value || "").trim();
     const list = [];
     ebsSchools.forEach(s => {
+      const _mgB = String(s && s.mgmt1 || "").trim().toUpperCase();
+      if (_mgB === "4CG" || _mgB === "5IC" || _mgB === "6CB" || Number(s && s.uNo) >= 900) return;
       if (fBlock && s.block !== fBlock) return;
       const r = evaluateSchoolEbsOverallReadiness(s.uNo);
       if (!(r.finalLock && r.finalLock.locked)) {
@@ -14655,7 +14662,12 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
     const integrityBanner = document.getElementById("schoolContactIntegrityBanner");
     const isSchView = Boolean(document.getElementById("viewSchool")?.classList.contains("active"));
 
-    if (!uNo || !isSchView) {
+    const _curSchObjV1154 = (typeof activeSchoolSession !== "undefined" && activeSchoolSession && String(activeSchoolSession.uNo) === uNo)
+      ? activeSchoolSession
+      : ((typeof findSchoolByUNoOrUdise === "function") ? findSchoolByUNoOrUdise(uNo) : null);
+    const _mgIntV1154 = _curSchObjV1154 ? String(_curSchObjV1154.mgmt1 || "").trim().toUpperCase() : "";
+    const _isNonStateIntV1154 = (_mgIntV1154 === "4CG" || _mgIntV1154 === "5IC" || _mgIntV1154 === "6CB" || Number(uNo) >= 900 || (typeof window.isNonStateBoardSchool === "function" && window.isNonStateBoardSchool(_curSchObjV1154)));
+    if (!uNo || !isSchView || _isNonStateIntV1154) {
       document.body.classList.remove("school-final-locked");
       if (lockBanner) lockBanner.style.display = "none";
       if (integrityBanner) integrityBanner.style.display = "none";
@@ -18356,6 +18368,11 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
       if (typeof showToast === "function") showToast(`❌ U.No ${cleanUNo} பள்ளி விவரம் காணப்படவில்லை!`, "#dc2626");
       return;
     }
+    const _disvgMg = String(s.mgmt1 || "").trim().toUpperCase();
+    if (_disvgMg === "4CG" || _disvgMg === "5IC" || _disvgMg === "6CB" || Number(cleanUNo) >= 900 || (typeof window.isNonStateBoardSchool === "function" && window.isNonStateBoardSchool(s))) {
+      if (typeof showToast === "function") showToast("ℹ️ 4CG / 5IC / 6CB பள்ளிகளுக்கு தேர்ச்சிப் பகுப்பாய்வு அறிக்கை இல்லை.", "#0284c7");
+      return;
+    }
 
     let modal = document.getElementById("disvgResultAnalysisModalV1151");
     if (!modal) {
@@ -18537,15 +18554,20 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
         if (!tr.cells || tr.cells.length < 9) return;
         const uNo = String(tr.cells[1].textContent || "").trim();
         if (!uNo) return;
+        const schRowObj = (typeof findSchoolByUNoOrUdise === "function")
+          ? findSchoolByUNoOrUdise(uNo)
+          : ((typeof masterSchools !== "undefined" && Array.isArray(masterSchools)) ? masterSchools.find(x => String(x && x.uNo || "").trim() === uNo) : null);
+        const _rowMg = schRowObj ? String(schRowObj.mgmt1 || "").trim().toUpperCase() : "";
+        const _hideRaBtn = (_rowMg === "4CG" || _rowMg === "5IC" || _rowMg === "6CB" || Number(uNo) >= 900 || (typeof window.isNonStateBoardSchool === "function" && window.isNonStateBoardSchool(schRowObj)));
         const actionCell = tr.cells[tr.cells.length - 1];
         actionCell.innerHTML = `
           <div style="display:flex; flex-direction:column; gap:5px; align-items:stretch; min-width:138px;">
             <button type="button" class="btn btn-primary btn-sm" onclick="window.openDisvgSchoolInfoBoardModalV1150('${escD50(uNo)}')" style="background:linear-gradient(135deg,#0f766e,#0284c7); border:none; color:#ffffff; font-weight:900; padding:6px 12px; border-radius:7px; box-shadow:0 2px 8px rgba(2,132,199,0.28); cursor:pointer; white-space:nowrap; font-size:0.76rem;">
               👁️ VIEW SCHOOL
-            </button>
+            </button>${_hideRaBtn ? "" : `
             <button type="button" class="btn btn-primary btn-sm" onclick="window.openDisvgResultAnalysisModalV1151('${escD50(uNo)}')" style="background:linear-gradient(135deg,#6d28d9,#4f46e5); border:none; color:#ffffff; font-weight:900; padding:6px 12px; border-radius:7px; box-shadow:0 2px 8px rgba(79,70,229,0.28); cursor:pointer; white-space:nowrap; font-size:0.76rem;">
               📊 RESULT ANALYSIS
-            </button>
+            </button>`}
           </div>
         `;
       });
