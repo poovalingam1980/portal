@@ -17686,9 +17686,12 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
               🗺️ ${escD50(scopeLabel)}
             </div>
           </div>
-          <div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
             <button type="button" onclick="window.openOfficerAllowedModule('schoolMaster')" style="cursor:pointer; background:linear-gradient(135deg,#f59e0b,#d97706); color:#ffffff; border:none; padding:10px 18px; border-radius:10px; font-weight:900; font-size:0.88rem; box-shadow:0 4px 14px rgba(245,158,11,0.35);">
               🏫 பள்ளிகள் பட்டியல் திறக்க ❯
+            </button>
+            <button type="button" onclick="window.openOfficerAllowedModule('circulars')" style="cursor:pointer; background:linear-gradient(135deg,#dc2626,#b91c1c); color:#ffffff; border:1.5px solid #fecaca; padding:10px 18px; border-radius:10px; font-weight:900; font-size:0.88rem; box-shadow:0 4px 14px rgba(220,38,38,0.35);">
+              📢 சுற்றறிக்கை அனுப்புக (Circulars) ❯
             </button>
           </div>
         </div>
@@ -17713,6 +17716,14 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
             <div style="font-size:0.76rem; font-weight:700; color:#475569; line-height:1.4;">பள்ளித் தகவல் பலகை (VIEW SCHOOL) மற்றும் மாநிலப் பாடத்திட்டப் பள்ளிகளின் தேர்ச்சிப் பகுப்பாய்வு அறிக்கைகளைப் பார்வையிடவும்.</div>
           </div>
           <div style="margin-top:10px; font-size:0.8rem; font-weight:900; color:#6d28d9;">பட்டியல் திறக்க (Open Directory) ❯</div>
+        </div>
+
+        <div onclick="window.openOfficerAllowedModule('circulars')" style="cursor:pointer; background:linear-gradient(135deg,#fff5f5 0%,#fef2f2 100%); border:1.5px solid #fca5a5; border-left:5px solid #dc2626; border-radius:12px; padding:16px 18px; box-shadow:0 4px 12px rgba(220,38,38,0.08); display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div style="font-size:0.84rem; font-weight:900; color:#991b1b; margin-bottom:5px;">📢 சுற்றறிக்கை அனுப்புதல் &amp; அறிவிப்புகள்</div>
+            <div style="font-size:0.76rem; font-weight:700; color:#475569; line-height:1.4;">பள்ளிகளுக்குச் சுற்றறிக்கை, கோப்பு இணைப்பு மற்றும் Bulk Email அறிவிப்புகளை அனுப்பவும் &amp; நிர்வகிக்கவும்.</div>
+          </div>
+          <div style="margin-top:10px; font-size:0.8rem; font-weight:900; color:#dc2626;">சுற்றறிக்கை திறக்க (Open Circulars) ❯</div>
         </div>
       </div>
     `;
@@ -18506,6 +18517,9 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
             <button type="button" class="btn btn-outline btn-sm" data-disvg-nav="schoolMaster" onclick="window.openOfficerAllowedModule('schoolMaster')" style="background:#fef08a; color:#0f294a; border-color:#f59e0b; font-weight:900; padding:4px 12px; font-size:0.78rem;">
               🏫 பள்ளிகள் பட்டியல் (Directory)
             </button>
+            <button type="button" class="btn btn-outline btn-sm" data-disvg-nav="circulars" onclick="window.openOfficerAllowedModule('circulars')" style="background:#fee2e2; color:#991b1b; border-color:#fca5a5; font-weight:900; padding:4px 12px; font-size:0.78rem;">
+              📢 சுற்றறிக்கைகள் (Circulars)
+            </button>
             ${u._isSuperAdminPreview ? `
             <button type="button" class="btn btn-outline btn-sm" onclick="switchBackToSuperAdminMode()" style="background:#fef3c7; color:#92400e; border-color:#f59e0b; font-weight:900; padding:4px 10px; font-size:0.76rem;">
               🛡️⬅️ CEO Super Admin நிலைக்குத் திரும்பு
@@ -18548,7 +18562,7 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
         window.openDisvgHomeDashboardV1150(skipUiStateSave);
         return;
       }
-      const validMod = "schoolMaster";
+      const validMod = (modKey === "circulars") ? "circulars" : "schoolMaster";
       window._activeOfficerSelectedModKey = validMod;
       const homeBox = document.getElementById("admDisvgHomeDashboardV1150");
       if (homeBox) homeBox.style.display = "none";
@@ -18558,6 +18572,9 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
       if (navBar) navBar.style.display = "none";
       if (validMod === "schoolMaster" && typeof renderAdminDirectoryTable === "function") {
         renderAdminDirectoryTable();
+      } else if (validMod === "circulars") {
+        if (typeof renderAdminCircularsList === "function") renderAdminCircularsList();
+        if (typeof updateCirTargetSelectionSummary === "function") updateCirTargetSelectionSummary();
       }
     };
   }
@@ -18566,7 +18583,7 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
   if (typeof _origSwitchAdminTab === "function") {
     window.switchAdminTab = function (tabKey) {
       if (window.isDisvgOfficerModeV1150()) {
-        const safeTab = "directory";
+        const safeTab = (tabKey === "circulars") ? "circulars" : "directory";
         const res = _origSwitchAdminTab.call(this, safeTab);
         const navBar = document.getElementById("admContextualSubNavBar");
         if (navBar) navBar.style.display = "none";
