@@ -17673,7 +17673,7 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
     const officerName = u.nameTa || u.nameEn || "DISVG Officer";
 
     box.innerHTML = `
-      <div style="background:linear-gradient(135deg,#0f294a 0%,#1e3a8a 58%,#0f766e 100%); color:#ffffff; border-radius:14px; padding:18px 24px; margin-bottom:18px; border-left:6px solid #f59e0b; box-shadow:0 8px 24px rgba(15,41,74,0.16);">
+      <div style="background:linear-gradient(135deg,#0f294a 0%,#1e3a8a 58%,#0f766e 100%); color:#ffffff; border-radius:14px; padding:18px 24px; margin-bottom:16px; border-left:6px solid #f59e0b; box-shadow:0 8px 24px rgba(15,41,74,0.16);">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
           <div>
             <div style="display:inline-flex; align-items:center; gap:8px; background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.28); padding:4px 12px; border-radius:999px; font-size:0.76rem; font-weight:900; color:#fde047; margin-bottom:8px;">
@@ -17682,7 +17682,37 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
             <h2 style="margin:0; font-size:1.38rem; font-weight:900; color:#ffffff; line-height:1.3;">
               நல்வரவு, ${escD50(officerName)}
             </h2>
+            <div style="margin-top:6px; font-size:0.82rem; color:#e2e8f0; font-weight:700;">
+              🗺️ ${escD50(scopeLabel)}
+            </div>
           </div>
+          <div>
+            <button type="button" onclick="window.openOfficerAllowedModule('schoolMaster')" style="cursor:pointer; background:linear-gradient(135deg,#f59e0b,#d97706); color:#ffffff; border:none; padding:10px 18px; border-radius:10px; font-weight:900; font-size:0.88rem; box-shadow:0 4px 14px rgba(245,158,11,0.35);">
+              🏫 பள்ளிகள் பட்டியல் திறக்க ❯
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; margin-bottom:18px;">
+        <div onclick="window.openOfficerAllowedModule('schoolMaster')" style="cursor:pointer; background:#ffffff; border:1.5px solid #bfdbfe; border-left:5px solid #1d4ed8; border-radius:12px; padding:16px 18px; box-shadow:0 4px 12px rgba(15,23,42,0.06);">
+          <div style="font-size:0.78rem; font-weight:800; color:#1e40af; margin-bottom:6px;">🏫 மொத்த பள்ளிகள் (Scoped Schools)</div>
+          <div style="font-size:1.85rem; font-weight:900; color:#0f294a; line-height:1.1;">${totalSch.toLocaleString("en-IN")}</div>
+          <div style="margin-top:6px; font-size:0.76rem; font-weight:800; color:#475569;">HSS: ${hssCount} &nbsp;|&nbsp; HS: ${hsCount}</div>
+        </div>
+
+        <div onclick="window.openOfficerAllowedModule('schoolMaster')" style="cursor:pointer; background:#ffffff; border:1.5px solid #a7f3d0; border-left:5px solid #0f766e; border-radius:12px; padding:16px 18px; box-shadow:0 4px 12px rgba(15,23,42,0.06);">
+          <div style="font-size:0.78rem; font-weight:800; color:#0f766e; margin-bottom:6px;">👨‍🎓 மொத்த மாணவர்கள் (Students)</div>
+          <div id="disvgHomeTotalStuValV1151" style="font-size:1.85rem; font-weight:900; color:#065f46; line-height:1.1;">${totalStudents > 0 ? totalStudents.toLocaleString("en-IN") : "⏳"}</div>
+          <div style="margin-top:6px; font-size:0.76rem; font-weight:700; color:#475569;">6 முதல் 12-ஆம் வகுப்பு வரை</div>
+        </div>
+
+        <div onclick="window.openOfficerAllowedModule('schoolMaster')" style="cursor:pointer; background:linear-gradient(135deg,#f5f3ff 0%,#eff6ff 100%); border:1.5px solid #c4b5fd; border-left:5px solid #6d28d9; border-radius:12px; padding:16px 18px; box-shadow:0 4px 12px rgba(109,40,217,0.08); display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div style="font-size:0.84rem; font-weight:900; color:#4c1d95; margin-bottom:5px;">📊 பள்ளித் தொகுப்பு &amp; தேர்ச்சிப் பகுப்பாய்வு</div>
+            <div style="font-size:0.76rem; font-weight:700; color:#475569; line-height:1.4;">பள்ளித் தகவல் பலகை (VIEW SCHOOL) மற்றும் மாநிலப் பாடத்திட்டப் பள்ளிகளின் தேர்ச்சிப் பகுப்பாய்வு அறிக்கைகளைப் பார்வையிடவும்.</div>
+          </div>
+          <div style="margin-top:10px; font-size:0.8rem; font-weight:900; color:#6d28d9;">பட்டியல் திறக்க (Open Directory) ❯</div>
         </div>
       </div>
     `;
@@ -18470,8 +18500,11 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
             </span>
           </div>
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-            <button type="button" class="btn btn-outline btn-sm" onclick="window.openDisvgHomeDashboardV1150()" style="background:#ffffff; color:#0f294a; border-color:#cbd5e1; font-weight:900; padding:4px 12px; font-size:0.78rem;">
+            <button type="button" class="btn btn-outline btn-sm" data-disvg-nav="home" onclick="window.openDisvgHomeDashboardV1150()" style="background:#ffffff; color:#0f294a; border-color:#cbd5e1; font-weight:900; padding:4px 12px; font-size:0.78rem;">
               🏠 முகப்பு (Home)
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" data-disvg-nav="schoolMaster" onclick="window.openOfficerAllowedModule('schoolMaster')" style="background:#fef08a; color:#0f294a; border-color:#f59e0b; font-weight:900; padding:4px 12px; font-size:0.78rem;">
+              🏫 பள்ளிகள் பட்டியல் (Directory)
             </button>
             ${u._isSuperAdminPreview ? `
             <button type="button" class="btn btn-outline btn-sm" onclick="switchBackToSuperAdminMode()" style="background:#fef3c7; color:#92400e; border-color:#f59e0b; font-weight:900; padding:4px 10px; font-size:0.76rem;">
