@@ -452,7 +452,7 @@
               <th style="min-width:160px;">கூடுதல் குறிப்புகள்</th>
             </tr>
           </thead>
-          <tbody>${trHtml || '<tr><td colspan="13" style="text-align:center;padding:16px;font-weight:800;color:#64748b;">பொருந்தும் பள்ளிகள் இல்லை.</td></tr>'}</tbody>
+          <tbody>${trHtml || '<tr><td colspan="11" style="text-align:center;padding:16px;font-weight:800;color:#64748b;">பொருந்தும் பள்ளிகள் இல்லை.</td></tr>'}</tbody>
         </table>
       </div>`;
   };
@@ -1081,7 +1081,7 @@
               tots.water++;
               const numW = cleanNum1107(rawW) || 1;
               if (lowW.includes("bore")) rec.fields.waterBorewell = numW;
-              else if (lowW.includes("r.o") || lowW.includes("r. o") || /ro/.test(lowW) || lowW.startsWith("ro")) rec.fields.waterRo = numW;
+              else if (lowW.includes("r.o") || lowW.includes("r. o") || /\bro\b/i.test(lowW) || lowW.startsWith("ro")) rec.fields.waterRo = numW;
               else rec.fields.waterOthers = numW;
             }
           }
@@ -2129,7 +2129,7 @@
               <th>ஆய்வகம் உ.நி</th><th>ஆய்வகம் மே.நி</th><th>சுற்றுச்சுவர்</th><th>மின்சார பராமரிப்பு</th><th>குடிநீர் (BW/RO/Oth)</th><th>மதிப்பீடு (₹)</th>
             </tr>
           </thead>
-          <tbody>${rowsHtml || '<tr><td colspan="11" style="text-align:center;padding:14px;">பராமரிப்புத் தேவைப் பதிவுகள் இல்லை</td></tr>'}</tbody>
+          <tbody>${rowsHtml || '<tr><td colspan="13" style="text-align:center;padding:14px;">பராமரிப்புத் தேவைப் பதிவுகள் இல்லை</td></tr>'}</tbody>
         </table>
       </div>`;
     window.print();
@@ -4816,7 +4816,7 @@
     const data = window._ceosvgPrac12LiveDataV1124;
     if (!data || !data.centres || !data.centres.length) return showPortalAlertToastV1131("தரவு இல்லை.");
     recomputePrac12TotalsV1124(data);
-    const area = document.getElementById("printArea");
+    const area = document.getElementById("printReportArea") || document.getElementById("printArea");
     if (!area) return;
     const rowsHtml = data.centres.map((c, i) => {
       const att = (c.schools || []).slice(1).map(s => `[U.${esc24(s.uNo)}] ${esc24(s.nameTa || s.schoolName)} (${s.liveCount || 0})`).join("<br>");
@@ -5646,7 +5646,7 @@
     const data = window._ceosvgPrac10LiveDataV1125;
     if (!data || !data.centres || !data.centres.length) return showPortalAlertToastV1131("தரவு இல்லை.");
     recomputePrac10TotalsV1125(data);
-    const area = document.getElementById("printArea");
+    const area = document.getElementById("printReportArea") || document.getElementById("printArea");
     if (!area) return;
     const rowsHtml = data.centres.map((c, i) => {
       const att = (c.schools || []).slice(1).map(s => `[U.${esc25(s.uNo || "-")}] ${esc25(s.nameTa || s.schoolName)} (${s.liveCount || 0})`).join("<br>");
@@ -6430,13 +6430,34 @@
       });
 
       if (!centres.length) throw new Error("PDF-இல் 12th தேர்வு மையம் (208xxx) அல்லது DGE பள்ளி எண் கண்டறியப்படவில்லை.");
-      window._ceosvgDcs12DraftV1122 = {
+      let totalAtt = 0, matchedAtt = 0, totalCand = 0;
+      const unmatchedList = [];
+      centres.forEach(c => {
+        let cTot = 0;
+        (c.schools || []).forEach(sc => {
+          totalAtt++;
+          if (sc.matched) matchedAtt++;
+          else unmatchedList.push({ dgeCode: sc.dgeCode || "", schoolName: sc.nameTa || "", centreCode: c.centreCode || "" });
+          cTot += Number(sc.liveCount || sc.count || 0);
+        });
+        c.totalCandidates = cTot;
+        totalCand += cTot;
+      });
+      const parsedOcrDraftV1154 = {
         sourceFile: file.name,
         uploadedAt: new Date().toISOString(),
-        centres
+        centres,
+        stats: {
+          totalCentres: centres.length,
+          totalAttached: totalAtt,
+          matchedAttached: matchedAtt,
+          unmatchedAttached: totalAtt - matchedAtt,
+          totalCandidates: totalCand,
+          unmatchedList
+        }
       };
-      const totalAtt = centres.reduce((a, c) => a + (c.schools || []).length, 0);
-      const matchedAtt = centres.reduce((a, c) => a + (c.schools || []).filter(s => s.matched).length, 0);
+      window._ceosvgDcs12ParsedDraftV1122 = parsedOcrDraftV1154;
+      window._ceosvgDcs12DraftV1122 = parsedOcrDraftV1154;
       setF(`✅ ${ocrRes.numPages} பக்கங்களும் படிக்கப்பட்டன — ${centres.length} மையங்கள், ${matchedAtt}/${totalAtt} பள்ளிகள் பொருந்தின!`);
       if (prev) {
         prev.innerHTML = `<div style="background:#f0fdf4;border:1.5px solid #22c55e;border-radius:10px;padding:12px;text-align:left;font-size:0.82rem;color:#14532d;font-weight:800;">
@@ -6752,10 +6773,13 @@
       { key: "2027_SPECIAL_MODEL", shortName: "8. சிறப்பு மாதிரித்தேர்வு (Special Model)" }
     ];
     try {
-      if (typeof ORDERED_EXAM_TERM_KEYS !== "undefined" && Array.isArray(ORDERED_EXAM_TERM_KEYS) && typeof EXAM_TERM_META_MAP !== "undefined") {
+      const _termsMetaV1154 = (typeof EXAM_RESULT_TERMS_META !== "undefined" && EXAM_RESULT_TERMS_META)
+        ? EXAM_RESULT_TERMS_META
+        : ((typeof EXAM_TERM_META_MAP !== "undefined" && EXAM_TERM_META_MAP) ? EXAM_TERM_META_MAP : null);
+      if (typeof ORDERED_EXAM_TERM_KEYS !== "undefined" && Array.isArray(ORDERED_EXAM_TERM_KEYS) && _termsMetaV1154) {
         return ORDERED_EXAM_TERM_KEYS.map(k => ({
           key: k,
-          shortName: (EXAM_TERM_META_MAP[k] && EXAM_TERM_META_MAP[k].shortName) || k
+          shortName: (_termsMetaV1154[k] && _termsMetaV1154[k].shortName) || k
         }));
       }
     } catch (e) {}
@@ -7437,8 +7461,8 @@
 
     return {
       uNo: normUNoF42(rec.uNo || (fallbackSchool && fallbackSchool.uNo) || ""),
-      udise: normUdiseF42(rec.udise || (fallbackSchool && fallbackSchool.udise) || ""),
-      schoolName: String(rec.schoolName || (fallbackSchool && (fallbackSchool.nameTa || fallbackSchool.name)) || "").trim(),
+      udise: normUdiseF42(rec.udise || (fallbackSchool && (fallbackSchool.udiseNo || fallbackSchool.udise)) || ""),
+      schoolName: String(rec.schoolName || (fallbackSchool && (fallbackSchool.nameTa || fallbackSchool.nameEn || fallbackSchool.name)) || "").trim(),
       block: String(rec.block || (fallbackSchool && fallbackSchool.block) || "").trim(),
       locationType: String(rec.locationType || "").trim(),
       schoolGenderType: String(rec.schoolGenderType || "").trim(),
@@ -7745,7 +7769,7 @@
       const byUdise = {};
       const byUNo = {};
       msList.forEach(s => {
-        const ud = normUdiseF42(s.udise);
+        const ud = normUdiseF42(s.udiseNo || s.udise);
         const un = normUNoF42(s.uNo);
         if (ud) byUdise[ud] = s;
         if (un) byUNo[un] = s;
@@ -7768,8 +7792,8 @@
           const u = normUNoF42(s.uNo);
           const cur = mergedByUNo[u] || {
             uNo: u,
-            udise: normUdiseF42(s.udise),
-            schoolName: s.nameTa || s.name || row.schoolName || "",
+            udise: normUdiseF42(s.udiseNo || s.udise),
+            schoolName: s.nameTa || s.nameEn || s.name || row.schoolName || "",
             block: s.block || row.block || "",
             locationType: "",
             schoolGenderType: "",
@@ -8117,8 +8141,8 @@
 
     const rec = normalizeFacilityRecordF42({
       uNo,
-      udise: normUdiseF42(s.udise),
-      schoolName: s.nameTa || s.name || "",
+      udise: normUdiseF42(s.udiseNo || s.udise),
+      schoolName: s.nameTa || s.nameEn || s.name || "",
       block: s.block || "",
       locationType: (document.getElementById("schFacLocTypeV1142") || {}).value || "",
       schoolGenderType: (document.getElementById("schFacGenderTypeV1142") || {}).value || "",
@@ -8809,7 +8833,7 @@
 
   window.printAdminUnmappedAuditReportV1130 = function() {
     const list = window._ceosvgLastUnmappedFilteredV1130 || [];
-    const area = document.getElementById("printArea");
+    const area = document.getElementById("printReportArea") || document.getElementById("printArea");
     if (!area) return;
     if (!list.length) return alert("அச்சிடப் பள்ளிகள் இல்லை.");
     const rowsHtml = list.map((r, i) => `<tr>

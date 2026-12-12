@@ -17440,7 +17440,7 @@ const b = r.block || "மற்றவை";
 if (!blockMap[b]) {
 blockMap[b] = {
 block: b, totalSchools: 0, needSchools: 0,
-availableClassrooms: 0, classrooms: 0, sciLab: 0, boysToilet: 0, girlsToilet: 0,
+availableClassrooms: 0, classrooms: 0, sciLabHs: 0, sciLabHss: 0, sciLab: 0, boysToilet: 0, girlsToilet: 0,
 waterSchools: 0, waterBorewell: 0, waterRo: 0, waterOthers: 0, compoundWall: 0, desks: 0, smartBoard: 0, cctvCamera: 0, teachers: 0
 };
 }
@@ -17991,6 +17991,8 @@ return String(val)
 .replace(/</g, "&lt;")
 .replace(/>/g, "&gt;");
 }
+function escHtml(val) { return escapeHtmlAttr(val); }
+if (typeof window !== "undefined") window.escHtml = escHtml;
 function buildSelectOptionsWithCurrent(itemsList, currentVal, placeholderText, strictOnly) {
 const cur = String(currentVal || "").trim();
 const curNorm = cur.replace(/\s+/g, " ").toLowerCase();
@@ -19840,7 +19842,7 @@ if (["hmName", "hmNameTa", "hmMobile", "gmail", "schoolNameTa", "schoolAddress",
     if (field === "schoolAddress") target.address = ebs.f1.schoolAddress;
     if (field === "landline") target.landline = ebs.f1.landline;
     if (field === "schoolNameWithPincode") {
-      const pm = String(ebs.f1.schoolNameWithPincode || "").match(/(6\d{5})/);
+      const pm = String(ebs.f1.schoolNameWithPincode || "").match(/\b(6\d{5})\b/);
       if (pm) target.pincode = pm[1];
     }
   };
@@ -28411,11 +28413,11 @@ function normalizeStudentNamesTaEn(st) {
   const rawName = String(st.name !== undefined ? st.name : "").trim();
 
   if ((!ta || !en) && rawName) {
-    const m = rawName.match(/^(.+?)\\s*\\(([A-Za-z0-9\\s.\\-]+)\\)$/);
+    const m = rawName.match(/^(.+?)\s*\(([A-Za-z0-9\s.\-]+)\)$/);
     if (m) {
       if (!ta) ta = m[1].trim();
       if (!en) en = m[2].trim();
-    } else if (/[\\u0B80-\\u0BFF]/.test(rawName)) {
+    } else if (/[\u0B80-\u0BFF]/.test(rawName)) {
       if (!ta) ta = rawName;
     } else {
       if (!en) en = rawName;
@@ -29295,7 +29297,7 @@ function computeSchool12thResultAnalysis(uNo, termKey) {
         gStat.failed++;
         gStat.appeared++;
         if (cStat) cStat.ab++;
-        failedSubs.push({ key: sk, labelTa: s.labelTa, labelEn: s.labelEn, mark: "AB" });
+        failedSubs.push({ key: sk, labelTa: (meta && meta.labelTa) || sk, labelEn: (meta && meta.labelEn) || sk, mark: "AB" });
         return;
       }
       let numMark = Math.max(0, Math.min(100, Math.round(Number(rawVal))));
@@ -38029,13 +38031,14 @@ async function syncAllMidTermResultsToGoogleSheet() {
       try {
         const c10 = computeSchoolExamResultAnalysis(uNo, termKey, "10");
         if (c10 && c10.rec && (c10.totalStudents > 0 || (Array.isArray(c10.evaluatedStudents) && c10.evaluatedStudents.length > 0))) {
+          const _cntVal10 = v => (v && typeof v === "object") ? Number(v.t || 0) : Number(v || 0);
           const tot = Number(c10.totalStudents || (c10.evaluatedStudents || []).length || 0);
-          const app = Number(c10.appeared || 0);
-          const pas = Number(c10.passed || 0);
+          const app = _cntVal10(c10.appeared);
+          const pas = _cntVal10(c10.passed);
           const abs = Math.max(0, tot - app);
           const fai = Math.max(0, app - pas);
           const pct = app > 0 ? Number(((pas / app) * 100).toFixed(2)) : 0;
-          const locked = Boolean(c10.rec && c10.rec.submitted && !c10.rec.unlocked);
+          const locked = Boolean(c10.rec && (c10.rec.isSubmitted || c10.rec.submitted) && !c10.rec.unlocked);
           rows10.push([uNo, s.udiseNo || "", s.nameEn || s.nameTa || "", s.block || "", s.mgmt1 || "", "10", termKey, tot, app, abs, pas, fai, pct, locked ? "SUBMITTED" : "DRAFT", nowStr]);
         }
       } catch (_e10) {}
@@ -38045,13 +38048,14 @@ async function syncAllMidTermResultsToGoogleSheet() {
       try {
         const c12 = computeSchool12thResultAnalysis(uNo, termKey);
         if (c12 && c12.rec && (c12.totalStudents > 0 || (Array.isArray(c12.evaluatedStudents) && c12.evaluatedStudents.length > 0))) {
+          const _cntVal12 = v => (v && typeof v === "object") ? Number(v.t || 0) : Number(v || 0);
           const tot = Number(c12.totalStudents || (c12.evaluatedStudents || []).length || 0);
-          const app = Number(c12.appeared || 0);
-          const pas = Number(c12.passed || 0);
+          const app = _cntVal12(c12.appeared);
+          const pas = _cntVal12(c12.passed);
           const abs = Math.max(0, tot - app);
           const fai = Math.max(0, app - pas);
           const pct = app > 0 ? Number(((pas / app) * 100).toFixed(2)) : 0;
-          const locked = Boolean(c12.rec && c12.rec.submitted && !c12.rec.unlocked);
+          const locked = Boolean(c12.rec && (c12.rec.isSubmitted || c12.rec.submitted) && !c12.rec.unlocked);
           rows12.push([uNo, s.udiseNo || "", s.nameEn || s.nameTa || "", s.block || "", s.mgmt1 || "", "12", termKey, tot, app, abs, pas, fai, pct, locked ? "SUBMITTED" : "DRAFT", nowStr]);
         }
       } catch (_e12) {}

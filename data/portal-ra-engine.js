@@ -38,7 +38,7 @@
         if (u) return u.replace(/\/+$/, "");
       }
     } catch (e) {}
-    return "https://ceosvg-live-default-rtdb.asia-southeast1.firebasedatabase.app";
+    return "https://ceosvg-school-portal-default-rtdb.asia-southeast1.firebasedatabase.app";
   }
 
   function getNativeFetchForCtV962() {
@@ -610,15 +610,26 @@
         return;
       }
 
+      const _ctAssignsV1154 = Array.isArray(authRec.assignments) && authRec.assignments.length > 0 ? authRec.assignments : [primaryAssign];
+      const _ctStdV1154 = String(primaryAssign.std || "10");
+      const _ctSecV1154 = String(primaryAssign.secId || "A");
+      const _allowedSecsV1154 = Array.from(new Set(
+        _ctAssignsV1154
+          .filter(a => a && String(a.std || _ctStdV1154) === _ctStdV1154)
+          .map(a => String(a.secId || a.sectionId || "").trim())
+          .filter(Boolean)
+      ));
+      if (_ctSecV1154 && !_allowedSecsV1154.includes(_ctSecV1154)) _allowedSecsV1154.push(_ctSecV1154);
       const ctSession = {
         emisId: emisId,
         nameTa: authRec.nameTa || authRec.nameEn || emisId,
         nameEn: authRec.nameEn || "",
         desig: authRec.desig || "",
         uNo: String(primaryAssign.uNo),
-        std: String(primaryAssign.std || "10"),
-        secId: String(primaryAssign.secId || "A"),
-        assignments: Array.isArray(authRec.assignments) ? authRec.assignments : [primaryAssign]
+        std: _ctStdV1154,
+        secId: _ctSecV1154,
+        assignments: _ctAssignsV1154,
+        allowedSecIds: _allowedSecsV1154
       };
       window.activeClassTeacherSession = ctSession;
       try { sessionStorage.setItem(CT_SESSION_KEY, JSON.stringify(ctSession)); } catch (e) {}
@@ -668,6 +679,16 @@
 
   window.enterClassTeacherRestrictedWorkspace = function(ct) {
     if (!ct) return;
+    const _stdCur = String(ct.std || "10");
+    const _secCur = String(ct.secId || "A").trim();
+    const _derivedAllowed = Array.from(new Set(
+      (Array.isArray(ct.assignments) ? ct.assignments : [])
+        .filter(a => a && String(a.std || _stdCur) === _stdCur)
+        .map(a => String(a.secId || a.sectionId || "").trim())
+        .filter(Boolean)
+    ));
+    if (_secCur && !_derivedAllowed.includes(_secCur)) _derivedAllowed.push(_secCur);
+    ct.allowedSecIds = _derivedAllowed;
     window.activeClassTeacherSession = ct;
     document.body.classList.add("class-teacher-mode");
 
@@ -751,6 +772,14 @@
     if (!target) return;
     ct.std = String(target.std);
     ct.secId = String(target.secId);
+    const _swAllowed = Array.from(new Set(
+      ct.assignments
+        .filter(a => a && String(a.std) === ct.std)
+        .map(a => String(a.secId || a.sectionId || "").trim())
+        .filter(Boolean)
+    ));
+    if (ct.secId && !_swAllowed.includes(ct.secId)) _swAllowed.push(ct.secId);
+    ct.allowedSecIds = _swAllowed;
     try { sessionStorage.setItem(CT_SESSION_KEY, JSON.stringify(ct)); } catch (e) {}
     window.enterClassTeacherRestrictedWorkspace(ct);
   };
@@ -1008,8 +1037,16 @@
 
     // Respect Class Teacher section scope automatically
     let allowedSecs = null;
-    if (window.activeClassTeacherSession && Array.isArray(window.activeClassTeacherSession.allowedSecIds) && window.activeClassTeacherSession.allowedSecIds.length > 0) {
-      allowedSecs = new Set(window.activeClassTeacherSession.allowedSecIds.map(x => String(x).trim().toUpperCase()));
+    if (window.activeClassTeacherSession) {
+      const _ctS = window.activeClassTeacherSession;
+      const _rawAllowed = (Array.isArray(_ctS.allowedSecIds) && _ctS.allowedSecIds.length > 0)
+        ? _ctS.allowedSecIds
+        : ((Array.isArray(_ctS.assignments) && _ctS.assignments.length > 0)
+            ? _ctS.assignments.filter(a => a && String(a.std || _ctS.std) === String(_ctS.std || "10")).map(a => a.secId || a.sectionId).filter(Boolean)
+            : (_ctS.secId ? [_ctS.secId] : []));
+      if (_rawAllowed.length > 0) {
+        allowedSecs = new Set(_rawAllowed.map(x => String(x).trim().toUpperCase()));
+      }
     }
 
     const failedList = [];
@@ -1176,9 +1213,18 @@
     _lastFailedReportCalc = calc;
 
     const secs = Array.isArray(calc.rec && calc.rec.sections) ? calc.rec.sections : [];
-    const allowedSecs = (window.activeClassTeacherSession && Array.isArray(window.activeClassTeacherSession.allowedSecIds))
-      ? new Set(window.activeClassTeacherSession.allowedSecIds.map(x => String(x).trim().toUpperCase()))
-      : null;
+    let allowedSecs = null;
+    if (window.activeClassTeacherSession) {
+      const _ctP = window.activeClassTeacherSession;
+      const _rawAllowedP = (Array.isArray(_ctP.allowedSecIds) && _ctP.allowedSecIds.length > 0)
+        ? _ctP.allowedSecIds
+        : ((Array.isArray(_ctP.assignments) && _ctP.assignments.length > 0)
+            ? _ctP.assignments.filter(a => a && String(a.std || _ctP.std) === String(_ctP.std || "10")).map(a => a.secId || a.sectionId).filter(Boolean)
+            : (_ctP.secId ? [_ctP.secId] : []));
+      if (_rawAllowedP.length > 0) {
+        allowedSecs = new Set(_rawAllowedP.map(x => String(x).trim().toUpperCase()));
+      }
+    }
     const visibleSecs = allowedSecs ? secs.filter(s => s && allowedSecs.has(String(s.secId || "").toUpperCase())) : secs;
     if (_failedListSecFilter !== "ALL" && !visibleSecs.some(s => String(s.secId) === String(_failedListSecFilter))) {
       _failedListSecFilter = "ALL";
@@ -3475,8 +3521,8 @@ window.copyEbsLockServiceCodeGsPatchV994 = function() {
     if (!sec || typeof sec !== "object") return "";
     const dg = String(sec.dgeGroup || "").trim();
     const hay = [sec.groupCode, sec.secName, sec.groupName, sec.groupLabel, sec.label, sec.secId].map(x => String(x || "")).join(" ").toUpperCase();
-    if (dg === "2973" || hay.includes("ELECTRONIC") || /ELX/.test(hay)) return "2973";
-    if (dg === "2972" || hay.includes("ELECTRICAL") || hay.includes("ELECTIRCAL") || /ELEC/.test(hay)) return "2972";
+    if (dg === "2973" || hay.includes("ELECTRONIC") || /\bELX\b/.test(hay)) return "2973";
+    if (dg === "2972" || hay.includes("ELECTRICAL") || hay.includes("ELECTIRCAL") || /\bELEC\b/.test(hay)) return "2972";
     if (dg === "2980" || hay.includes("AGRI")) return "2980";
     // Fallback: if section subjects are [MAT, OTH1, OTH2, ES] (Vocational Electrical/Electronics signature)
     const gs = Array.isArray(sec.groupSubjects) ? sec.groupSubjects : [];
