@@ -8473,7 +8473,54 @@ const hiddenInput = document.getElementById("cirTargetPane");
 if (hiddenInput) {
 hiddenInput.value = cfg.isAll ? "ALL" : [...cfg.targetGroups, ...cfg.targetBlocks.map(b => "B:" + b), ...cfg.targetUNos.map(u => "U:" + u)].join(",");
 }
-return { cfg, matched, summaryText };
+const validEmails = Array.from(new Set(matched.map(s => getSchoolRegisteredEmailAddress(s)).filter(Boolean).map(e => e.toLowerCase())));
+if (typeof window !== "undefined") window._cirMatchedValidEmailsV1155 = validEmails;
+const statsEl = document.getElementById("cirBulkEmailStatsPane");
+if (statsEl) {
+  const bSize = Math.max(5, Number(document.getElementById("cirBulkBatchSizePane")?.value || 25));
+  const totalBatches = validEmails.length > 0 ? Math.ceil(validEmails.length / bSize) : 0;
+  statsEl.innerHTML = `📨 Bulk Email தயார்: <strong>${validEmails.length}</strong> / ${matched.length} பள்ளிகள் (<strong>${totalBatches}</strong> தொகுப்புகள் • ${bSize}/Batch)`;
+}
+return { cfg, matched, summaryText, validEmails };
+}
+function copyCircularTargetEmails() {
+  const res = updateCirTargetSelectionSummary();
+  const emails = res.validEmails || [];
+  if (!emails.length) {
+    if (typeof showToast === "function") showToast("⚠️ தேர்ந்தெடுக்கப்பட்ட பள்ளிகளில் செல்லுபடியாகும் மின்னஞ்சல் இல்லை.", "#dc2626");
+    return;
+  }
+  const text = emails.join(", ");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => {
+      if (typeof showToast === "function") showToast(`📋 ${emails.length} பள்ளிகளின் மின்னஞ்சல்கள் நகலெடுக்கப்பட்டன!`, "#15803d");
+    }).catch(() => { prompt("மின்னஞ்சல் பட்டியல் (Copy):", text); });
+  } else {
+    prompt("மின்னஞ்சல் பட்டியல் (Copy):", text);
+  }
+}
+function openCircularGmailBcc() {
+  const res = updateCirTargetSelectionSummary();
+  const emails = res.validEmails || [];
+  if (!emails.length) {
+    if (typeof showToast === "function") showToast("⚠️ தேர்ந்தெடுக்கப்பட்ட பள்ளிகளில் செல்லுபடியாகும் மின்னஞ்சல் இல்லை.", "#dc2626");
+    return;
+  }
+  const head = String(document.getElementById("cirHeadlinePane")?.value || "CEO Sivagangai Circular").trim();
+  const desc = String(document.getElementById("cirDescPane")?.value || "").trim();
+  const link = String(document.getElementById("cirLinkPane")?.value || "").trim();
+  const bodyLines = [desc];
+  if (link) bodyLines.push("", "இணைப்பு: " + link);
+  if (Array.isArray(_uploadedCircularAttachments) && _uploadedCircularAttachments.length > 0) {
+    bodyLines.push("", "இணைக்கப்பட்ட கோப்புகள்:");
+    _uploadedCircularAttachments.forEach(a => bodyLines.push(`- ${a.name || "Attachment"}: ${a.url || ""}`));
+  }
+  const bccChunk = emails.slice(0, 80).join(",");
+  const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&bcc=${encodeURIComponent(bccChunk)}&su=${encodeURIComponent(head)}&body=${encodeURIComponent(bodyLines.join("\n"))}`;
+  window.open(gmailUrl, "_blank", "noopener");
+  if (emails.length > 80 && typeof showToast === "function") {
+    showToast(`ℹ️ Gmail URL வரம்பு காரணமாக முதல் 80 மின்னஞ்சல்கள் இணைக்கப்பட்டுள்ளன. அனைத்திற்கும் 'Publish Circular' Bulk Email பயன்படுத்தவும்.`, "#1d4ed8", true);
+  }
 }
 function onCircularAttachmentFilesSelected(fileInput) {
 const files = fileInput && fileInput.files ? Array.from(fileInput.files) : [];
@@ -8634,18 +8681,66 @@ createdAt: new Date().toLocaleString("en-IN")
 districtCirculars.unshift(cir);
 safeSetStorage("CEOSVG_CIRCULARS", districtCirculars);
 let emailNoticeText = "";
+const progEl = document.getElementById("cirBulkEmailProgressPane");
 if (sendEmail && matched.length > 0) {
-const recipientEmails = matched.map(s => getSchoolRegisteredEmailAddress(s)).filter(Boolean);
-if (recipientEmails.length > 0) {
-emailNoticeText = ` மற்றும் ${recipientEmails.length} பள்ளிகளின் மின்னஞ்சலுக்கு (Email)`;
-if (typeof sendToAppsScript === "function") {
-sendToAppsScript({
-action: "send_circular_emails",
-circular: cir,
-recipients: recipientEmails
-}).catch(() => {});
-}
-}
+  const recipientEmails = Array.from(new Set(matched.map(s => getSchoolRegisteredEmailAddress(s)).filter(Boolean).map(e => e.toLowerCase())));
+  if (recipientEmails.length > 0 && typeof sendToAppsScript === "function") {
+    const batchSize = Math.max(5, Math.min(50, Number(document.getElementById("cirBulkBatchSizePane")?.value || 25)));
+    const totalBatches = Math.ceil(recipientEmails.length / batchSize);
+    let sentCount = 0;
+    let failedBatches = 0;
+    if (progEl) {
+      progEl.style.display = "block";
+      progEl.style.background = "#eff6ff";
+      progEl.style.borderColor = "#93c5fd";
+      progEl.style.color = "#1e3a8a";
+    }
+    for (let b = 0; b < totalBatches; b++) {
+      const chunk = recipientEmails.slice(b * batchSize, (b + 1) * batchSize);
+      const pctDone = Math.round(((b) / totalBatches) * 100);
+      if (submitBtn) submitBtn.textContent = `📧 Bulk Email தொகுப்பு ${b + 1}/${totalBatches} (${sentCount}/${recipientEmails.length})...`;
+      if (progEl) {
+        progEl.innerHTML = `
+          <div>📡 Bulk Email தொகுப்பு <strong>${b + 1} / ${totalBatches}</strong> (${chunk.length} பள்ளிகள்) அனுப்பப்படுகிறது... (${sentCount}/${recipientEmails.length})</div>
+          <div style="margin-top:6px; height:7px; background:#dbeafe; border-radius:999px; overflow:hidden;">
+            <div style="height:100%; width:${pctDone}%; background:#2563eb; transition:width 0.25s;"></div>
+          </div>`;
+      }
+      try {
+        await sendToAppsScript({
+          action: "send_circular_emails",
+          circular: cir,
+          recipients: chunk,
+          batchIndex: b + 1,
+          totalBatches: totalBatches
+        });
+        sentCount += chunk.length;
+      } catch (_bulkErr) {
+        failedBatches++;
+      }
+      if (b < totalBatches - 1) await new Promise(r => setTimeout(r, 700));
+    }
+    cir.emailRecipientCount = recipientEmails.length;
+    cir.emailSentCount = sentCount;
+    cir.emailFailedBatches = failedBatches;
+    safeSetStorage("CEOSVG_CIRCULARS", districtCirculars);
+    if (progEl) {
+      if (failedBatches === 0) {
+        progEl.style.background = "#f0fdf4";
+        progEl.style.borderColor = "#86efac";
+        progEl.style.color = "#15803d";
+        progEl.innerHTML = `✅ Bulk Email நிறைவு: <strong>${sentCount}</strong> பள்ளிகளின் மின்னஞ்சல்களுக்கு (${totalBatches} தொகுப்புகள்) வெற்றிகரமாக அனுப்பப்பட்டது!`;
+      } else {
+        progEl.style.background = "#fffbeb";
+        progEl.style.borderColor = "#fcd34d";
+        progEl.style.color = "#92400e";
+        progEl.innerHTML = `⚠️ Bulk Email பகுதி நிறைவு: <strong>${sentCount} / ${recipientEmails.length}</strong> அனுப்பப்பட்டது (${failedBatches} தொகுப்பு தோல்வி).`;
+      }
+    }
+    emailNoticeText = ` மற்றும் ${sentCount}/${recipientEmails.length} பள்ளிகளின் மின்னஞ்சலுக்கு (Bulk Email)`;
+  }
+} else if (progEl) {
+  progEl.style.display = "none";
 }
 if (catEl) catEl.value = "";
 if (headEl) headEl.value = "";

@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="ta">
 <head>
-<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v11.55)</title>
+<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v11.56)</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <script>
 // === CEOSVG v11.49: Auto-Detect Newer Live index.html & Bypass Stale Browser Cache ===
 (function(){
-  var CUR_VER = "v11.55";
+  var CUR_VER = "v11.56";
   window.CEOSVG_PORTAL_VERSION = CUR_VER;
   try {
     if (location.protocol.indexOf("http") !== 0) return;
@@ -357,7 +357,7 @@ body.disvg-officer-mode #admRaMigrateSplitBtnV1029,
 body.disvg-officer-mode #admRaRestoreJsonBtn {
   display: none !important;
 }
-/* === CEOSVG v11.55: HIDE EBS & RESULT ANALYSIS FOR NON-STATE-BOARD SCHOOLS (4CG KV, 5IC ICSE, 6CB CBSE) === */
+/* === CEOSVG v11.56: HIDE EBS & RESULT ANALYSIS FOR NON-STATE-BOARD SCHOOLS (4CG KV, 5IC ICSE, 6CB CBSE) === */
 body.non-state-board-school #schTabBtnMidTerm,
 body.non-state-board-school #schDashEbsNotificationStrip,
 body.non-state-board-school #schPaneMidTerm,
@@ -915,7 +915,7 @@ document.addEventListener("click", function(ev) {
 </div>
 <!-- 1A. UNIFIED SIGN-IN FORM (BOTH SCHOOL & ADMIN IN ONE WINDOW) -->
 <div id="authPaneSchoolLogin">
-<h2 class="signin-right-title" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>Sign in</span><span id="portalVersionLoginBadge" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; font-size:0.72rem; font-weight:900; padding:2px 9px; border-radius:999px;">பதிப்பு v11.55</span></h2>
+<h2 class="signin-right-title" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>Sign in</span><span id="portalVersionLoginBadge" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; font-size:0.72rem; font-weight:900; padding:2px 9px; border-radius:999px;">பதிப்பு v11.56</span></h2>
 <form action="javascript:void(0);" onsubmit="handleSchoolLoginSubmit(event); return false;">
 <!-- User Name Input (School U.NO / UDISE / Admin ID) -->
 <div class="modern-input-box">
@@ -4141,12 +4141,31 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 <label for="cirLinkPane" class="form-label">கூடுதல் இணைப்பு முகவரி (Optional External / Google Form Link)</label>
 <input type="url" id="cirLinkPane" class="form-control" placeholder="https://docs.google.com/...">
 </div>
-<!-- Email Dispatch Option -->
-<div style="background:#eff6ff; border:1.5px solid #93c5fd; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
-<label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer; font-size:0.81rem; font-weight:800; color:#1e3a8a; line-height:1.45; margin:0;">
-<input type="checkbox" id="cirSendEmailCheckboxPane" checked style="width:17px; height:17px; margin-top:2px; accent-color:#2563eb; cursor:pointer; flex-shrink:0;">
-<span>📧 பள்ளி இணைய முகப்புடன் (Dashboard Notification) சேர்த்து, சம்பந்தப்பட்ட பள்ளிகளின் பதிவு செய்யப்பட்ட மின்னஞ்சலுக்கும் (Email) இந்த அறிவிப்பை அனுப்புக</span>
+<!-- Bulk Email Dispatch Option (Batched Apps Script + Live Progress) -->
+<div style="background:#eff6ff; border:1.5px solid #93c5fd; border-radius:10px; padding:11px 13px; margin-bottom:12px;">
+<label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer; font-size:0.82rem; font-weight:800; color:#1e3a8a; line-height:1.45; margin:0;">
+<input type="checkbox" id="cirSendEmailCheckboxPane" checked onchange="const box=document.getElementById('cirBulkEmailControlsPane'); if(box) box.style.display=this.checked?'block':'none';" style="width:17px; height:17px; margin-top:2px; accent-color:#2563eb; cursor:pointer; flex-shrink:0;">
+<span>📧 பள்ளி இணைய முகப்புடன் (Dashboard Notification) சேர்த்து, சம்பந்தப்பட்ட பள்ளிகளின் பதிவு செய்யப்பட்ட மின்னஞ்சலுக்கும் (<strong>Bulk Email</strong>) இந்த அறிவிப்பை அனுப்புக</span>
 </label>
+<div id="cirBulkEmailControlsPane" style="margin-top:9px; padding-top:8px; border-top:1px dashed #93c5fd;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+    <div id="cirBulkEmailStatsPane" style="font-size:0.76rem; font-weight:800; color:#1d4ed8;">
+      📨 தேர்ந்தெடுக்கப்பட்ட பள்ளிகளின் மின்னஞ்சல் எண்ணிக்கை கணக்கிடப்படுகிறது...
+    </div>
+    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+      <label for="cirBulkBatchSizePane" style="font-size:0.73rem; font-weight:800; color:#334155; margin:0;">தொகுப்பு (Batch):</label>
+      <select id="cirBulkBatchSizePane" onchange="if(typeof updateCirTargetSelectionSummary==='function') updateCirTargetSelectionSummary();" style="padding:3px 7px; border:1px solid #93c5fd; border-radius:6px; font-size:0.74rem; font-weight:800; background:#ffffff; color:#0f294a;">
+        <option value="20">20 / Batch</option>
+        <option value="25" selected>25 / Batch</option>
+        <option value="30">30 / Batch</option>
+        <option value="40">40 / Batch</option>
+      </select>
+      <button type="button" onclick="if(typeof copyCircularTargetEmails==='function') copyCircularTargetEmails();" style="cursor:pointer; padding:4px 9px; border-radius:6px; border:1px solid #93c5fd; background:#ffffff; color:#1e40af; font-size:0.73rem; font-weight:800;">📋 Copy Emails</button>
+      <button type="button" onclick="if(typeof openCircularGmailBcc==='function') openCircularGmailBcc();" style="cursor:pointer; padding:4px 9px; border-radius:6px; border:1px solid #6ee7b7; background:#ecfdf5; color:#065f46; font-size:0.73rem; font-weight:800;">✉️ Gmail BCC</button>
+    </div>
+  </div>
+  <div id="cirBulkEmailProgressPane" style="display:none; margin-top:9px; padding:8px 10px; border-radius:7px; background:#ffffff; border:1.5px solid #93c5fd; font-size:0.77rem; font-weight:800; color:#1e3a8a;"></div>
+</div>
 </div>
 <button type="submit" id="cirSubmitBtnPane" class="btn btn-primary btn-block" style="background:#dc2626; border-color:#dc2626; font-weight:900;">
 📢 பள்ளிகளுக்குச் சுற்றறிக்கை &amp; அறிவிப்பு அனுப்பு (Publish Circular)
@@ -7401,7 +7420,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
 தமிழ்நாடு பள்ளிக் கல்வித்துறை | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை மாவட்டம் - 630562 | <a href="tel:04575240408" style="color:#0284c7; text-decoration:none;">☎️ 04575-240408</a>
 </p>
 <p style="font-size:0.8rem; color:#64748b;">
-© 2026 Chief Educational Office, Sivagangai (<strong>portal.ceosvg.in</strong>) &bull; பதிப்பு (Version): <strong>v11.55</strong>
+© 2026 Chief Educational Office, Sivagangai (<strong>portal.ceosvg.in</strong>) &bull; பதிப்பு (Version): <strong>v11.56</strong>
 </p>
 </footer>
 </div>
@@ -8418,7 +8437,7 @@ if (typeof EMIS_STUDENT_DATA === "undefined" || !EMIS_STUDENT_DATA) {
 }
 </script>
 <script>
-// === CEOSVG v11.55: Global Compatibility Helper for showPortalAlertToastV1131 ===
+// === CEOSVG v11.56: Global Compatibility Helper for showPortalAlertToastV1131 ===
 if (typeof window.showPortalAlertToastV1131 !== "function") {
   window.showPortalAlertToastV1131 = function(message, typeOrColor) {
     var colorMap = {
@@ -8449,7 +8468,7 @@ if (typeof window.showPortalAlertToastV1131 !== "function") {
   };
 }
 </script>
-<script src="data/portal-core.js?v=11.55"></script>
+<script src="data/portal-core.js?v=11.56"></script>
 
 <!-- HM FINAL DECLARATION LOCK MODAL -->
 <div id="ebsHmFinalLockModal" class="modal-backdrop">
@@ -9632,7 +9651,7 @@ label[for] { cursor: pointer; }
 
 
 <!-- v11.49: Modular External JS Architecture (81% Smaller index.html) -->
-<script src="data/portal-cloud-ui.js?v=11.55"></script>
+<script src="data/portal-cloud-ui.js?v=11.56"></script>
 <script>
 /* ============================================================================
  * CEOSVG v11.47: ON-DEMAND LAZY LOADER FOR POST-LOGIN MODULES
@@ -9643,8 +9662,8 @@ label[for] { cursor: pointer; }
   if (window.CEOSVG_LAZY_LOADER) return;
 
   const MODULES = {
-    ra: "data/portal-ra-engine.js?v=11.55",
-    infra: "data/portal-infra-modules.js?v=11.55"
+    ra: "data/portal-ra-engine.js?v=11.56",
+    infra: "data/portal-infra-modules.js?v=11.56"
   };
   const loaded = { ra: false, infra: false };
   const loading = { ra: null, infra: null };
