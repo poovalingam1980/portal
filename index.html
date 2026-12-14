@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="ta">
 <head>
-<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v11.57)</title>
+<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v11.58)</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <script>
 // === CEOSVG v11.49: Auto-Detect Newer Live index.html & Bypass Stale Browser Cache ===
 (function(){
-  var CUR_VER = "v11.57";
+  var CUR_VER = "v11.58";
   window.CEOSVG_PORTAL_VERSION = CUR_VER;
   try {
     if (location.protocol.indexOf("http") !== 0) return;
@@ -357,7 +357,7 @@ body.disvg-officer-mode #admRaMigrateSplitBtnV1029,
 body.disvg-officer-mode #admRaRestoreJsonBtn {
   display: none !important;
 }
-/* === CEOSVG v11.57: HIDE EBS & RESULT ANALYSIS FOR NON-STATE-BOARD SCHOOLS (4CG KV, 5IC ICSE, 6CB CBSE) === */
+/* === CEOSVG v11.58: HIDE EBS & RESULT ANALYSIS FOR NON-STATE-BOARD SCHOOLS (4CG KV, 5IC ICSE, 6CB CBSE) === */
 body.non-state-board-school #schTabBtnMidTerm,
 body.non-state-board-school #schDashEbsNotificationStrip,
 body.non-state-board-school #schPaneMidTerm,
@@ -915,7 +915,7 @@ document.addEventListener("click", function(ev) {
 </div>
 <!-- 1A. UNIFIED SIGN-IN FORM (BOTH SCHOOL & ADMIN IN ONE WINDOW) -->
 <div id="authPaneSchoolLogin">
-<h2 class="signin-right-title" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>Sign in</span><span id="portalVersionLoginBadge" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; font-size:0.72rem; font-weight:900; padding:2px 9px; border-radius:999px;">பதிப்பு v11.57</span></h2>
+<h2 class="signin-right-title" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>Sign in</span><span id="portalVersionLoginBadge" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; font-size:0.72rem; font-weight:900; padding:2px 9px; border-radius:999px;">பதிப்பு v11.58</span></h2>
 <form action="javascript:void(0);" onsubmit="handleSchoolLoginSubmit(event); return false;">
 <!-- User Name Input (School U.NO / UDISE / Admin ID) -->
 <div class="modern-input-box">
@@ -4332,12 +4332,27 @@ HSS_GROUP_DETAILS.xlsx அடிப்படையில் 16 அதிகா�
 </div>
 </div>
 <div style="background:#fffbeb; border-left:5px solid #f59e0b; padding:10px 14px; border-radius:8px; margin-bottom:14px; font-size:0.84rem; color:#78350f;">
-🛡️ <strong>மாவட்ட நிர்வாகி ஒப்புதல் விதிமுறை:</strong> பள்ளிகள் தங்களின் ஆசிரியர் &amp; பணியாளர் பதிவேட்டிலிருந்து (Staff Roster) மாறுதல், பணி ஓய்வு அல்லது பிற காரணங்களால் ஒருவரை நீக்கக் கோரிக்கை அனுப்பினால், மாவட்ட நிர்வாகி ஆய்வு செய்து <strong>"✅ ஒப்புதல் அளித்து நீக்கு"</strong> பொத்தானை அழுத்தியவுடன் அப்பணியாளர் பள்ளிப் பட்டியலிலிருந்து நீக்கப்படுவார்.
+🛡️ <strong>மாவட்ட நிர்வாகி ஒப்புதல் விதிமுறை:</strong> பள்ளிகள் தங்களின் ஆசிரியர் &amp; பணியாளர் பதிவேட்டிலிருந்து (Staff Roster) மாறுதல், பணி ஓய்வு அல்லது பிற காரணங்களால் ஒருவரை நீக்கக் கோரிக்கை அனுப்பினால், மாவட்ட நிர்வாகி ஆய்வு செய்து <strong>"✅ ஒப்புதல் அளித்து நீக்கு"</strong> பொத்தானை அழுத்தியவுடன் (அல்லது பல கோரிக்கைகளை டிக் செய்து <strong>"Bulk Approve"</strong> அழுத்தியவுடன்) அப்பணியாளர் பள்ளிப் பட்டியலிலிருந்து நீக்கப்படுவார்.
+</div>
+<div id="admTabDelReqBulkBar" style="display:none; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:#f0fdf4; border:1.5px solid #86efac; border-radius:8px; padding:9px 14px; margin-bottom:12px;">
+  <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:0.84rem; font-weight:800; color:#14532d;">
+    <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; margin:0;">
+      <input type="checkbox" onchange="toggleSelectAllDeleteReqs('tab', this.checked)" style="width:16px; height:16px; accent-color:#15803d; cursor:pointer;">
+      <span>அனைத்து நிலுவைக் கோரிக்கைகளையும் தேர்ந்தெடு (<span id="admTabDelReqPendTotal">0</span>)</span>
+    </label>
+    <span style="background:#dcfce7; color:#166534; border:1px solid #86efac; padding:2px 10px; border-radius:999px; font-size:0.78rem;">
+      தேர்ந்தெடுத்தவை: <strong id="admTabDelReqSelCount">0</strong>
+    </span>
+  </div>
+  <button type="button" id="admTabDelReqBulkApproveBtn" class="btn btn-success btn-sm" disabled onclick="triggerBulkApproveDeleteRequests('tab')" style="background:#15803d; border-color:#166534; color:#fff; font-weight:900; font-size:0.82rem; opacity:0.55;">
+    ✅ தேர்ந்தெடுத்தவற்றுக்கு ஒப்புதல் அளி (Bulk Approve)
+  </button>
 </div>
 <div class="table-wrap">
 <table class="data-table">
 <thead>
 <tr>
+<th style="width:36px; text-align:center;"><input type="checkbox" id="admTabDelReqSelectAll" onchange="toggleSelectAllDeleteReqs('tab', this.checked)" style="width:16px; height:16px; cursor:pointer; accent-color:#22c55e;" title="அனைத்தையும் தேர்ந்தெடு"></th>
 <th>கோரிக்கை எண் &amp; நாள்</th>
 <th>பள்ளி விவரம் (U.NO / UDISE)</th>
 <th>பணி வகை</th>
@@ -7420,7 +7435,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
 தமிழ்நாடு பள்ளிக் கல்வித்துறை | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை மாவட்டம் - 630562 | <a href="tel:04575240408" style="color:#0284c7; text-decoration:none;">☎️ 04575-240408</a>
 </p>
 <p style="font-size:0.8rem; color:#64748b;">
-© 2026 Chief Educational Office, Sivagangai (<strong>portal.ceosvg.in</strong>) &bull; பதிப்பு (Version): <strong>v11.57</strong>
+© 2026 Chief Educational Office, Sivagangai (<strong>portal.ceosvg.in</strong>) &bull; பதிப்பு (Version): <strong>v11.58</strong>
 </p>
 </footer>
 </div>
@@ -8437,7 +8452,7 @@ if (typeof EMIS_STUDENT_DATA === "undefined" || !EMIS_STUDENT_DATA) {
 }
 </script>
 <script>
-// === CEOSVG v11.57: Global Compatibility Helper for showPortalAlertToastV1131 ===
+// === CEOSVG v11.58: Global Compatibility Helper for showPortalAlertToastV1131 ===
 if (typeof window.showPortalAlertToastV1131 !== "function") {
   window.showPortalAlertToastV1131 = function(message, typeOrColor) {
     var colorMap = {
@@ -8468,7 +8483,7 @@ if (typeof window.showPortalAlertToastV1131 !== "function") {
   };
 }
 </script>
-<script src="data/portal-core.js?v=11.57"></script>
+<script src="data/portal-core.js?v=11.58"></script>
 
 <!-- HM FINAL DECLARATION LOCK MODAL -->
 <div id="ebsHmFinalLockModal" class="modal-backdrop">
@@ -9651,7 +9666,7 @@ label[for] { cursor: pointer; }
 
 
 <!-- v11.49: Modular External JS Architecture (81% Smaller index.html) -->
-<script src="data/portal-cloud-ui.js?v=11.57"></script>
+<script src="data/portal-cloud-ui.js?v=11.58"></script>
 <script>
 /* ============================================================================
  * CEOSVG v11.47: ON-DEMAND LAZY LOADER FOR POST-LOGIN MODULES
@@ -9662,8 +9677,8 @@ label[for] { cursor: pointer; }
   if (window.CEOSVG_LAZY_LOADER) return;
 
   const MODULES = {
-    ra: "data/portal-ra-engine.js?v=11.57",
-    infra: "data/portal-infra-modules.js?v=11.57"
+    ra: "data/portal-ra-engine.js?v=11.58",
+    infra: "data/portal-infra-modules.js?v=11.58"
   };
   const loaded = { ra: false, infra: false };
   const loading = { ra: null, infra: null };

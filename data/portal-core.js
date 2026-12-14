@@ -16995,6 +16995,62 @@ function openAdminSampleStaffModal(uNo, formType) {
   }, 180);
 }
 
+// v11.58: Multi-select checkbox & Bulk Approve helpers for EBS F3/F4 Delete & Transfer Requests
+function toggleSelectAllDeleteReqs(scope, isChecked) {
+  const cls = scope === "ebs" ? ".adm-ebs-delreq-chk" : ".adm-tab-delreq-chk";
+  document.querySelectorAll(cls).forEach(cb => {
+    if (!cb.disabled) cb.checked = Boolean(isChecked);
+  });
+  updateBulkDeleteReqSelectionUI(scope);
+}
+
+function getSelectedDeleteReqIds(scope) {
+  const cls = scope === "ebs" ? ".adm-ebs-delreq-chk" : ".adm-tab-delreq-chk";
+  const ids = [];
+  document.querySelectorAll(cls + ":checked").forEach(cb => {
+    const v = String(cb.value || "").trim();
+    if (v && !ids.includes(v)) ids.push(v);
+  });
+  return ids;
+}
+
+function updateBulkDeleteReqSelectionUI(scope) {
+  const cls = scope === "ebs" ? ".adm-ebs-delreq-chk" : ".adm-tab-delreq-chk";
+  const allCbs = Array.from(document.querySelectorAll(cls)).filter(cb => !cb.disabled);
+  const checkedCount = allCbs.filter(cb => cb.checked).length;
+  const masterCb = document.getElementById(scope === "ebs" ? "admEbsDelReqSelectAll" : "admTabDelReqSelectAll");
+  if (masterCb) {
+    masterCb.checked = allCbs.length > 0 && checkedCount === allCbs.length;
+    masterCb.indeterminate = checkedCount > 0 && checkedCount < allCbs.length;
+  }
+  const countEl = document.getElementById(scope === "ebs" ? "admEbsDelReqSelCount" : "admTabDelReqSelCount");
+  if (countEl) countEl.textContent = String(checkedCount);
+  const btn = document.getElementById(scope === "ebs" ? "admEbsDelReqBulkApproveBtn" : "admTabDelReqBulkApproveBtn");
+  if (btn) {
+    btn.disabled = checkedCount === 0;
+    btn.style.opacity = checkedCount === 0 ? "0.55" : "1";
+    btn.textContent = checkedCount > 0
+      ? `✅ தேர்ந்தெடுத்த ${checkedCount} கோரிக்கைகளுக்கு ஒப்புதல் அளி`
+      : `✅ தேர்ந்தெடுத்தவற்றுக்கு ஒப்புதல் அளி (Bulk Approve)`;
+  }
+}
+
+function triggerBulkApproveDeleteRequests(scope) {
+  const ids = getSelectedDeleteReqIds(scope);
+  if (!ids.length) {
+    if (typeof showToast === "function") {
+      showToast("⚠️ ஒப்புதல் அளிக்க குறைந்தது ஒரு நிலுவைக் கோரிக்கையையாவது டிக் (✓) செய்யவும்.", "#f59e0b", true);
+    }
+    return;
+  }
+  if (typeof window.bulkResolveAdminDeleteRequests === "function") {
+    window.bulkResolveAdminDeleteRequests(ids, "APPROVED", scope);
+  } else {
+    if (!confirm(`தேர்ந்தெடுக்கப்பட்ட ${ids.length} நீக்க / மாறுதல் கோரிக்கைகளுக்கு ஒரே நேரத்தில் ஒப்புதல் அளிக்கவா?`)) return;
+    ids.forEach(id => resolveAdminDeleteRequest(id, "APPROVED"));
+  }
+}
+
 function renderAdminEbsDeleteReqsBox() {
   const box = document.getElementById("admEbsDeleteReqsBox");
   const statEl = document.getElementById("admEbsStatDelReqCount");
@@ -17003,15 +17059,17 @@ function renderAdminEbsDeleteReqsBox() {
     statEl.textContent = `${pendingList.length} நிலுவையில்`;
   }
   if (!box) return;
-  const listToShow = Array.isArray(staffDeleteRequests)
-    ? staffDeleteRequests.slice().sort((a, b) => {
-        const pa = (a && a.status === "PENDING") ? 0 : ((a && a.status === "APPROVED" && a.restoreRequested) ? 1 : 2);
-        const pb = (b && b.status === "PENDING") ? 0 : ((b && b.status === "APPROVED" && b.restoreRequested) ? 1 : 2);
-        return pa - pb;
-      }).slice(0, 40)
-    : [];
+  // v11.58: Always show ALL PENDING requests (not truncated at 40) + up to 25 recent resolved items
+  const allReqs = Array.isArray(staffDeleteRequests) ? staffDeleteRequests.slice() : [];
+  const nonPending = allReqs.filter(r => r && r.status !== "PENDING").sort((a, b) => {
+    const pa = (a.status === "APPROVED" && a.restoreRequested) ? 0 : 1;
+    const pb = (b.status === "APPROVED" && b.restoreRequested) ? 0 : 1;
+    return pa - pb;
+  }).slice(0, 25);
+  const listToShow = pendingList.concat(nonPending);
+
   const rowsHtml = listToShow.length === 0
-    ? `<tr><td colspan="7" style="text-align:center; padding:14px; color:#64748b; font-weight:800; font-size:0.80rem;">தற்போது நிலுவையில் நீக்க / மாறுதல் கோரிக்கைகள் எதுவும் இல்லை. பள்ளிகள் தங்களின் F3 / F4 பட்டியலில் உள்ள <strong>"🚚 நீக்க / மாறுதல்"</strong> பொத்தான் மூலம் அனுப்பும் கோரிக்கைகள் இங்கே உடனடியாகத் தோன்றும்.</td></tr>`
+    ? `<tr><td colspan="8" style="text-align:center; padding:14px; color:#64748b; font-weight:800; font-size:0.80rem;">தற்போது நிலுவையில் நீக்க / மாறுதல் கோரிக்கைகள் எதுவும் இல்லை. பள்ளிகள் தங்களின் F3 / F4 பட்டியலில் உள்ள <strong>"🚚 நீக்க / மாறுதல்"</strong> பொத்தான் மூலம் அனுப்பும் கோரிக்கைகள் இங்கே உடனடியாகத் தோன்றும்.</td></tr>`
     : listToShow.map(r => {
       const rejNote = String(r.rejectNote || r.adminNote || "").trim();
       const resDateDmy = formatDateDisplayDMY(r.resolvedAt || "");
@@ -17025,6 +17083,9 @@ function renderAdminEbsDeleteReqsBox() {
             ? `<span style="background:#dbeafe; color:#1e40af; border:1px solid #93c5fd; padding:2px 8px; border-radius:999px; font-size:0.72rem; font-weight:800;">♻️ மீட்டமைக்கப்பட்டது (${escapeHtmlAttr(restDateDmy)})</span>`
             : `<span style="background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; padding:2px 8px; border-radius:999px; font-size:0.72rem; font-weight:800;">❌ நிராகரிக்கப்பட்டது${resDateDmy ? " (" + escapeHtmlAttr(resDateDmy) + ")" : ""}</span>
                ${rejNote ? `<div style="margin-top:4px; font-size:0.71rem; background:#fff1f2; color:#9f1239; border:1px solid #fda4af; border-radius:5px; padding:2px 6px; font-weight:800; text-align:left;">📝 குறிப்பு: ${escapeHtmlAttr(rejNote)}</div>` : ""}`));
+      const chkCell = r.status === "PENDING"
+        ? `<input type="checkbox" class="adm-ebs-delreq-chk" value="${escapeHtmlAttr(r.reqId)}" onchange="updateBulkDeleteReqSelectionUI('ebs')" style="width:17px; height:17px; cursor:pointer; accent-color:#15803d;" title="ஒப்புதலுக்குத் தேர்ந்தெடு">`
+        : `<span style="color:#cbd5e1; font-weight:800;">—</span>`;
       const actionBtns = r.status === "PENDING"
         ? `<div style="display:flex; gap:5px; justify-content:center; flex-wrap:wrap;">
              <button type="button" class="btn btn-success btn-sm" onclick="resolveAdminDeleteRequest('${escapeHtmlAttr(r.reqId)}', 'APPROVED')" style="font-size:0.73rem; padding:4px 9px; font-weight:900;">✅ ஒப்புதல் &amp; ${r.toUNo && r.toUNo !== "OUTSIDE_DISTRICT" ? "மாறுதல் செய்" : "நீக்கு"}</button>
@@ -17037,6 +17098,7 @@ function renderAdminEbsDeleteReqsBox() {
             : `<button type="button" class="btn btn-danger btn-sm" onclick="window.adminForcePermanentDeleteRestoredStaffV1015('${escapeHtmlAttr(r.uNo)}', '${escapeHtmlAttr(r.emisId)}', '${escapeHtmlAttr(r.reqId)}')" style="background:#dc2626; border-color:#b91c1c; color:#ffffff; font-size:0.71rem; padding:3px 8px; font-weight:900;" title="இரட்டைப் பதிவு / மீட்டமைக்கப்பட்ட பணியாளரை நிரந்தரமாக நீக்க">🗑️ Permanent Delete</button>`));
       return `
         <tr>
+          <td style="text-align:center; vertical-align:middle;">${chkCell}</td>
           <td style="font-size:0.76rem;"><strong>${escapeHtmlAttr(r.reqId)}</strong><br><span style="color:#64748b;">${escapeHtmlAttr(reqDateDmy)}</span></td>
           <td style="font-size:0.78rem;"><strong>[U.NO: ${escapeHtmlAttr(r.uNo)}] ${escapeHtmlAttr(r.schoolName || r.schoolNameTa || "")}</strong></td>
           <td style="text-align:center;"><span style="background:${(r.formType === 'F4' || /Non-Teaching/i.test(r.staffCategory || '')) ? '#fef3c7' : '#dbeafe'}; color:${(r.formType === 'F4' || /Non-Teaching/i.test(r.staffCategory || '')) ? '#92400e' : '#1e40af'}; padding:2px 7px; border-radius:4px; font-size:0.72rem; font-weight:900;">${escapeHtmlAttr(r.staffCategory || 'Teaching (F3)')}</span></td>
@@ -17047,6 +17109,25 @@ function renderAdminEbsDeleteReqsBox() {
         </tr>
       `;
     }).join("");
+
+  const bulkBarHtml = pendingList.length > 0 ? `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:#f0fdf4; border:1.5px solid #86efac; border-radius:8px; padding:8px 12px; margin-bottom:10px;">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:0.80rem; font-weight:800; color:#14532d;">
+        <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; margin:0;">
+          <input type="checkbox" onchange="toggleSelectAllDeleteReqs('ebs', this.checked)" style="width:16px; height:16px; accent-color:#15803d; cursor:pointer;">
+          <span>அனைத்து நிலுவைக் கோரிக்கைகளையும் தேர்ந்தெடு (${pendingList.length})</span>
+        </label>
+        <span style="background:#dcfce7; color:#166534; border:1px solid #86efac; padding:2px 9px; border-radius:999px; font-size:0.76rem;">
+          தேர்ந்தெடுத்தவை: <strong id="admEbsDelReqSelCount">0</strong> / ${pendingList.length}
+        </span>
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button type="button" id="admEbsDelReqBulkApproveBtn" class="btn btn-success btn-sm" disabled onclick="triggerBulkApproveDeleteRequests('ebs')" style="background:#15803d; border-color:#166534; color:#fff; font-weight:900; font-size:0.78rem; opacity:0.55;">
+          ✅ தேர்ந்தெடுத்தவற்றுக்கு ஒப்புதல் அளி (Bulk Approve)
+        </button>
+      </div>
+    </div>` : "";
+
   box.innerHTML = `
       <div class="adm-super-only-ctrl" style="background:linear-gradient(135deg,#eef2ff 0%,#f0fdf4 100%); border:1.5px solid #a5b4fc; border-left:5px solid #4f46e5; border-radius:12px; padding:12px 16px; margin-bottom:12px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
@@ -17056,7 +17137,7 @@ function renderAdminEbsDeleteReqsBox() {
               1️⃣ <strong>Staff EMIS ID அடுத்து Nature of Post &amp; Type of Contract</strong> (Contract எனில் IFHRMS/1st App தானாக Disable) &nbsp;|&nbsp;
               2️⃣ <strong>தங்கlish பெயர் தட்டச்சு &amp; ⚡ ஆங்கிலம்➔தமிழ்</strong> &nbsp;|&nbsp;
               3️⃣ <strong>வயது (Age), ஓய்வு தேதி (DOR) &amp; ⏳ தற்போதைய பதவியில் பணிக்காலம்</strong> &nbsp;|&nbsp;
-              4️⃣ <strong>🚚 F3/F4 நீக்க &amp; இருவழி பள்ளி மாறுதல் கோரிக்கை (குறிப்புடன் நிராகரிக்கும் வசதி)</strong>
+              4️⃣ <strong>🚚 F3/F4 நீக்க &amp; இருவழி பள்ளி மாறுதல் கோரிக்கை (ஒரே நேரத்தில் Bulk ஒப்புதல் வசதி)</strong>
             </div>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -17085,17 +17166,19 @@ function renderAdminEbsDeleteReqsBox() {
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
           <div>
             <span style="font-size:0.95rem; font-weight:900; color:#881337;">🚚 பள்ளிகளிலிருந்து பெறப்பட்ட EBS FORM – III (F3) &amp; FORM – IV (F4) நீக்க மற்றும் மாறுதல் கோரிக்கைகள் (நிலுவையில்: ${pendingList.length})</span>
-            <div style="font-size:0.76rem; color:#9f1239; font-weight:700;">ஒப்புதல் அளித்தவுடன் சம்பந்தப்பட்ட பள்ளியின் F3/F4 பட்டியலிலிருந்து நீக்கப்படும் (நிராகரிக்கும் போது தேவைப்பட்டால் குறிப்புடன் நிராகரிக்கலாம்).</div>
+            <div style="font-size:0.76rem; color:#9f1239; font-weight:700;">ஒப்புதல் அளித்தவுடன் சம்பந்தப்பட்ட பள்ளியின் F3/F4 பட்டியலிலிருந்து நீக்கப்படும் (பல கோரிக்கைகளை டிக் செய்து ஒரே நேரத்தில் ஒப்புதல் அளிக்கலாம்).</div>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button type="button" class="btn btn-primary btn-sm" onclick="switchAdminTab('deleteReqs')" style="background:#881337; border-color:#881337; color:#fff; font-weight:900;">🗄️ நீக்கப்பட்டோர் காப்பகம் &amp; Restore (${getDeletedStaffArchiveList('').length})</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="exportDeleteRequestsCsv()" style="background:#fff; color:#881337; border-color:#fda4af; font-weight:800;">📥 கோரிக்கைகள் CSV பதிவிறக்கு</button>
           </div>
         </div>
-        <div class="table-responsive" style="max-height:260px; overflow-y:auto; background:#fff; border:1px solid #fecdd3; border-radius:8px;">
+        ${bulkBarHtml}
+        <div class="table-responsive" style="max-height:320px; overflow-y:auto; background:#fff; border:1px solid #fecdd3; border-radius:8px;">
           <table class="data-table" style="margin:0;">
             <thead>
               <tr style="background:#881337; color:#fff; font-size:0.75rem;">
+                <th style="width:36px; text-align:center;"><input type="checkbox" id="admEbsDelReqSelectAll" onchange="toggleSelectAllDeleteReqs('ebs', this.checked)" style="width:16px; height:16px; cursor:pointer; accent-color:#22c55e;" title="அனைத்தையும் தேர்ந்தெடு"></th>
                 <th>கோரிக்கை எண் &amp; நாள் (DD-MM-YYYY)</th>
                 <th>பள்ளி (From School)</th>
                 <th style="text-align:center;">படிவம்</th>
@@ -17110,6 +17193,7 @@ function renderAdminEbsDeleteReqsBox() {
         </div>
       </div>
     `;
+  updateBulkDeleteReqSelectionUI("ebs");
 }
 
 function renderAdminDeleteRequestsTable() {
@@ -17130,8 +17214,15 @@ function renderAdminDeleteRequestsTable() {
     }
     return true;
   });
+  const pendingInView = filtered.filter(r => r && r.status === "PENDING").length;
+  const tabPendTotalEl = document.getElementById("admTabDelReqPendTotal");
+  if (tabPendTotalEl) tabPendTotalEl.textContent = String(pendingInView);
+  const tabBulkBar = document.getElementById("admTabDelReqBulkBar");
+  if (tabBulkBar) tabBulkBar.style.display = pendingInView > 0 ? "flex" : "none";
+
   if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:22px; color:#64748b; font-weight:700;">பொருத்தமான நீக்க / மாறுதல் கோரிக்கைகள் எதுவும் இல்லை.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:22px; color:#64748b; font-weight:700;">பொருத்தமான நீக்க / மாறுதல் கோரிக்கைகள் எதுவும் இல்லை.</td></tr>`;
+    updateBulkDeleteReqSelectionUI("tab");
     return;
   }
   tbody.innerHTML = filtered.map(r => {
@@ -17147,6 +17238,9 @@ function renderAdminDeleteRequestsTable() {
           ? `<span style="background:#dbeafe; color:#1e40af; border:1px solid #93c5fd; padding:3px 8px; border-radius:999px; font-size:0.75rem; font-weight:800;">♻️ மீண்டும் சேர்க்கப்பட்டது (${escapeHtmlAttr(restDateDmy)})</span>`
           : `<span style="background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; padding:3px 8px; border-radius:999px; font-size:0.75rem; font-weight:800;">❌ நிராகரிக்கப்பட்டது${resDateDmy ? " (" + escapeHtmlAttr(resDateDmy) + ")" : ""}</span>
              ${rejNote ? `<div style="margin-top:5px; font-size:0.75rem; background:#fff1f2; color:#9f1239; border:1px solid #fda4af; border-radius:6px; padding:4px 7px; font-weight:800; text-align:left;">📝 <strong>நிர்வாகி குறிப்பு:</strong> ${escapeHtmlAttr(rejNote)}</div>` : ""}`));
+    const chkCell = r.status === "PENDING"
+      ? `<input type="checkbox" class="adm-tab-delreq-chk" value="${escapeHtmlAttr(r.reqId)}" onchange="updateBulkDeleteReqSelectionUI('tab')" style="width:17px; height:17px; cursor:pointer; accent-color:#15803d;" title="ஒப்புதலுக்குத் தேர்ந்தெடு">`
+      : `<span style="color:#cbd5e1; font-weight:800;">—</span>`;
     const actionHtml = r.status === "PENDING"
       ? `<div style="display:flex; gap:6px; flex-wrap:wrap;">
            <button type="button" class="btn btn-success btn-sm" onclick="resolveAdminDeleteRequest('${escapeHtmlAttr(r.reqId)}', 'APPROVED')">✅ ஒப்புதல் &amp; ${r.toUNo && r.toUNo !== "OUTSIDE_DISTRICT" ? "மாறுதல் செய்" : "நீக்கு"}</button>
@@ -17159,6 +17253,7 @@ function renderAdminDeleteRequestsTable() {
           : `<span style="font-size:0.78rem; color:#64748b; font-weight:700;">முடிக்கப்பட்டது</span>`));
     return `
       <tr>
+        <td style="text-align:center; vertical-align:middle;">${chkCell}</td>
         <td><strong style="color:#0f294a;">${escapeHtmlAttr(r.reqId)}</strong><br><small style="color:#64748b;">${escapeHtmlAttr(reqDateDmy)}</small></td>
         <td><strong>[${escapeHtmlAttr(r.uNo)}] ${escapeHtmlAttr(r.schoolName || r.schoolNameTa || "")}</strong><br><small style="color:#64748b;">UDISE: ${escapeHtmlAttr(r.udiseNo || "-")}</small></td>
         <td><span style="background:#eff6ff; color:#1e40af; padding:2px 8px; border-radius:4px; font-size:0.75rem; font-weight:800;">${escapeHtmlAttr(r.staffCategory || 'Teaching (F3)')}</span></td>
@@ -17170,9 +17265,11 @@ function renderAdminDeleteRequestsTable() {
       </tr>
     `;
   }).join("");
+  updateBulkDeleteReqSelectionUI("tab");
 }
 
-function resolveAdminDeleteRequest(reqId, decision, rejectNote) {
+function resolveAdminDeleteRequest(reqId, decision, rejectNote, options) {
+  const opts = options || {};
   const req = (staffDeleteRequests || []).find(r => r && r.reqId === reqId);
   if (!req) return;
   req.status = decision;
@@ -17204,7 +17301,7 @@ function resolveAdminDeleteRequest(reqId, decision, rejectNote) {
         reqId: req.reqId || "",
         formType: req.formType || (existingStaffFrom.isTeaching === false ? "F4" : "F3"),
         deletedBy: "CEO_ADMIN"
-      });
+      }, { skipStorage: Boolean(opts.skipStorage) });
     }
     if (extraFrom) {
       if (!extraFrom.ebs2026) extraFrom.ebs2026 = {};
@@ -17212,7 +17309,6 @@ function resolveAdminDeleteRequest(reqId, decision, rejectNote) {
       if (sid && !extraFrom.ebs2026.removedStaffIds.includes(sid)) {
         extraFrom.ebs2026.removedStaffIds.push(sid);
       }
-      // v11.15 Fix: Clear restoredStaffIds & record deletedAtMap timestamp so re-deleted staff NEVER come back!
       if (Array.isArray(extraFrom.ebs2026.restoredStaffIds)) {
         extraFrom.ebs2026.restoredStaffIds = extraFrom.ebs2026.restoredStaffIds.filter(x => String(x).trim() !== sid);
       }
@@ -17225,7 +17321,7 @@ function resolveAdminDeleteRequest(reqId, decision, rejectNote) {
         extraFrom.ebs2026.addedStaff = extraFrom.ebs2026.addedStaff.filter(st => String(st.id || st.staffId) !== sid);
       }
     }
-    const staffOverrides = safeGetStorage("CEOSVG_STAFF_OVERRIDES", {}) || {};
+    const staffOverrides = opts.sharedStaffOverrides || safeGetStorage("CEOSVG_STAFF_OVERRIDES", {}) || {};
     const snap = req.staffSnapshot || {};
     const isTeach = !(req.formType === "F4" || /Non-Teaching/i.test(req.staffCategory || ""));
     if (toUNo && toUNo !== "OUTSIDE_DISTRICT") {
@@ -17283,7 +17379,9 @@ function resolveAdminDeleteRequest(reqId, decision, rejectNote) {
         updatedAt: new Date().toISOString()
       });
     }
-    safeSetStorage("CEOSVG_STAFF_OVERRIDES", staffOverrides);
+    if (!opts.skipStorage) {
+      safeSetStorage("CEOSVG_STAFF_OVERRIDES", staffOverrides);
+    }
     if (typeof recalcSchoolEbsF1StaffCountsFromList === "function") {
       recalcSchoolEbsF1StaffCountsFromList(fromUNo);
     }
@@ -17294,10 +17392,13 @@ function resolveAdminDeleteRequest(reqId, decision, rejectNote) {
       st.lastDeleteRejectNote = req.rejectNote || "";
     }
   }
-  window._activeSyncTargetUNo = fromUNo;
-  safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore);
-  safeSetStorage("CEOSVG_DELETE_REQUESTS", staffDeleteRequests);
-  // v11.15 Speed Fix: Update visible Delete Request list immediately (< 50ms) and defer heavy 7,081-staff district rebuilds
+  if (!opts.skipStorage) {
+    window._activeSyncTargetUNo = fromUNo;
+    safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore);
+    safeSetStorage("CEOSVG_DELETE_REQUESTS", staffDeleteRequests);
+  }
+  if (opts.skipRender) return;
+
   renderAdminDeleteRequestsTable();
   if (typeof renderAdminEbsDeleteReqsBox === "function") renderAdminEbsDeleteReqsBox();
   if (activeSchoolSession && typeof renderSchoolEbsModule === "function") renderSchoolEbsModule();
@@ -17311,7 +17412,7 @@ function resolveAdminDeleteRequest(reqId, decision, rejectNote) {
         renderAdminEbsMasterDashboard();
       }
     } catch (e) {}
-  }, 150);
+  }, 120);
   const sName = req.staffName || req.staffNameEn || sid;
   showToast(
     decision === "APPROVED"
@@ -21433,7 +21534,7 @@ openEbsStaffProfileModal(uNo, sid);
 setTimeout(() => { const nmEl = document.getElementById("ebsStfNameEn"); if (nmEl) nmEl.focus(); }, 100);
 }
 }
-function archiveDeletedStaffRecord(uNo, staffId, staffObj, ebsProfileObj, metaInfo) {
+function archiveDeletedStaffRecord(uNo, staffId, staffObj, ebsProfileObj, metaInfo, options) {
   uNo = String(uNo || "").trim();
   staffId = String(staffId || "").trim();
   if (!uNo || !staffId) return null;
@@ -21506,7 +21607,9 @@ function archiveDeletedStaffRecord(uNo, staffId, staffObj, ebsProfileObj, metaIn
     item => !(item && String(item.uNo) === uNo && String(item.staffId) === staffId)
   );
   deletedStaffArchiveStore.unshift(arcRecord);
-  safeSetStorage("CEOSVG_DELETED_STAFF_ARCHIVE", deletedStaffArchiveStore);
+  if (!(options && options.skipStorage)) {
+    safeSetStorage("CEOSVG_DELETED_STAFF_ARCHIVE", deletedStaffArchiveStore);
+  }
   if (typeof appendAdminAuditLog === "function") {
     appendAdminAuditLog({
       category: "STAFF_ARCHIVE",
