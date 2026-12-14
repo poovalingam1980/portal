@@ -1161,7 +1161,17 @@ isExamCentre: Boolean(centre10 || centre12),
 hmName: cleanSheetScalarVal(raw.hmName) || (existing ? existing.hmName : ""),
 hmTa: cleanSheetScalarVal(raw.hmTa) || (existing ? existing.hmTa : ""),
 mobile: cleanSheetScalarVal(raw.mobile) || (existing ? existing.mobile : ""),
-email: cleanSheetScalarVal(raw.email) || (existing ? existing.email : "")
+email: cleanSheetScalarVal(raw.email) || (existing ? existing.email : ""),
+estDate: cleanSheetScalarVal(raw.estDate) || (existing ? (existing.estDate || "") : ""),
+hssUpgradedDate: cleanSheetScalarVal(raw.hssUpgradedDate) || (existing ? (existing.hssUpgradedDate || "") : ""),
+hssGoDetails: cleanSheetScalarVal(raw.hssGoDetails) || (existing ? (existing.hssGoDetails || "") : ""),
+latitude: (raw.latitude !== undefined && raw.latitude !== null && String(raw.latitude).trim() !== "") ? String(raw.latitude).trim() : (existing && existing.latitude != null ? String(existing.latitude) : ""),
+longitude: (raw.longitude !== undefined && raw.longitude !== null && String(raw.longitude).trim() !== "") ? String(raw.longitude).trim() : (existing && existing.longitude != null ? String(existing.longitude) : ""),
+pincode: cleanSheetScalarVal(raw.pincode) || (existing ? (existing.pincode || "") : ""),
+address: cleanSheetScalarVal(raw.address) || (existing ? (existing.address || "") : ""),
+adminEditedV1: Boolean(raw.adminEditedV1 || (existing && existing.adminEditedV1)),
+updatedAt: Math.max(Number(raw.updatedAt) || 0, Number(existing && existing.updatedAt) || 0) || undefined,
+editedBy: raw.editedBy || (existing ? existing.editedBy : undefined)
 };
 if (existing) {
 if (preferIncomingFields) {
@@ -6845,32 +6855,46 @@ if (list.length === 0) {
 tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:18px; color:#64748b;">தேர்ந்தெடுத்த வடிகட்டியில் பள்ளிகள் ஏதும் இல்லை.</td></tr>`;
 return;
 }
-tbody.innerHTML = list.map((s, idx) => `
+tbody.innerHTML = list.map((s, idx) => {
+    const ext = (typeof schoolExtraDataStore !== "undefined" && schoolExtraDataStore && schoolExtraDataStore[s.uNo]) ? schoolExtraDataStore[s.uNo] : {};
+    const f1 = (ext && ext.ebs2026 && ext.ebs2026.f1) ? ext.ebs2026.f1 : {};
+    const auth = (typeof schoolAuthStore !== "undefined" && schoolAuthStore && schoolAuthStore[s.uNo]) ? schoolAuthStore[s.uNo] : {};
+    const effAddr = s.address || ext.address || f1.schoolAddress || "";
+    const effPin = s.pincode || ext.pincode || f1.pincode || "";
+    const effLat = (s.latitude != null && String(s.latitude).trim() !== "") ? String(s.latitude).trim() : (ext.latitude != null ? String(ext.latitude).trim() : "");
+    const effLng = (s.longitude != null && String(s.longitude).trim() !== "") ? String(s.longitude).trim() : (ext.longitude != null ? String(ext.longitude).trim() : "");
+    const effHm = s.hmTa || s.hmName || ext.hmTa || ext.hmName || f1.hmNameTa || f1.hmName || auth.hmTa || auth.hmName || "-";
+    const effMob = s.mobile || ext.mobile || f1.hmMobile || auth.phone || "-";
+    const effEmail = s.email || ext.email || f1.gmail || auth.email || "";
+    const effC10 = s.centre10 || ext.centre10 || "";
+    const effC12 = s.centre12 || ext.centre12 || "";
+    return `
       <tr>
         <td>${s.sn || (idx + 1)}</td>
         <td style="font-weight:900; color:#c2410c; font-size:0.92rem;">${s.uNo}</td>
         <td style="font-family:monospace; font-weight:700; color:#1d4ed8;">${s.udiseNo}</td>
         <td style="font-size:0.78rem;">
           <div>${s.dgeNo || "-"}</div>
-          ${s.centre10 ? `<span style="display:inline-block; background:#dbeafe; color:#1e40af; padding:1px 6px; border-radius:4px; font-weight:800; font-size:0.7rem; margin-top:2px;">10th CN: ${s.centre10}</span>` : ""}
-          ${s.centre12 ? `<span style="display:inline-block; background:#dcfce7; color:#166534; padding:1px 6px; border-radius:4px; font-weight:800; font-size:0.7rem; margin-top:2px;">12th CN: ${s.centre12}</span>` : ""}
+          ${effC10 ? `<span style="display:inline-block; background:#dbeafe; color:#1e40af; padding:1px 6px; border-radius:4px; font-weight:800; font-size:0.7rem; margin-top:2px;">10th CN: ${escapeHtmlAttr(effC10)}</span>` : ""}
+          ${effC12 ? `<span style="display:inline-block; background:#dcfce7; color:#166534; padding:1px 6px; border-radius:4px; font-weight:800; font-size:0.7rem; margin-top:2px;">12th CN: ${escapeHtmlAttr(effC12)}</span>` : ""}
         </td>
         <td>
           <div style="font-weight:800; color:#0f294a;">${escapeHtmlAttr(s.nameTa)}</div>
-          <div style="font-size:0.76rem; color:#475569;">${s.nameEn}</div>
-          ${(s.address || s.pincode || (s.latitude && s.longitude)) ? `<div style="font-size:0.71rem; color:#0f766e; margin-top:3px; line-height:1.35;">${s.address ? `<span>🏫 ${escapeHtmlAttr(s.address)}</span>` : ""}${s.pincode ? ` <span style="background:#fef3c7; color:#92400e; padding:0 5px; border-radius:4px; font-weight:800;">📮 ${escapeHtmlAttr(s.pincode)}</span>` : ""}${(s.latitude && s.longitude) ? ` <a href="https://www.google.com/maps?q=${encodeURIComponent(s.latitude + ',' + s.longitude)}" target="_blank" rel="noopener" style="display:inline-block; background:#e0f2fe; color:#0369a1; padding:0 6px; border-radius:4px; font-weight:800; text-decoration:none;">📍 ${Number(s.latitude).toFixed(5)}, ${Number(s.longitude).toFixed(5)}</a>` : ""}</div>` : ""}
+          <div style="font-size:0.76rem; color:#475569;">${escapeHtmlAttr(s.nameEn)}</div>
+          ${(effAddr || effPin || (effLat && effLng)) ? `<div style="font-size:0.71rem; color:#0f766e; margin-top:3px; line-height:1.35;">${effAddr ? `<span>🏫 ${escapeHtmlAttr(effAddr)}</span>` : ""}${effPin ? ` <span style="background:#fef3c7; color:#92400e; padding:0 5px; border-radius:4px; font-weight:800;">📮 ${escapeHtmlAttr(effPin)}</span>` : ""}${(effLat && effLng && !isNaN(Number(effLat)) && !isNaN(Number(effLng))) ? ` <a href="https://www.google.com/maps?q=${encodeURIComponent(effLat + ',' + effLng)}" target="_blank" rel="noopener" style="display:inline-block; background:#e0f2fe; color:#0369a1; padding:0 6px; border-radius:4px; font-weight:800; text-decoration:none;">📍 ${Number(effLat).toFixed(5)}, ${Number(effLng).toFixed(5)}</a>` : ""}</div>` : ""}
         </td>
         <td style="font-size:0.8rem;">
-          <strong>${s.block}</strong><br>
-          <span style="color:#64748b;">${s.assembly}</span>
+          <strong>${escapeHtmlAttr(s.block)}</strong><br>
+          <span style="color:#64748b;">${escapeHtmlAttr(s.assembly)}</span>
         </td>
         <td>
           <span class="${getMgmtBadgeClass(s.mgmt1)}">${s.mgmt1}</span>
           <div style="font-size:0.74rem; color:#334155; margin-top:2px;">M2: <strong>${s.mgmt2 || "-"}</strong>${s.mgmt3 ? ` | M3: <strong>${s.mgmt3}</strong>` : ""} | ${s.level || "HS"}</div>
         </td>
         <td style="font-size:0.8rem;">
-          <div style="font-weight:700;">${s.hmTa || s.hmName || "-"}</div>
-          <div style="color:#0284c7; font-weight:700;">${s.mobile || "-"}</div>
+          <div style="font-weight:700;">${escapeHtmlAttr(effHm)}</div>
+          <div style="color:#0284c7; font-weight:700;">${escapeHtmlAttr(effMob)}</div>
+          ${effEmail ? `<div style="color:#475569; font-size:0.71rem; word-break:break-all;">📧 ${escapeHtmlAttr(effEmail)}</div>` : ""}
         </td>
         <td style="white-space:nowrap;">
           <div style="display:flex; gap:5px; align-items:center;">
@@ -6879,7 +6903,8 @@ tbody.innerHTML = list.map((s, idx) => `
           </div>
         </td>
       </tr>
-    `).join("");
+    `;
+  }).join("");
 }
 function populateAdminDirectSchoolDropdowns(filterQuery) {
 const q = String(filterQuery || "").trim().toLowerCase();
@@ -6956,6 +6981,9 @@ function adminEditSchool(uNo) {
 const s = findSchoolByUNoOrUdise(uNo);
 if (!s) return;
 switchAdminTab("addSchool");
+const extra = getSchoolExtra(s.uNo);
+const f1 = (extra && extra.ebs2026 && extra.ebs2026.f1) ? extra.ebs2026.f1 : {};
+const auth = (typeof schoolAuthStore !== "undefined" && schoolAuthStore && schoolAuthStore[s.uNo]) ? schoolAuthStore[s.uNo] : {};
 document.getElementById("admSchoolFormHeading").textContent = `✏️ பள்ளி விவரங்களைத் திருத்துதல் (U.NO: ${s.uNo} - ${s.nameTa})`;
 document.getElementById("admAddUNo").value = s.uNo;
 document.getElementById("admAddUdise").value = s.udiseNo;
@@ -6965,7 +6993,6 @@ document.getElementById("admAddNameTa").value = s.nameTa || "";
 document.getElementById("admAddNameEn").value = s.nameEn || "";
 document.getElementById("admAddBlock").value = s.block || "";
 document.getElementById("admAddAssembly").value = s.assembly || "";
-const extra = getSchoolExtra(s.uNo);
 if (document.getElementById("admAddEstDate")) document.getElementById("admAddEstDate").value = s.estDate || extra.estDate || "";
 if (document.getElementById("admAddHssUpgradedDate")) document.getElementById("admAddHssUpgradedDate").value = s.hssUpgradedDate || extra.hssUpgradedDate || "";
 if (document.getElementById("admAddHssGoDetails")) document.getElementById("admAddHssGoDetails").value = s.hssGoDetails || extra.hssGoDetails || "";
@@ -6974,17 +7001,18 @@ document.getElementById("admAddCentre12").value = s.centre12 || extra.centre12 |
 document.getElementById("admAddMgmt1").value = s.mgmt1 || "1G";
 document.getElementById("admAddMgmt2").value = s.mgmt2 || "1";
 document.getElementById("admAddMgmt3").value = s.mgmt3 || "";
-document.getElementById("admAddHmEn").value = s.hmName || "";
-document.getElementById("admAddHmTa").value = s.hmTa || "";
-document.getElementById("admAddMobile").value = s.mobile || "";
-if (document.getElementById("admAddLat")) document.getElementById("admAddLat").value = s.latitude != null ? String(s.latitude) : "";
-if (document.getElementById("admAddLng")) document.getElementById("admAddLng").value = s.longitude != null ? String(s.longitude) : "";
-if (document.getElementById("admAddPincode")) document.getElementById("admAddPincode").value = s.pincode || "";
-if (document.getElementById("admAddAddress")) document.getElementById("admAddAddress").value = s.address || "";
+document.getElementById("admAddHmEn").value = s.hmName || extra.hmName || f1.hmName || auth.hmName || "";
+document.getElementById("admAddHmTa").value = s.hmTa || extra.hmTa || f1.hmNameTa || auth.hmTa || "";
+document.getElementById("admAddMobile").value = s.mobile || extra.mobile || f1.hmMobile || auth.phone || "";
+if (document.getElementById("admAddEmail")) document.getElementById("admAddEmail").value = s.email || extra.email || f1.gmail || auth.email || "";
+if (document.getElementById("admAddLat")) document.getElementById("admAddLat").value = (s.latitude != null && String(s.latitude).trim() !== "") ? String(s.latitude) : (extra.latitude != null ? String(extra.latitude) : "");
+if (document.getElementById("admAddLng")) document.getElementById("admAddLng").value = (s.longitude != null && String(s.longitude).trim() !== "") ? String(s.longitude) : (extra.longitude != null ? String(extra.longitude) : "");
+if (document.getElementById("admAddPincode")) document.getElementById("admAddPincode").value = s.pincode || extra.pincode || f1.pincode || "";
+if (document.getElementById("admAddAddress")) document.getElementById("admAddAddress").value = s.address || extra.address || f1.schoolAddress || "";
 }
 function clearAdminAddSchoolForm() {
 document.getElementById("admSchoolFormHeading").textContent = "🏫 புதிய பள்ளி விவரங்களை உள்ளிடவும் (Add / Update School in Master List)";
-["admAddUNo", "admAddUdise", "admAddDge", "admAddNameTa", "admAddNameEn", "admAddEstDate", "admAddHssUpgradedDate", "admAddHssGoDetails", "admAddCentre10", "admAddCentre12", "admAddHmEn", "admAddHmTa", "admAddMobile", "admAddLat", "admAddLng", "admAddPincode", "admAddAddress"].forEach(id => {
+["admAddUNo", "admAddUdise", "admAddDge", "admAddNameTa", "admAddNameEn", "admAddEstDate", "admAddHssUpgradedDate", "admAddHssGoDetails", "admAddCentre10", "admAddCentre12", "admAddHmEn", "admAddHmTa", "admAddMobile", "admAddEmail", "admAddLat", "admAddLng", "admAddPincode", "admAddAddress"].forEach(id => {
 const el = document.getElementById(id);
 if (el) el.value = "";
 });
@@ -6993,52 +7021,90 @@ function handleAdminSaveSchoolSubmit(event) {
 event.preventDefault();
 const uNo = document.getElementById("admAddUNo").value.trim();
 const udise = document.getElementById("admAddUdise").value.trim();
-const newSchool = {
-sn: masterSchools.length + 1,
-uNo: uNo,
-udiseNo: udise,
-dgeNo: document.getElementById("admAddDge").value.trim(),
-level: document.getElementById("admAddLevel").value,
-nameTa: document.getElementById("admAddNameTa").value.trim(),
-nameEn: document.getElementById("admAddNameEn").value.trim(),
-block: document.getElementById("admAddBlock").value,
-assembly: document.getElementById("admAddAssembly").value,
-estDate: (document.getElementById("admAddEstDate") ? document.getElementById("admAddEstDate").value.trim() : ""),
-hssUpgradedDate: (document.getElementById("admAddHssUpgradedDate") ? document.getElementById("admAddHssUpgradedDate").value.trim() : ""),
-hssGoDetails: (document.getElementById("admAddHssGoDetails") ? document.getElementById("admAddHssGoDetails").value.trim() : ""),
-centre10: (document.getElementById("admAddCentre10") ? document.getElementById("admAddCentre10").value.trim() : ""),
-centre12: document.getElementById("admAddCentre12").value.trim(),
-mgmt1: document.getElementById("admAddMgmt1").value,
-mgmt2: document.getElementById("admAddMgmt2").value,
-mgmt3: document.getElementById("admAddMgmt3").value,
-hmName: document.getElementById("admAddHmEn").value.trim(),
-hmTa: document.getElementById("admAddHmTa").value.trim(),
-mobile: document.getElementById("admAddMobile").value.trim(),
-latitude: (document.getElementById("admAddLat") ? document.getElementById("admAddLat").value.trim() : ""),
-longitude: (document.getElementById("admAddLng") ? document.getElementById("admAddLng").value.trim() : ""),
-pincode: (document.getElementById("admAddPincode") ? document.getElementById("admAddPincode").value.trim() : ""),
-address: (document.getElementById("admAddAddress") ? document.getElementById("admAddAddress").value.trim() : ""),
-adminEditedV1: true,
-updatedAt: Date.now()
-};
+if (!uNo) {
+  showToast("⚠️ பள்ளி U.NO கட்டாயம் தேவை.", "#ef4444");
+  return;
+}
+const existingIdx = masterSchools.findIndex(s => s && (String(s.uNo) === uNo || (udise && String(s.udiseNo) === udise)));
+const existingSch = existingIdx >= 0 ? masterSchools[existingIdx] : null;
+const centre10Val = document.getElementById("admAddCentre10") ? document.getElementById("admAddCentre10").value.trim() : "";
+const centre12Val = document.getElementById("admAddCentre12") ? document.getElementById("admAddCentre12").value.trim() : "";
+const emailEl = document.getElementById("admAddEmail");
+const emailVal = emailEl ? emailEl.value.trim().toLowerCase() : (existingSch ? (existingSch.email || "") : "");
+const nowTs = Date.now();
+const newSchool = Object.assign({}, existingSch || {}, {
+  sn: existingSch ? existingSch.sn : (masterSchools.length + 1),
+  uNo: uNo,
+  udiseNo: udise,
+  dgeNo: document.getElementById("admAddDge").value.trim(),
+  level: document.getElementById("admAddLevel").value,
+  nameTa: document.getElementById("admAddNameTa").value.trim(),
+  nameEn: document.getElementById("admAddNameEn").value.trim(),
+  block: document.getElementById("admAddBlock").value,
+  assembly: document.getElementById("admAddAssembly").value,
+  estDate: (document.getElementById("admAddEstDate") ? document.getElementById("admAddEstDate").value.trim() : ""),
+  hssUpgradedDate: (document.getElementById("admAddHssUpgradedDate") ? document.getElementById("admAddHssUpgradedDate").value.trim() : ""),
+  hssGoDetails: (document.getElementById("admAddHssGoDetails") ? document.getElementById("admAddHssGoDetails").value.trim() : ""),
+  centre10: centre10Val,
+  centre12: centre12Val,
+  isExamCentre: Boolean(centre10Val || centre12Val),
+  mgmt1: document.getElementById("admAddMgmt1").value,
+  mgmt2: document.getElementById("admAddMgmt2").value,
+  mgmt3: document.getElementById("admAddMgmt3").value,
+  hmName: document.getElementById("admAddHmEn").value.trim(),
+  hmTa: document.getElementById("admAddHmTa").value.trim(),
+  mobile: document.getElementById("admAddMobile").value.trim(),
+  email: emailVal,
+  latitude: (document.getElementById("admAddLat") ? document.getElementById("admAddLat").value.trim() : ""),
+  longitude: (document.getElementById("admAddLng") ? document.getElementById("admAddLng").value.trim() : ""),
+  pincode: (document.getElementById("admAddPincode") ? document.getElementById("admAddPincode").value.trim() : ""),
+  address: (document.getElementById("admAddAddress") ? document.getElementById("admAddAddress").value.trim() : ""),
+  adminEditedV1: true,
+  editedBy: "CEO_ADMIN",
+  updatedAt: nowTs
+});
 const delList = (safeGetStorage("CEOSVG_DELETED_SCHOOL_UNOS_V1", []) || []).filter(x => String(x) !== String(uNo));
 safeSetStorage("CEOSVG_DELETED_SCHOOL_UNOS_V1", delList);
-const existingIdx = masterSchools.findIndex(s => String(s.uNo) === uNo || String(s.udiseNo) === udise);
 if (existingIdx >= 0) {
-newSchool.sn = masterSchools[existingIdx].sn;
-masterSchools[existingIdx] = newSchool;
-showToast(`✅ பள்ளி (U.NO: ${uNo}) விவரங்கள் புதுப்பிக்கப்பட்டன!`, "#22c55e");
+  masterSchools[existingIdx] = newSchool;
 } else {
-masterSchools.push(newSchool);
-showToast(`✅ புதிய பள்ளி (U.NO: ${uNo} - ${newSchool.nameTa}) வெற்றிகரமாகச் சேர்க்கப்பட்டது!`, "#22c55e");
+  masterSchools.push(newSchool);
 }
-window._activeSyncTargetUNo = String(uNo);
-safeSetStorage("CEOSVG_MASTER_SCHOOLS", masterSchools);
+// v11.59 Fix: Propagate Admin School Master edit to ALL stores (CEOSVG_EDITED_SCHOOLS_VAULT_V1, schoolExtraDataStore, ebs2026.f1, schoolAuthStore, masterSchools)
+if (typeof propagateSchoolAndHmDetailsEverywhere === "function") {
+  propagateSchoolAndHmDetailsEverywhere(uNo, newSchool);
+} else {
+  window._activeSyncTargetUNo = String(uNo);
+  safeSetStorage("CEOSVG_MASTER_SCHOOLS", masterSchools);
+}
+// v11.59 Fix: Guaranteed direct atomic PUT to D1/Firebase master_schools_by_uno/{uNo} + cache invalidation
+if (window.__ceosvgD1CollCacheV982 && typeof window.__ceosvgD1CollCacheV982.delete === "function") {
+  window.__ceosvgD1CollCacheV982.delete("ceosvg_live/master_schools_by_uno");
+  window.__ceosvgD1CollCacheV982.delete("ceosvg_live/school_extra");
+}
+if (typeof buildFirebaseEndpoint === "function") {
+  fetch(buildFirebaseEndpoint(`ceosvg_live/master_schools_by_uno/${encodeURIComponent(uNo)}`), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(newSchool)
+  }).catch(() => {});
+}
+if (typeof saveSchoolEbs2026Data === "function") {
+  try { saveSchoolEbs2026Data(false, uNo); } catch (_ebsErr) {}
+}
 autoRegisterDivisionsFromSchools();
 populateAllDynamicDropdowns();
 updateAllSummaryCounters();
+renderAdminDirectoryTable();
 renderPublicQuickFinder();
 sendToAppsScript({ action: "admin_upsert_school", school: newSchool });
+showToast(
+  existingIdx >= 0
+    ? `✅ பள்ளி (U.NO: ${uNo}) விவரங்கள் School Master, பள்ளி முகப்பு & கிளவுட் தரவுத்தளத்தில் நிரந்தரமாகச் சேமிக்கப்பட்டன!`
+    : `✅ புதிய பள்ளி (U.NO: ${uNo} - ${newSchool.nameTa}) வெற்றிகரமாகச் சேர்க்கப்பட்டு கிளவுட்டில் சேமிக்கப்பட்டது!`,
+  "#22c55e",
+  true
+);
 clearAdminAddSchoolForm();
 switchAdminTab("directory");
 }

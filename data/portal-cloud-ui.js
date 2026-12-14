@@ -2174,6 +2174,12 @@ function propagateSchoolAndHmDetailsEverywhere(uNo, updates) {
     if (updates.centre10 !== undefined) t.centre10 = updates.centre10;
     if (updates.centre12 !== undefined) t.centre12 = updates.centre12;
     if (updates.isExamCentre !== undefined) t.isExamCentre = updates.isExamCentre;
+    if (updates.udiseNo !== undefined && String(updates.udiseNo).trim()) t.udiseNo = String(updates.udiseNo).trim();
+    if (updates.latitude !== undefined) t.latitude = String(updates.latitude || "").trim();
+    if (updates.longitude !== undefined) t.longitude = String(updates.longitude || "").trim();
+    if (updates.adminEditedV1 !== undefined) t.adminEditedV1 = Boolean(updates.adminEditedV1);
+    if (updates.editedBy !== undefined) t.editedBy = updates.editedBy;
+    t.updatedAt = Number(updates.updatedAt) || Date.now();
   });
 
   if (typeof INITIAL_MASTER_SCHOOLS !== "undefined" && Array.isArray(INITIAL_MASTER_SCHOOLS)) {
@@ -2197,7 +2203,15 @@ function propagateSchoolAndHmDetailsEverywhere(uNo, updates) {
   extra.hmTa = effHmTa;
   if (effMob) extra.mobile = effMob;
   if (effEmail) extra.email = effEmail;
-  extra.updatedAt = Date.now();
+  if (updates.latitude !== undefined) extra.latitude = String(updates.latitude || "").trim();
+  if (updates.longitude !== undefined) extra.longitude = String(updates.longitude || "").trim();
+  if (updates.estDate !== undefined) extra.estDate = updates.estDate;
+  if (updates.hssUpgradedDate !== undefined) extra.hssUpgradedDate = updates.hssUpgradedDate;
+  if (updates.hssGoDetails !== undefined) extra.hssGoDetails = updates.hssGoDetails;
+  if (updates.centre10 !== undefined) extra.centre10 = updates.centre10;
+  if (updates.centre12 !== undefined) extra.centre12 = updates.centre12;
+  if (updates.isExamCentre !== undefined) extra.isExamCentre = updates.isExamCentre;
+  extra.updatedAt = Number(updates.updatedAt) || Date.now();
 
   f1.schoolNameEn = effNameEn;
   f1.schoolNameTa = effNameTa;
@@ -2265,6 +2279,9 @@ function propagateSchoolAndHmDetailsEverywhere(uNo, updates) {
   safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore);
 
   refreshSchoolBannerAndHeaderLabels(uNo);
+  if (typeof renderAdminDirectoryTable === "function") {
+    try { renderAdminDirectoryTable(); } catch (_dirErr) {}
+  }
 }
 
 function refreshSchoolBannerAndHeaderLabels(uNo) {
@@ -6136,31 +6153,45 @@ function saveEditedSchoolsVault(vaultObj, skipCloudPush) {
 function applySavedSchoolEditsFromVault() {
   const v = getEditedSchoolsVault();
   if (!v || typeof v !== "object" || Object.keys(v).length === 0) return;
+  const clearableKeys = new Set(["dgeNo", "centre10", "centre12", "mgmt3", "estDate", "hssUpgradedDate", "hssGoDetails", "address", "pincode", "latitude", "longitude", "email"]);
   Object.entries(v).forEach(([uNo, patch]) => {
     if (!patch || typeof patch !== "object") return;
+    const patchTs = Number(patch.updatedAt) || 0;
     const sch = (masterSchools || []).find(m => m && String(m.uNo) === String(uNo));
     if (sch) {
-      Object.keys(patch).forEach(k => {
-        if (patch[k] !== undefined && patch[k] !== null && patch[k] !== "") {
-          sch[k] = patch[k];
-        }
-      });
-      sch.adminEditedV1 = true;
+      const schTs = Number(sch.updatedAt) || 0;
+      if (!schTs || patchTs >= schTs) {
+        Object.keys(patch).forEach(k => {
+          if (k.startsWith("_")) return;
+          if (patch[k] !== undefined && patch[k] !== null && (patch[k] !== "" || clearableKeys.has(k))) {
+            sch[k] = patch[k];
+          }
+        });
+        sch.adminEditedV1 = true;
+        if (patchTs) sch.updatedAt = patchTs;
+      }
     }
     if (activeSchoolSession && String(activeSchoolSession.uNo) === String(uNo)) {
-      Object.keys(patch).forEach(k => {
-        if (patch[k] !== undefined && patch[k] !== null && patch[k] !== "") {
-          activeSchoolSession[k] = patch[k];
-        }
-      });
+      const sesTs = Number(activeSchoolSession.updatedAt) || 0;
+      if (!sesTs || patchTs >= sesTs) {
+        Object.keys(patch).forEach(k => {
+          if (k.startsWith("_")) return;
+          if (patch[k] !== undefined && patch[k] !== null && (patch[k] !== "" || clearableKeys.has(k))) {
+            activeSchoolSession[k] = patch[k];
+          }
+        });
+      }
     }
     const extra = schoolExtraDataStore && schoolExtraDataStore[uNo];
     if (extra && typeof extra === "object") {
-      ["nameEn", "nameTa", "address", "pincode", "hmName", "hmTa", "mobile", "email", "dgeNo", "estDate", "hssUpgradedDate", "hssGoDetails", "centre10", "centre12", "isExamCentre"].forEach(k => {
-        if (patch[k] !== undefined && patch[k] !== null && patch[k] !== "") {
-          extra[k] = patch[k];
-        }
-      });
+      const extTs = Number(extra.updatedAt) || 0;
+      if (!extTs || patchTs >= extTs) {
+        ["nameEn", "nameTa", "address", "pincode", "latitude", "longitude", "hmName", "hmTa", "mobile", "email", "dgeNo", "estDate", "hssUpgradedDate", "hssGoDetails", "centre10", "centre12", "isExamCentre"].forEach(k => {
+          if (patch[k] !== undefined && patch[k] !== null && (patch[k] !== "" || clearableKeys.has(k))) {
+            extra[k] = patch[k];
+          }
+        });
+      }
     }
   });
 }
@@ -8428,7 +8459,8 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
           rResDelMap,
           rDelMap,
           rEditedStaffVault,
-          rRaByUno
+          rRaByUno,
+          rEditedSchoolsVault
         ] = await Promise.all([
           fetch(buildFirebaseEndpoint("ceosvg_live/master_schools_by_uno")).then(r => r.ok ? r.json() : null).catch(() => null),
           fetch(buildFirebaseEndpoint("ceosvg_live/school_extra")).then(r => r.ok ? r.json() : null).catch(() => null),
@@ -8441,7 +8473,8 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
           fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_RESOLVED_DELETE_REQ_MAP_V1")).then(r => r.ok ? r.json() : null).catch(() => null),
           fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_EMIS_DELETED_MAP_V1")).then(r => r.ok ? r.json() : null).catch(() => null),
           fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_USER_EDITED_STAFF_VAULT_V1")).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch(buildFirebaseEndpoint("ceosvg_live/exam_result_analysis_by_uno")).then(r => r.ok ? r.json() : null).catch(() => null)
+          fetch(buildFirebaseEndpoint("ceosvg_live/exam_result_analysis_by_uno")).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_EDITED_SCHOOLS_VAULT_V1")).then(r => r.ok ? r.json() : null).catch(() => null)
         ]);
 
         const gotAnyFirebaseData = Boolean(rSchools || rExtra || rEbs27 || rAuth);
@@ -8503,8 +8536,41 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
             const extObj = rExtra[uKey];
             if (extObj && typeof extObj === "object") {
               schoolExtraDataStore[uKey] = deepMergeSchoolExtraPreserveOtp(schoolExtraDataStore[uKey], extObj, uKey);
+              // v11.59 Two-way Sync: Reflect school-edited profile fields from school_extra into masterSchools
+              const mSch = (masterSchools || []).find(m => m && String(m.uNo) === String(uKey));
+              if (mSch) {
+                const extTs = Number(extObj.updatedAt) || 0;
+                const schTs = Number(mSch.updatedAt) || 0;
+                ["address", "pincode", "latitude", "longitude", "estDate", "hssUpgradedDate", "hssGoDetails", "centre10", "centre12"].forEach(k => {
+                  if (extObj[k] !== undefined && extObj[k] !== null && String(extObj[k]).trim() !== "") {
+                    if (!mSch[k] || extTs >= schTs) mSch[k] = extObj[k];
+                  }
+                });
+                if (extTs > schTs) {
+                  ["nameTa", "nameEn", "hmName", "hmTa", "mobile", "email"].forEach(k => {
+                    if (extObj[k] !== undefined && extObj[k] !== null && String(extObj[k]).trim() !== "") {
+                      mSch[k] = extObj[k];
+                    }
+                  });
+                }
+              }
             }
           });
+        }
+        // v11.59 Two-way Sync: Merge CEOSVG_EDITED_SCHOOLS_VAULT_V1 from cloud & apply timestamp-aware edits
+        if (rEditedSchoolsVault && typeof rEditedSchoolsVault === "object" && typeof getEditedSchoolsVault === "function") {
+          const localSchVault = getEditedSchoolsVault();
+          Object.keys(rEditedSchoolsVault).forEach(uKey => {
+            const rem = rEditedSchoolsVault[uKey];
+            if (!rem || typeof rem !== "object") return;
+            const loc = localSchVault[uKey];
+            if (!loc || (Number(rem.updatedAt) || 0) >= (Number(loc.updatedAt) || 0)) {
+              localSchVault[uKey] = Object.assign({}, loc || {}, rem);
+            }
+          });
+          if (typeof saveEditedSchoolsVault === "function") saveEditedSchoolsVault(localSchVault, true);
+          if (typeof applySavedSchoolEditsFromVault === "function") applySavedSchoolEditsFromVault();
+          safeSetStorage("CEOSVG_MASTER_SCHOOLS", masterSchools, true);
         }
         if (rEbs27 && typeof rEbs27 === "object") {
           Object.entries(rEbs27).forEach(([uNo, pkt]) => {
