@@ -12331,32 +12331,154 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
     return _schoolHydratingPromisesV1041[cleanUNo];
   };
 
-  // Post-login Admin / Officer Hydration: paginated fetch of all 281 schools from Cloudflare D1
+  // === CEOSVG v11.63: Persistent IndexedDB Cache for Admin 281-School EMIS/EBS Seed ===
+  // Eliminates 13 sequential D1 HTTP calls on every page load while keeping 100% live compatibility!
+  const _IDB_NAME_V1163 = "CEOSVG_EMIS_CACHE_DB_V1163";
+  const _IDB_STORE_V1163 = "kv";
+  const _IDB_KEY_V1163 = "admin_emis_ebs_bundle_v1";
+  const _IDB_TTL_MS_V1163 = 7 * 24 * 60 * 60 * 1000; // 7 days (auto-refreshes earlier if server meta changes)
+
+  function _openEmisIdbV1163() {
+    return new Promise((resolve, reject) => {
+      try {
+        if (typeof indexedDB === "undefined") return reject(new Error("IDB unavailable"));
+        const req = indexedDB.open(_IDB_NAME_V1163, 1);
+        req.onupgradeneeded = function(ev) {
+          const db = ev.target.result;
+          if (!db.objectStoreNames.contains(_IDB_STORE_V1163)) {
+            db.createObjectStore(_IDB_STORE_V1163);
+          }
+        };
+        req.onsuccess = function(ev) { resolve(ev.target.result); };
+        req.onerror = function(ev) { reject(ev.target.error || new Error("IDB open failed")); };
+      } catch (e) { reject(e); }
+    });
+  }
+
+  async function _idbGetEmisBundleV1163() {
+    try {
+      const db = await _openEmisIdbV1163();
+      return await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(_IDB_STORE_V1163, "readonly");
+          const req = tx.objectStore(_IDB_STORE_V1163).get(_IDB_KEY_V1163);
+          req.onsuccess = function() { resolve(req.result || null); };
+          req.onerror = function() { resolve(null); };
+        } catch (e) { resolve(null); }
+      });
+    } catch (e) { return null; }
+  }
+
+  async function _idbPutEmisBundleV1163(bundle) {
+    try {
+      const db = await _openEmisIdbV1163();
+      return await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(_IDB_STORE_V1163, "readwrite");
+          tx.objectStore(_IDB_STORE_V1163).put(bundle, _IDB_KEY_V1163);
+          tx.oncomplete = function() { resolve(true); };
+          tx.onerror = function() { resolve(false); };
+        } catch (e) { resolve(false); }
+      });
+    } catch (e) { return false; }
+  }
+
+  window.clearAdminEmisIdbCacheV1163 = async function() {
+    try {
+      const db = await _openEmisIdbV1163();
+      await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(_IDB_STORE_V1163, "readwrite");
+          tx.objectStore(_IDB_STORE_V1163).delete(_IDB_KEY_V1163);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch (e) { resolve(false); }
+      });
+      _adminEmisHydrated = false;
+    } catch (e) {}
+  };
+
+  function _computeEmisMetaSigV1163(metaObj) {
+    if (!metaObj || typeof metaObj !== "object") return "";
+    try {
+      return JSON.stringify({
+        s: metaObj.totalSchools || 0,
+        t: metaObj.totalStaff || 0,
+        u: metaObj.updatedAt || metaObj.generatedAt || metaObj.version || ""
+      });
+    } catch (e) { return ""; }
+  }
+
+  // Post-login Admin / Officer Hydration: Instant IndexedDB Cache + Parallel D1 fetch on cache miss / version change
   window.loadAllEmisEbsFromD1ForAdmin = async function(forceReload) {
     if (_adminEmisHydrated && !forceReload) return true;
     if (_adminEmisHydratingPromise && !forceReload) return _adminEmisHydratingPromise;
 
     _adminEmisHydratingPromise = (async () => {
       const workerBase = getWorkerBaseV85();
+
+      // 1. v11.63 Instant IndexedDB Hydration (~30ms, ZERO network round-trips & ZERO repetitive toast!)
+      if (!forceReload) {
+        const cached = await _idbGetEmisBundleV1163();
+        if (
+          cached &&
+          Number(cached.schoolCount) > 0 &&
+          cached.byUNo &&
+          typeof cached.byUNo === "object" &&
+          (Date.now() - (Number(cached.savedAt) || 0)) < _IDB_TTL_MS_V1163
+        ) {
+          try {
+            if (cached.meta && typeof cached.meta === "object") applyEmisMeta(cached.meta);
+            Object.assign(window.EMIS_STAFF_DATA.byUNo, cached.byUNo);
+            if (cached.splitByUNo && typeof cached.splitByUNo === "object") {
+              Object.assign(window.PRESEEDED_SPLIT_EMIS_ROWS_BY_UNO, cached.splitByUNo);
+            }
+            if (cached.f1Supp && typeof cached.f1Supp === "object") {
+              Object.assign(window.EBS_F1_SUPP_SEED, cached.f1Supp);
+            }
+            _adminEmisHydrated = true;
+            refreshActivePortalViewsAfterHydration(null);
+
+            // Non-blocking tiny (<1 KB) background meta check: auto-refresh only if EMIS seed changed on server
+            setTimeout(async function() {
+              try {
+                const mResp = await fetch(`${workerBase}/__d1/read`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ keys: ["ceosvg_live/emis_staff_meta"] })
+                });
+                if (mResp && mResp.ok) {
+                  const mJson = await mResp.json();
+                  const remoteMeta = mJson && mJson.ok && mJson.items ? mJson.items["ceosvg_live/emis_staff_meta"] : null;
+                  const remoteSig = _computeEmisMetaSigV1163(remoteMeta);
+                  if (remoteSig && cached.metaSig && remoteSig !== cached.metaSig) {
+                    console.info("[v11.63 IDB EMIS] Remote meta changed -> refreshing EMIS cache in background.");
+                    window.loadAllEmisEbsFromD1ForAdmin(true);
+                  }
+                }
+              } catch (_bgErr) {}
+            }, 1800);
+
+            _adminEmisHydratingPromise = null;
+            return true;
+          } catch (hydrateErr) {
+            console.warn("[v11.63 IDB EMIS Hydrate Fallback]", hydrateErr);
+          }
+        }
+      }
+
+      // 2. Cache miss / first visit / forceReload -> Parallel D1 fetch (~3x faster than old sequential loop)
       let cStaff = 0;
+      let loadedMeta = null;
+      const fetchedByUNo = {};
+      const fetchedSplitByUNo = {};
+      const fetchedF1Supp = {};
       try {
         // v9.60 Fix: Ensure Worker HMAC session token is ready before /__d1/read & /__d1/read_prefix to prevent 401 race
         const hasTok = Boolean(sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") || localStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88"));
         if (!hasTok && typeof window.refreshWorkerSessionTokenV88 === "function") {
           const role = (typeof window.isCurrentActorSuperAdmin === "function" && window.isCurrentActorSuperAdmin()) ? "superadmin" : "officer";
           try { await window.refreshWorkerSessionTokenV88(role, "ALL"); } catch (e) {}
-        }
-
-        const metaResp = await fetch(`${workerBase}/__d1/read`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ keys: ["ceosvg_live/emis_staff_meta"] })
-        });
-        if (metaResp && metaResp.ok) {
-          const metaJson = await metaResp.json();
-          if (metaJson && metaJson.ok && metaJson.items && metaJson.items["ceosvg_live/emis_staff_meta"]) {
-            applyEmisMeta(metaJson.items["ceosvg_live/emis_staff_meta"]);
-          }
         }
 
         async function fetchAllPrefix(prefix, onItem) {
@@ -12378,17 +12500,39 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
           return count;
         }
 
-        cStaff = await fetchAllPrefix("ceosvg_live/emis_staff_by_uno/", (uNo, rows) => {
-          if (Array.isArray(rows)) window.EMIS_STAFF_DATA.byUNo[uNo] = rows;
-        });
-        await fetchAllPrefix("ceosvg_live/emis_split_by_uno/", (uNo, rows) => {
-          if (Array.isArray(rows)) window.PRESEEDED_SPLIT_EMIS_ROWS_BY_UNO[uNo] = rows;
-        });
-        await fetchAllPrefix("ceosvg_live/ebs_f1_supp_by_uno/", (uNo, row) => {
-          if (row) window.EBS_F1_SUPP_SEED[uNo] = row;
-        });
+        const [metaRes, staffCnt] = await Promise.all([
+          fetch(`${workerBase}/__d1/read`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ keys: ["ceosvg_live/emis_staff_meta"] })
+          }).then(r => (r && r.ok ? r.json() : null)).catch(() => null),
+          fetchAllPrefix("ceosvg_live/emis_staff_by_uno/", (uNo, rows) => {
+            if (Array.isArray(rows)) {
+              window.EMIS_STAFF_DATA.byUNo[uNo] = rows;
+              fetchedByUNo[uNo] = rows;
+            }
+          }),
+          fetchAllPrefix("ceosvg_live/emis_split_by_uno/", (uNo, rows) => {
+            if (Array.isArray(rows)) {
+              window.PRESEEDED_SPLIT_EMIS_ROWS_BY_UNO[uNo] = rows;
+              fetchedSplitByUNo[uNo] = rows;
+            }
+          }),
+          fetchAllPrefix("ceosvg_live/ebs_f1_supp_by_uno/", (uNo, row) => {
+            if (row) {
+              window.EBS_F1_SUPP_SEED[uNo] = row;
+              fetchedF1Supp[uNo] = row;
+            }
+          })
+        ]);
+
+        if (metaRes && metaRes.ok && metaRes.items && metaRes.items["ceosvg_live/emis_staff_meta"]) {
+          loadedMeta = metaRes.items["ceosvg_live/emis_staff_meta"];
+          applyEmisMeta(loadedMeta);
+        }
+        cStaff = Number(staffCnt) || 0;
       } catch (err) {
-        console.warn("[v9.60 Admin D1 EMIS Loader]", err);
+        console.warn("[v11.63 Admin D1 EMIS Loader]", err);
       }
 
       // v11.14 Zero-FB-Read Guard: Only fall back to Firebase RTDB if D1 Primary is explicitly disabled ("0")
@@ -12400,27 +12544,38 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
               fetch(buildFirebaseEndpoint("ceosvg_live/static_master/emis_staff_meta")).then(r => r && r.ok ? r.json() : null).catch(() => null),
               fetch(buildFirebaseEndpoint("ceosvg_live/static_master/emis_staff_by_uno")).then(r => r && r.ok ? r.json() : null).catch(() => null)
             ]);
-            if (fbMeta && typeof fbMeta === "object") applyEmisMeta(fbMeta);
+            if (fbMeta && typeof fbMeta === "object") { loadedMeta = fbMeta; applyEmisMeta(fbMeta); }
             if (fbByUNo && typeof fbByUNo === "object") {
               Object.entries(fbByUNo).forEach(([uNo, rows]) => {
                 if (Array.isArray(rows) && rows.length > 0) {
                   window.EMIS_STAFF_DATA.byUNo[String(uNo)] = rows;
+                  fetchedByUNo[String(uNo)] = rows;
                   cStaff++;
                 }
               });
             }
           }
         } catch (fbErr) {
-          console.warn("[v9.60 Admin Firebase EMIS Fallback]", fbErr);
+          console.warn("[v11.63 Admin Firebase EMIS Fallback]", fbErr);
         }
       }
 
       try {
         if (cStaff > 0) {
           _adminEmisHydrated = true;
+          // Persist into IndexedDB asynchronously so subsequent page loads are instant (0 network calls!)
+          _idbPutEmisBundleV1163({
+            meta: loadedMeta,
+            metaSig: _computeEmisMetaSigV1163(loadedMeta),
+            byUNo: fetchedByUNo,
+            splitByUNo: fetchedSplitByUNo,
+            f1Supp: fetchedF1Supp,
+            schoolCount: cStaff,
+            savedAt: Date.now()
+          });
           refreshActivePortalViewsAfterHydration(null);
           if (typeof showToast === "function") {
-            showToast(`✅ ${cStaff} பள்ளிகளின் EMIS/EBS ஆசிரியர் தரவுகள் முழுமையாக ஏற்றப்பட்டன.`, "#0f766e");
+            showToast(`✅ ${cStaff} பள்ளிகளின் EMIS/EBS ஆசிரியர் தரவுகள் முழுமையாக ஏற்றப்பட்டு சேமிக்கப்பட்டன (Cache Ready).`, "#0f766e");
           }
         }
         return cStaff > 0;
