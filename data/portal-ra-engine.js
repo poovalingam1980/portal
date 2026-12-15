@@ -5099,31 +5099,55 @@ window.syncMissingStudentsFromSiblingExamsV1063 = function() {
     const normEmis = (s) => String((s && s.emisId) || "").trim();
     const getKey = (s, i) => (typeof _studentMergeKeyV948 === "function") ? _studentMergeKeyV948(s, i) : (normEmis(s) ? ("E_" + normEmis(s)) : ("N_" + normSec(s) + "_" + normNm(s)));
 
+    // v11.64 Fix: Distinguish same-name students in the same section by EMIS ID (and Roll No / DOB when EMIS ID is blank)
+    const normRoll = (s) => String((s && s.rollNo) || "").trim().toUpperCase();
+    const normDob = (s) => String((s && s.dob) || "").trim();
+    const buildNoEmisSig = (s) => {
+      const sc = normSec(s), nm = normNm(s), rn = normRoll(s), db = normDob(s);
+      if (rn) return sc + "|" + nm + "|R:" + rn;
+      if (db) return sc + "|" + nm + "|D:" + db;
+      return sc + "|" + nm;
+    };
+
     // Index students already in active exam
     const exKeySet = new Set();
     const exEmisSet = new Set();
-    const exSecNmSet = new Set();
+    const exNoEmisSigSet = new Set(); // Only for existing rows that lack an EMIS ID
     rec.students.forEach((st, i) => {
       if (!st || typeof st !== "object") return;
       const k = getKey(st, i); if (k) exKeySet.add(k);
-      const em = normEmis(st); if (em) exEmisSet.add(em);
-      const nm = normNm(st); if (nm) exSecNmSet.add(normSec(st) + "|" + nm);
+      const em = normEmis(st);
+      if (em) {
+        exEmisSet.add(em);
+      } else {
+        const nm = normNm(st);
+        if (nm) exNoEmisSigSet.add(buildNoEmisSig(st));
+      }
     });
 
     // Collect candidate pool from cm.roster + ALL sibling exam terms of the same standard (ignoring deletedStudentKeys)
     const missing = [];
     const seenAddKey = new Set();
     const seenAddEmis = new Set();
-    const seenAddSecNm = new Set();
+    const seenAddNoEmisSig = new Set();
     const consider = (s, i) => {
       if (!s || typeof s !== "object") return;
       const nm = normNm(s);
       const em = normEmis(s);
       if (!nm && !em) return;
       const k = getKey(s, i);
-      const secNm = normSec(s) + "|" + nm;
-      if ((k && exKeySet.has(k)) || (em && exEmisSet.has(em)) || (nm && exSecNmSet.has(secNm))) return;
-      if ((k && seenAddKey.has(k)) || (em && seenAddEmis.has(em)) || (nm && seenAddSecNm.has(secNm))) return;
+      const noEmisSig = buildNoEmisSig(s);
+
+      if (em) {
+        // Distinct EMIS ID: match ONLY by EMIS ID (or exact key), NEVER falsely skip because another student shares the same name!
+        if (exEmisSet.has(em) || seenAddEmis.has(em)) return;
+        // Also avoid duplicating a legacy no-EMIS row with identical sec|name|rollNo
+        if (nm && exNoEmisSigSet.has(noEmisSig)) return;
+      } else {
+        if ((k && exKeySet.has(k)) || (nm && exNoEmisSigSet.has(noEmisSig))) return;
+        if ((k && seenAddKey.has(k)) || (nm && seenAddNoEmisSig.has(noEmisSig))) return;
+      }
+
       missing.push({
         stu: {
           id: s.id || ("STU_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6)),
@@ -5143,11 +5167,11 @@ window.syncMissingStudentsFromSiblingExamsV1063 = function() {
         },
         key: k,
         emis: em,
-        secNm: secNm
+        noEmisSig: noEmisSig
       });
       if (k) seenAddKey.add(k);
       if (em) seenAddEmis.add(em);
-      if (nm) seenAddSecNm.add(secNm);
+      else if (nm) seenAddNoEmisSig.add(noEmisSig);
     };
 
     cm.roster.forEach((r, i) => consider(r, i));
@@ -5217,9 +5241,9 @@ window.syncMissingStudentsFromSiblingExamsV1063 = function() {
       if (!cm.restoredStudentKeys.includes(rk)) cm.restoredStudentKeys.push(rk);
     });
 
-    // Index existing cm.roster to avoid duplicates when healing cm.roster
+    // Index existing cm.roster to avoid duplicates when healing cm.roster (v11.64: EMIS-first, never block same-name distinct EMIS IDs)
     const cmEmisSet = new Set(cm.roster.map(r => normEmis(r)).filter(Boolean));
-    const cmSecNmSet = new Set(cm.roster.map(r => normSec(r) + "|" + normNm(r)));
+    const cmNoEmisSigSet = new Set(cm.roster.filter(r => !normEmis(r)).map(r => buildNoEmisSig(r)));
 
     missing.forEach(m => {
       const copy = Object.assign({}, m.stu, {
@@ -5228,10 +5252,11 @@ window.syncMissingStudentsFromSiblingExamsV1063 = function() {
         markParts: {}
       });
       rec.students.push(copy);
-      if (!(m.emis && cmEmisSet.has(m.emis)) && !cmSecNmSet.has(m.secNm)) {
+      const alreadyInCm = m.emis ? cmEmisSet.has(m.emis) : cmNoEmisSigSet.has(m.noEmisSig);
+      if (!alreadyInCm) {
         cm.roster.push(Object.assign({}, m.stu));
         if (m.emis) cmEmisSet.add(m.emis);
-        cmSecNmSet.add(m.secNm);
+        else cmNoEmisSigSet.add(m.noEmisSig);
       }
     });
 
