@@ -3025,23 +3025,36 @@ function mergeSingleSchoolEbs27PacketIntoLocal(uNo, pkt) {
 }
 
 // Single-school targeted fetch (~15 KB instead of 16.34 MB!) when a School logs in
-async function pullSingleSchoolDataFromFirebase(uNo) {
+async function pullSingleSchoolDataFromFirebase(uNo, forceLive) {
   uNo = String(uNo || "").trim();
   const cleanUrl = normalizeFirebaseDbUrl(firebaseDbUrl);
   if (!uNo || !cleanUrl) return;
   try {
-    // v9.37 Unified: Fetch school slices + staff overrides/vault + delete request maps in parallel
+    // v11.60 Fix: Always fetch fresh uncached live data (?nocache=1) when Admin inspects a school or forceLive=true
+    const useLiveNoCache = Boolean(forceLive || (activeSchoolSession && activeSchoolSession.isAdminInspection));
+    const tsBust = Date.now();
+    const mkUrl = (p) => {
+      const baseEp = buildFirebaseEndpoint(p);
+      if (!baseEp || !useLiveNoCache) return baseEp;
+      return baseEp + (baseEp.includes("?") ? "&" : "?") + "nocache=1&_t=" + tsBust;
+    };
+    const fetchOpts = useLiveNoCache ? { cache: "no-store" } : undefined;
+    if (useLiveNoCache && window.__ceosvgD1CollCacheV982 && typeof window.__ceosvgD1CollCacheV982.delete === "function") {
+      window.__ceosvgD1CollCacheV982.delete("ceosvg_live/school_extra");
+      window.__ceosvgD1CollCacheV982.delete("ceosvg_live/ebs_2026_27");
+      window.__ceosvgD1CollCacheV982.delete("ceosvg_live/master_schools_by_uno");
+    }
     const uEnc = encodeURIComponent(uNo);
     const [rSch, rExt, rEbs, rRa, rOv, rVault, rDelMap, rResMap, rDelReqs] = await Promise.all([
-      fetch(buildFirebaseEndpoint("ceosvg_live/master_schools_by_uno/" + uEnc)).then(r => r.ok ? r.json() : null).catch(() => null),
-      fetch(buildFirebaseEndpoint("ceosvg_live/school_extra/" + uEnc)).then(r => r.ok ? r.json() : null).catch(() => null),
-      fetch(buildFirebaseEndpoint("ceosvg_live/ebs_2026_27/" + uEnc)).then(r => r.ok ? r.json() : null).catch(() => null),
-      fetch(buildFirebaseEndpoint("ceosvg_live/exam_result_analysis_by_uno/" + uEnc)).then(r => r.ok ? r.json() : null).catch(() => null),
-      fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_STAFF_OVERRIDES")).then(r => r.ok ? r.json() : null).catch(() => null),
-      fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_USER_EDITED_STAFF_VAULT_V1")).then(r => r.ok ? r.json() : null).catch(() => null),
-      fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_EMIS_DELETED_MAP_V1")).then(r => r.ok ? r.json() : null).catch(() => null),
-      fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_RESOLVED_DELETE_REQ_MAP_V1")).then(r => r.ok ? r.json() : null).catch(() => null),
-      fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_DELETE_REQUESTS")).then(r => r.ok ? r.json() : null).catch(() => null)
+      fetch(mkUrl("ceosvg_live/master_schools_by_uno/" + uEnc), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(mkUrl("ceosvg_live/school_extra/" + uEnc), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(mkUrl("ceosvg_live/ebs_2026_27/" + uEnc), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(mkUrl("ceosvg_live/exam_result_analysis_by_uno/" + uEnc), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(mkUrl("ceosvg_live/stores/CEOSVG_STAFF_OVERRIDES"), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(mkUrl("ceosvg_live/stores/CEOSVG_USER_EDITED_STAFF_VAULT_V1"), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(mkUrl("ceosvg_live/stores/CEOSVG_EMIS_DELETED_MAP_V1"), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(mkUrl("ceosvg_live/stores/CEOSVG_RESOLVED_DELETE_REQ_MAP_V1"), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(mkUrl("ceosvg_live/stores/CEOSVG_DELETE_REQUESTS"), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null)
     ]);
     if (rOv && typeof rOv === "object" && typeof reloadInMemoryStoreFromKey === "function") {
       reloadInMemoryStoreFromKey("CEOSVG_STAFF_OVERRIDES", rOv);
@@ -5933,15 +5946,22 @@ saveEbsStaffProfileModal = async function(e) {
     renderSchoolStaffTable(extra);
     renderSchoolStaffStrengthUI(activeSchoolSession);
   }
-  saveSchoolEbs2026Data(false, uNo);
-  showToast(`✅ [${fullProf ? fullProf.name : staffId}] அனைத்து விவரங்களும் (மின்னஞ்சல், தேர்வு மையம், சான்றிதழ் உட்பட) முழுமையாகச் சேமிக்கப்பட்டன!`, "#16a34a");
+  await saveSchoolEbs2026Data(false, uNo);
+  const st1160 = window.__lastEbsCloudSaveStatusV1160;
+  if (st1160 && st1160.uNo === uNo && st1160.ok === false) {
+    showToast(`⚠️ [${fullProf ? fullProf.name : staffId}] உள்ளூர் கணினியில் பதிவானது, ஆனால் கிளவுட் ஒத்திசைவு தோல்வி (${st1160.error || "Network"}). மீண்டும் Save அழுத்தவும்!`, "#dc2626", true);
+  } else {
+    showToast(`✅ [${fullProf ? fullProf.name : staffId}] அனைத்து விவரங்களும் கிளவுட் சர்வரில் (D1/Firebase) முழுமையாகச் சேமிக்கப்பட்டன!`, "#16a34a");
+  }
 };
 
 // Also upgrade triggerUploadEbsExemptionCertificate so when a certificate is uploaded inside the modal,
 // it preserves ALL other fields currently entered in the modal AND shows the conditional original certificate instruction!
 // v9.37 Cleanup: Removed superseded v6.0 triggerUploadEbsExemptionCertificate wrapper (consolidated in v6.7)
 
-// Also attach live auto-save on input/select changes inside `openEbsStaffProfileModal` AND show conditional note if certificate already exists!
+// v11.60 Fix: NEVER mutate extra.ebs2026.staffProfiles or CEOSVG_USER_EDITED_STAFF_VAULT_V1 on modal input/change!
+// Only refresh certificate UI note on change; actual profile save happens strictly on Save submit (`saveEbsStaffProfileModal`)
+// so unsaved edits never falsely show "Complete" on the school's screen!
 const _v60OrigOpenEbsStaffProfileModal = openEbsStaffProfileModal;
 openEbsStaffProfileModal = function(uNo, staffId) {
   _v60OrigOpenEbsStaffProfileModal(uNo, staffId);
@@ -5949,23 +5969,9 @@ openEbsStaffProfileModal = function(uNo, staffId) {
   const formEl = document.getElementById("ebsStaffProfileForm");
   if (formEl && !formEl._v60LiveSyncAttached) {
     formEl._v60LiveSyncAttached = true;
-    const syncNow = () => {
-      if (!_activeEbsEditingStaff) return;
-      const p = readCurrentEbsStaffModalDomIntoProfile(_activeEbsEditingStaff.uNo, _activeEbsEditingStaff.staffId, _activeEbsEditingStaff.isTeaching);
-      if (p) {
-        const extra = getSchoolExtra(_activeEbsEditingStaff.uNo);
-        if (extra) {
-          if (!extra.ebs2026) extra.ebs2026 = {};
-          if (!extra.ebs2026.staffProfiles) extra.ebs2026.staffProfiles = {};
-          extra.ebs2026.staffProfiles[_activeEbsEditingStaff.staffId] = p;
-        }
-        const vault = getUserEditedStaffVault();
-        vault[_activeEbsEditingStaff.staffId] = p;
-        saveUserEditedStaffVault(vault, true);
-      }
+    formEl.addEventListener("change", () => {
       refreshModalExemptionOriginalSubmitNote();
-    };
-    formEl.addEventListener("change", syncNow);
+    });
   }
 };
 
@@ -6678,10 +6684,12 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
   function syncSingleSchoolOnAdminInspect(uNo) {
     const cleanUNo = String(uNo || "").trim();
     if (!cleanUNo || typeof pullSingleSchoolDataFromFirebase !== "function") return;
-    pullSingleSchoolDataFromFirebase(cleanUNo).then(() => {
+    pullSingleSchoolDataFromFirebase(cleanUNo, true).then(() => {
       try {
         if (activeSchoolSession && String(activeSchoolSession.uNo) === cleanUNo) {
+          if (typeof applyAllSavedStaffEditsToSchool === "function") applyAllSavedStaffEditsToSchool(cleanUNo);
           if (typeof renderSchoolDashboard === "function") renderSchoolDashboard();
+          if (typeof renderSchoolEbsModule === "function") renderSchoolEbsModule();
           if (typeof renderSchoolMidTermModule === "function" && currentSchoolTabKey === "midTerm") {
             renderSchoolMidTermModule();
           }

@@ -25185,29 +25185,66 @@ extra.updatedAt = new Date().toISOString();
 safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore, true);
 const packet = buildSchoolEbsSheetPacket(uNo, schObj.sn || 1);
 const ebsSheetId = getDedicatedEbsSheetId();
-// v11.15 Fix: Directly await atomic D1 PUT to BOTH school_extra/{uNo} AND ebs_2026_27/{uNo} so EBS & Final Lock NEVER revert!
+// v11.60 Fix: Strict HTTP res.ok check + 1x auto-retry (with token refresh on 401/403) + Offline Retry Queue + real warning on failure!
+let _ebsCloudSaveOkV1160 = true;
+let _ebsCloudSaveErrV1160 = "";
 if (typeof buildFirebaseEndpoint === "function") {
   try {
     const _uEnc992 = encodeURIComponent(uNo);
     const _ebsPkt992 = { uNo: uNo, ebs2026: extra.ebs2026 || {}, sheetRows: packet || {}, updatedAt: extra.updatedAt };
-    await Promise.all([
-      fetch(buildFirebaseEndpoint("ceosvg_live/school_extra/" + _uEnc992), {
-        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(extra)
-      }).catch(() => {}),
-      fetch(buildFirebaseEndpoint("ceosvg_live/ebs_2026_27/" + _uEnc992), {
-        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(_ebsPkt992)
-      }).catch(() => {})
+    const _putWithRetryV1160 = async (pathStr, payloadObj, tagName) => {
+      let lastErr = "";
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+          const resp = await fetch(buildFirebaseEndpoint(pathStr), {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payloadObj)
+          });
+          if (resp && resp.ok) {
+            if (window.CEOSVG_OFFLINE_RETRY_QUEUE) window.CEOSVG_OFFLINE_RETRY_QUEUE.remove(pathStr);
+            return { ok: true };
+          }
+          const st = resp ? resp.status : 0;
+          lastErr = "HTTP " + st;
+          if ((st === 401 || st === 403) && attempt === 1 && typeof window.refreshWorkerSessionTokenV88 === "function") {
+            try { await window.refreshWorkerSessionTokenV88("", "", true); } catch (_tokErr) {}
+          }
+        } catch (netErr) {
+          lastErr = (netErr && netErr.message) ? netErr.message : "Network error";
+        }
+        if (attempt === 1) await new Promise(r => setTimeout(r, 1200));
+      }
+      if (window.CEOSVG_OFFLINE_RETRY_QUEUE) {
+        window.CEOSVG_OFFLINE_RETRY_QUEUE.enqueue(pathStr, uNo, payloadObj, tagName, lastErr);
+      }
+      return { ok: false, error: lastErr };
+    };
+    const [rExtPut, rEbsPut] = await Promise.all([
+      _putWithRetryV1160("ceosvg_live/school_extra/" + _uEnc992, extra, "school_extra"),
+      _putWithRetryV1160("ceosvg_live/ebs_2026_27/" + _uEnc992, _ebsPkt992, "ebs_2026_27")
     ]);
+    if (!rExtPut.ok || !rEbsPut.ok) {
+      _ebsCloudSaveOkV1160 = false;
+      _ebsCloudSaveErrV1160 = [rExtPut.ok ? "" : rExtPut.error, rEbsPut.ok ? "" : rEbsPut.error].filter(Boolean).join(" / ");
+      if (typeof showToast === "function") {
+        showToast(`⚠️ எச்சரிக்கை: பள்ளி [${uNo}] EBS தரவு கிளவுட் சர்வரில் சேமிக்கப்படவில்லை (${_ebsCloudSaveErrV1160}). இணைய இணைப்பைச் சரிபார்த்து மீண்டும் Save அழுத்தவும்!`, "#dc2626", true);
+      }
+    }
     if (window.__ceosvgD1CollCacheV982 && typeof window.__ceosvgD1CollCacheV982.delete === "function") {
       window.__ceosvgD1CollCacheV982.delete("ceosvg_live/school_extra");
       window.__ceosvgD1CollCacheV982.delete("ceosvg_live/ebs_2026_27");
       window.__ceosvgD1CollCacheV982.delete("ceosvg_live/school_summary_index");
     }
-    if (typeof window.pushSingleSchoolSummaryIndexToFirebase === "function") {
+    if (_ebsCloudSaveOkV1160 && typeof window.pushSingleSchoolSummaryIndexToFirebase === "function") {
       try { await window.pushSingleSchoolSummaryIndexToFirebase(uNo); } catch (_psErr) {}
     }
-  } catch (_ebsD1Err) {}
+  } catch (_ebsD1Err) {
+    _ebsCloudSaveOkV1160 = false;
+    _ebsCloudSaveErrV1160 = String(_ebsD1Err || "");
+  }
 }
+window.__lastEbsCloudSaveStatusV1160 = { uNo: uNo, ok: _ebsCloudSaveOkV1160, error: _ebsCloudSaveErrV1160, ts: Date.now() };
 if (typeof pushCloudUpdate === "function") {
 pushCloudUpdate("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore, `School [${uNo}] updated EBS 2026-27 (F1-F4)`, uNo, packet);
 }
