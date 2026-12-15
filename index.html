@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="ta">
 <head>
-<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v11.60)</title>
+<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v11.61)</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <script>
 // === CEOSVG v11.49: Auto-Detect Newer Live index.html & Bypass Stale Browser Cache ===
 (function(){
-  var CUR_VER = "v11.60";
+  var CUR_VER = "v11.61";
   window.CEOSVG_PORTAL_VERSION = CUR_VER;
   try {
     if (location.protocol.indexOf("http") !== 0) return;
@@ -915,7 +915,7 @@ document.addEventListener("click", function(ev) {
 </div>
 <!-- 1A. UNIFIED SIGN-IN FORM (BOTH SCHOOL & ADMIN IN ONE WINDOW) -->
 <div id="authPaneSchoolLogin">
-<h2 class="signin-right-title" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>Sign in</span><span id="portalVersionLoginBadge" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; font-size:0.72rem; font-weight:900; padding:2px 9px; border-radius:999px;">பதிப்பு v11.60</span></h2>
+<h2 class="signin-right-title" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>Sign in</span><span id="portalVersionLoginBadge" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; font-size:0.72rem; font-weight:900; padding:2px 9px; border-radius:999px;">பதிப்பு v11.61</span></h2>
 <form action="javascript:void(0);" onsubmit="handleSchoolLoginSubmit(event); return false;">
 <!-- User Name Input (School U.NO / UDISE / Admin ID) -->
 <div class="modern-input-box">
@@ -6447,13 +6447,13 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
 <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; margin-bottom:14px; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #cbd5e1;">
 <div class="form-group" style="margin-bottom:0;">
 <label for="admEbsFilterBlock" class="form-label" style="font-size:0.76rem; font-weight:800;">1. ஒன்றியம் (Block)</label>
-<select id="admEbsFilterBlock" class="form-control" onchange="renderAdminEbsMasterDashboard()">
+<select id="admEbsFilterBlock" class="form-control" onchange="renderAdminEbsSchoolsTableOnly()">
 <option value="">அனைத்து 12 ஒன்றியங்கள் (All Blocks)</option>
 </select>
 </div>
 <div class="form-group" style="margin-bottom:0;">
 <label for="admEbsFilterLevel" class="form-label" style="font-size:0.76rem; font-weight:800;">2. பள்ளி நிலை (Level)</label>
-<select id="admEbsFilterLevel" class="form-control" onchange="renderAdminEbsMasterDashboard()">
+<select id="admEbsFilterLevel" class="form-control" onchange="renderAdminEbsSchoolsTableOnly()">
 <option value="">அனைத்தும் (HS &amp; HSS)</option>
 <option value="HSS">HSS (மேல்நிலைப்பள்ளிகள் - F1 to F4)</option>
 <option value="HS">HS (உயர்நிலைப்பள்ளிகள் - F1, F3, F4)</option>
@@ -6461,7 +6461,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
 </div>
 <div class="form-group" style="margin-bottom:0;">
 <label for="admEbsFilterMgmt" class="form-label" style="font-size:0.76rem; font-weight:800;">3. நிர்வாகம் (Management)</label>
-<select id="admEbsFilterMgmt" class="form-control" onchange="renderAdminEbsMasterDashboard()">
+<select id="admEbsFilterMgmt" class="form-control" onchange="renderAdminEbsSchoolsTableOnly()">
 <option value="">அனைத்து நிர்வாகம் (All)</option>
 <option value="1G">1G - அரசுப் பள்ளி (Govt)</option>
 <option value="2A">2A - அரசு உதவிபெறும் (Aided)</option>
@@ -6470,7 +6470,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
 </div>
 <div class="form-group" style="margin-bottom:0;">
 <label for="admEbsFilterStatus" class="form-label" style="font-size:0.76rem; font-weight:800;">4. நிறைவு &amp; பூட்டு நிலை (Status)</label>
-<select id="admEbsFilterStatus" class="form-control" onchange="renderAdminEbsMasterDashboard()">
+<select id="admEbsFilterStatus" class="form-control" onchange="renderAdminEbsSchoolsTableOnly()">
 <option value="">அனைத்து நிலைகளும் (All Schools)</option>
 <option value="FORMS_INCOMPLETE">📝 படிவங்கள் 100% பூர்த்தி ஆகாதவை</option>
 <option value="READY_UNLOCKED">🟢 100% தயார் — HM பூட்டு நிலுவை</option>
@@ -6479,7 +6479,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
 </div>
 <div class="form-group" style="margin-bottom:0;">
 <label for="admEbsFilterSearch" class="form-label" style="font-size:0.76rem; font-weight:800;">5. பள்ளி தேடல் (U.NO / பெயர்)</label>
-<input type="text" id="admEbsFilterSearch" class="form-control" placeholder="🔍 U.NO, UDISE, பள்ளிப் பெயர்..." oninput="renderAdminEbsMasterDashboard()">
+<input type="text" id="admEbsFilterSearch" class="form-control" placeholder="🔍 U.NO, UDISE, பள்ளிப் பெயர்..." oninput="scheduleAdminEbsSearchFilter()">
 </div>
 </div>
 <div class="table-responsive" style="max-height:560px; overflow-y:auto; border:1px solid #cbd5e1; border-radius:8px;">
@@ -7439,7 +7439,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
 தமிழ்நாடு பள்ளிக் கல்வித்துறை | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை மாவட்டம் - 630562 | <a href="tel:04575240408" style="color:#0284c7; text-decoration:none;">☎️ 04575-240408</a>
 </p>
 <p style="font-size:0.8rem; color:#64748b;">
-© 2026 Chief Educational Office, Sivagangai (<strong>portal.ceosvg.in</strong>) &bull; பதிப்பு (Version): <strong>v11.60</strong>
+© 2026 Chief Educational Office, Sivagangai (<strong>portal.ceosvg.in</strong>) &bull; பதிப்பு (Version): <strong>v11.61</strong>
 </p>
 </footer>
 </div>
@@ -8487,7 +8487,7 @@ if (typeof window.showPortalAlertToastV1131 !== "function") {
   };
 }
 </script>
-<script src="data/portal-core.js?v=11.60"></script>
+<script src="data/portal-core.js?v=11.61"></script>
 
 <!-- HM FINAL DECLARATION LOCK MODAL -->
 <div id="ebsHmFinalLockModal" class="modal-backdrop">

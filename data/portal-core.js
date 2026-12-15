@@ -27195,11 +27195,29 @@ function selectAdmEbsBlockFilterChip(blockName) {
   const sel = document.getElementById("admEbsFilterBlock");
   if (!sel) return;
   sel.value = (sel.value === blockName) ? "" : blockName;
-  renderAdminEbsMasterDashboard();
+  renderAdminEbsSchoolsTableOnly();
 }
 
 window._admEbsSortCol = window._admEbsSortCol || "uNo";
 window._admEbsSortDir = window._admEbsSortDir || "asc";
+window._admEbsDashboardCacheV1161 = null;
+window._admEbsSearchDebounceTimerV1161 = null;
+
+window.invalidateAdminEbsDashboardCache = function() {
+  window._admEbsDashboardCacheV1161 = null;
+};
+
+// v11.61: 200ms Debounced search filter (never blocks keystroke painting or recomputes 283 schools)
+window.scheduleAdminEbsSearchFilter = function() {
+  if (window._admEbsSearchDebounceTimerV1161) {
+    clearTimeout(window._admEbsSearchDebounceTimerV1161);
+  }
+  window._admEbsSearchDebounceTimerV1161 = setTimeout(function() {
+    window._admEbsSearchDebounceTimerV1161 = null;
+    renderAdminEbsSchoolsTableOnly();
+  }, 200);
+};
+
 window.toggleAdmEbsTableSort = function(colKey) {
   if (window._admEbsSortCol === colKey) {
     window._admEbsSortDir = (window._admEbsSortDir === "asc") ? "desc" : "asc";
@@ -27207,8 +27225,9 @@ window.toggleAdmEbsTableSort = function(colKey) {
     window._admEbsSortCol = colKey;
     window._admEbsSortDir = "asc";
   }
-  renderAdminEbsMasterDashboard();
+  renderAdminEbsSchoolsTableOnly();
 };
+
 function renderAdminEbsMasterDashboard() {
   const ebsSchools = getEbs282MasterSchools();
   const blockSel = document.getElementById("admEbsFilterBlock");
@@ -27223,20 +27242,21 @@ function renderAdminEbsMasterDashboard() {
   }
   const idInput = document.getElementById("admEbsSheetIdInput");
   if (idInput) idInput.value = getDedicatedEbsSheetId();
-  const fBlock = (document.getElementById("admEbsFilterBlock")?.value || "").trim();
-  const fLevel = (document.getElementById("admEbsFilterLevel")?.value || "").trim();
-  const fMgmt = (document.getElementById("admEbsFilterMgmt")?.value || "").trim();
-  const fStatus = (document.getElementById("admEbsFilterStatus")?.value || "").trim();
-  const fSearch = (document.getElementById("admEbsFilterSearch")?.value || "").trim().toLowerCase();
 
   let hssCount = 0;
   let totalF3 = 0, totalF4 = 0;
   let distStaff = 0, distWaOk = 0, distEmailOk = 0, distLocked = 0, distOtpPendingSchools = 0, distPctSum = 0;
   const blockStats = {};
-
   const readinessMap = {};
+  const isHssMap = {};
+  const searchHaystackMap = {};
+
   ebsSchools.forEach(s => {
-    if (isHigherSecondarySchool(s)) hssCount++;
+    const isHss = isHigherSecondarySchool(s);
+    isHssMap[s.uNo] = isHss;
+    if (isHss) hssCount++;
+    searchHaystackMap[s.uNo] = `${s.uNo} ${s.udiseNo} ${s.nameEn} ${s.nameTa} ${s.block}`.toLowerCase();
+
     const r = evaluateSchoolEbsOverallReadiness(s.uNo);
     readinessMap[s.uNo] = r;
     totalF3 += r.teachTotal;
@@ -27255,6 +27275,15 @@ function renderAdminEbsMasterDashboard() {
     if (r.finalLock && r.finalLock.locked) blockStats[blk].locked++;
     if (r.pendingWaOtp > 0 || r.pendingEmailOtp > 0) blockStats[blk].otpPending++;
   });
+
+  // v11.61: Cache full 283-school readiness & pre-normalized search index so search/filter/sort run in <5ms
+  window._admEbsDashboardCacheV1161 = {
+    ebsSchools,
+    readinessMap,
+    isHssMap,
+    searchHaystackMap,
+    builtAt: Date.now()
+  };
 
   const trackerKpiEl = document.getElementById("admEbsTrackerKpiRow");
   if (trackerKpiEl) {
@@ -27284,24 +27313,6 @@ function renderAdminEbsMasterDashboard() {
     `;
   }
 
-  const filtered = ebsSchools.filter(s => {
-    if (fBlock && s.block !== fBlock) return false;
-    const isHss = isHigherSecondarySchool(s);
-    if (fLevel === "HSS" && !isHss) return false;
-    if (fLevel === "HS" && isHss) return false;
-    if (fMgmt && !String(s.mgmt1 || "").startsWith(fMgmt.charAt(0))) return false;
-    const r = readinessMap[s.uNo];
-    if (fStatus === "OTP_PENDING" && r.pendingWaOtp === 0 && r.pendingEmailOtp === 0) return false;
-    if (fStatus === "FORMS_INCOMPLETE" && r.is100PercentReady) return false;
-    if (fStatus === "READY_UNLOCKED" && (!r.is100PercentReady || (r.finalLock && r.finalLock.locked))) return false;
-    if (fStatus === "FINAL_LOCKED" && !(r.finalLock && r.finalLock.locked)) return false;
-    if (fSearch) {
-      const hay = `${s.uNo} ${s.udiseNo} ${s.nameEn} ${s.nameTa} ${s.block}`.toLowerCase();
-      if (!hay.includes(fSearch)) return false;
-    }
-    return true;
-  });
-
   const f1El = document.getElementById("admEbsStatF1Count");
   if (f1El) f1El.textContent = `${ebsSchools.length} பள்ளிகள்`;
   const f2El = document.getElementById("admEbsStatF2Count");
@@ -27313,6 +27324,41 @@ function renderAdminEbsMasterDashboard() {
   if (typeof renderAdminEbsDeleteReqsBox === "function") {
     renderAdminEbsDeleteReqsBox();
   }
+
+  renderAdminEbsSchoolsTableOnly();
+}
+
+// v11.61: Lightweight table-only filter & sort using cached 283-school readinessMap (skips KPI & Delete Requests rebuilds)
+function renderAdminEbsSchoolsTableOnly() {
+  const cache = window._admEbsDashboardCacheV1161;
+  if (!cache || !Array.isArray(cache.ebsSchools) || !cache.readinessMap) {
+    renderAdminEbsMasterDashboard();
+    return;
+  }
+  const { ebsSchools, readinessMap, isHssMap, searchHaystackMap } = cache;
+  const fBlock = (document.getElementById("admEbsFilterBlock")?.value || "").trim();
+  const fLevel = (document.getElementById("admEbsFilterLevel")?.value || "").trim();
+  const fMgmt = (document.getElementById("admEbsFilterMgmt")?.value || "").trim();
+  const fStatus = (document.getElementById("admEbsFilterStatus")?.value || "").trim();
+  const fSearch = (document.getElementById("admEbsFilterSearch")?.value || "").trim().toLowerCase();
+
+  const filtered = ebsSchools.filter(s => {
+    if (fBlock && s.block !== fBlock) return false;
+    const isHss = Boolean(isHssMap[s.uNo]);
+    if (fLevel === "HSS" && !isHss) return false;
+    if (fLevel === "HS" && isHss) return false;
+    if (fMgmt && !String(s.mgmt1 || "").startsWith(fMgmt.charAt(0))) return false;
+    const r = readinessMap[s.uNo];
+    if (fStatus === "OTP_PENDING" && r.pendingWaOtp === 0 && r.pendingEmailOtp === 0) return false;
+    if (fStatus === "FORMS_INCOMPLETE" && r.is100PercentReady) return false;
+    if (fStatus === "READY_UNLOCKED" && (!r.is100PercentReady || (r.finalLock && r.finalLock.locked))) return false;
+    if (fStatus === "FINAL_LOCKED" && !(r.finalLock && r.finalLock.locked)) return false;
+    if (fSearch) {
+      const hay = searchHaystackMap[s.uNo] || "";
+      if (!hay.includes(fSearch)) return false;
+    }
+    return true;
+  });
 
   const tbody = document.getElementById("admEbsSchoolsTbody");
   if (!tbody) return;
