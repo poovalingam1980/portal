@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="ta">
 <head>
-<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v11.61)</title>
+<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v11.62)</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <script>
 // === CEOSVG v11.49: Auto-Detect Newer Live index.html & Bypass Stale Browser Cache ===
 (function(){
-  var CUR_VER = "v11.61";
+  var CUR_VER = "v11.62";
   window.CEOSVG_PORTAL_VERSION = CUR_VER;
   try {
     if (location.protocol.indexOf("http") !== 0) return;
@@ -915,7 +915,7 @@ document.addEventListener("click", function(ev) {
 </div>
 <!-- 1A. UNIFIED SIGN-IN FORM (BOTH SCHOOL & ADMIN IN ONE WINDOW) -->
 <div id="authPaneSchoolLogin">
-<h2 class="signin-right-title" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>Sign in</span><span id="portalVersionLoginBadge" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; font-size:0.72rem; font-weight:900; padding:2px 9px; border-radius:999px;">பதிப்பு v11.61</span></h2>
+<h2 class="signin-right-title" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>Sign in</span><span id="portalVersionLoginBadge" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; font-size:0.72rem; font-weight:900; padding:2px 9px; border-radius:999px;">பதிப்பு v11.62</span></h2>
 <form action="javascript:void(0);" onsubmit="handleSchoolLoginSubmit(event); return false;">
 <!-- User Name Input (School U.NO / UDISE / Admin ID) -->
 <div class="modern-input-box">
@@ -1017,7 +1017,7 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 <div>
 <label for="regSearchQueryInput" class="form-label" style="font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:4px;">1. பள்ளி U.No / UDISE எண் தேடல் (Quick Search)</label>
 <div style="display:flex; gap:6px;">
-<input type="text" id="regSearchQueryInput" class="form-control" placeholder="U.No / UDISE / பள்ளிப் பெயர் (எ.கா: 101)..." oninput="lookupSchoolForRegistration(true)" onkeydown="if(event.key==='Enter'){event.preventDefault(); lookupSchoolForRegistration(false);}" style="padding:7px 10px; font-size:0.84rem;">
+<input type="text" id="regSearchQueryInput" class="form-control" placeholder="U.No / UDISE / பள்ளிப் பெயர் (எ.கா: 101)..." oninput="ceosvgDebounceV1162('regSearch', function(){ lookupSchoolForRegistration(true); }, 200)" onkeydown="if(event.key==='Enter'){event.preventDefault(); lookupSchoolForRegistration(false);}" style="padding:7px 10px; font-size:0.84rem;">
 <button type="button" class="btn btn-primary btn-sm" onclick="lookupSchoolForRegistration(false)" style="white-space:nowrap; padding:7px 12px;">🔍 Search</button>
 </div>
 </div>
@@ -2973,7 +2973,7 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 </div>
 </div>
 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:1; min-width:300px; justify-content:flex-end;">
-<input type="text" id="admDirectSchoolSearchInput" class="form-control" placeholder="🔍 U.NO / UDISE / பள்ளிப் பெயர் தட்டச்சு செய்க..." oninput="filterAdminDirectSchoolDropdown(this.value, 'admDirectSchoolSelect')" onkeydown="if(event.key==='Enter'){event.preventDefault(); triggerAdminDirectSchoolLogin('admDirectSchoolSelect', 'admDirectSchoolSearchInput');}" style="max-width:230px; padding:7px 10px; font-size:0.84rem; font-weight:700; border:1.5px solid #93c5fd; background:#fff;">
+<input type="text" id="admDirectSchoolSearchInput" class="form-control" placeholder="🔍 U.NO / UDISE / பள்ளிப் பெயர் தட்டச்சு செய்க..." oninput="var _v=this.value; ceosvgDebounceV1162('admDirectSch', function(){ filterAdminDirectSchoolDropdown(_v, 'admDirectSchoolSelect'); }, 200)" onkeydown="if(event.key==='Enter'){event.preventDefault(); triggerAdminDirectSchoolLogin('admDirectSchoolSelect', 'admDirectSchoolSearchInput');}" style="max-width:230px; padding:7px 10px; font-size:0.84rem; font-weight:700; border:1.5px solid #93c5fd; background:#fff;">
 <select id="admDirectSchoolSelect" class="form-control" style="max-width:340px; padding:7px 10px; font-size:0.84rem; font-weight:800; color:#0f294a; border:1.5px solid #2563eb; background:#fff;">
 <option value="">-- பள்ளியைத் தேர்ந்தெடுக்கவும் (309 பள்ளிகள்) --</option>
 </select>
@@ -3401,7 +3401,7 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 <div class="grid-4" style="margin-bottom:10px;">
 <div style="grid-column: span 2;">
 <label for="admFilterSearch" class="form-label" style="font-size:0.78rem;">🔍 விரைவுத் தேடல் (பெயர் / U.No / UDISE / DGE / தலைமையாசிரியர்):</label>
-<input type="text" id="admFilterSearch" class="form-control" style="padding:7px 10px; font-size:0.86rem;" placeholder="தட்டச்சு செய்க..." oninput="renderAdminDirectoryTable()">
+<input type="text" id="admFilterSearch" class="form-control" style="padding:7px 10px; font-size:0.86rem;" placeholder="தட்டச்சு செய்க..." oninput="ceosvgDebounceV1162('admDirSearch', function(){ renderAdminDirectoryTable(true); }, 200)">
 </div>
 <div>
 <label for="admFilterMgmt1" class="form-label" style="font-size:0.78rem;">🏛️ முதன்மை நிர்வாகம் (MANAGEMENT_1):</label>
@@ -3906,7 +3906,7 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 </div>
 <div class="form-group" style="margin-bottom:0;">
 <label for="admCentreSearch" class="form-label" style="font-size:0.75rem; font-weight:800;">🔍 பள்ளி / மையம் தேடல்</label>
-<input type="text" id="admCentreSearch" class="form-control" placeholder="🔍 மைய எண், U.No, ஒன்றியம், பள்ளி..." oninput="renderAdminExamCentresTable()" style="font-weight:800; background:#fff;">
+<input type="text" id="admCentreSearch" class="form-control" placeholder="🔍 மைய எண், U.No, ஒன்றியம், பள்ளி..." oninput="ceosvgDebounceV1162('admCentreSearch', function(){ renderAdminExamCentresTable(); }, 200)" style="font-weight:800; background:#fff;">
 </div>
 <div class="form-group" style="margin-bottom:0;">
 <label for="admBulkInvigInput" class="form-label" style="font-size:0.75rem; font-weight:900; color:#b45309;">⚡ தேர்ந்தெடுத்த மையங்களுக்கு மொத்தமாக நிர்ணயம் செய்:</label>
@@ -4108,7 +4108,7 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 </div>
 <div id="cirSpecificSchoolsPickerPanel" style="display:none; margin-top:8px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px;">
 <div style="display:flex; gap:6px; margin-bottom:6px; flex-wrap:wrap;">
-<input type="text" id="cirSpecificSchoolSearch" class="form-control" placeholder="🔍 U.NO, பள்ளிப் பெயர் அல்லது ஒன்றியம் தேடுக..." oninput="filterCirSpecificSchoolsList(this.value)" style="flex:1; min-width:180px; padding:4px 8px; font-size:0.78rem;">
+<input type="text" id="cirSpecificSchoolSearch" class="form-control" placeholder="🔍 U.NO, பள்ளிப் பெயர் அல்லது ஒன்றியம் தேடுக..." oninput="var _v=this.value; ceosvgDebounceV1162('cirSpecSch', function(){ filterCirSpecificSchoolsList(_v); }, 200)" style="flex:1; min-width:180px; padding:4px 8px; font-size:0.78rem;">
 <button type="button" class="btn btn-outline btn-sm" onclick="selectAllVisibleCirSchools(true)" style="font-size:0.72rem; padding:3px 8px; font-weight:800; color:#15803d; border-color:#86efac;">☑️ Select All</button>
 <button type="button" class="btn btn-outline btn-sm" onclick="selectAllVisibleCirSchools(false)" style="font-size:0.72rem; padding:3px 8px; font-weight:800; color:#dc2626; border-color:#fca5a5;">✕ Clear Selection</button>
 </div>
@@ -4291,7 +4291,7 @@ HSS_GROUP_DETAILS.xlsx அடிப்படையில் 16 அதிகா�
 <option value="ARTS">2 - ARTS (கலை &amp; வணிகவியல் பிரிவு)</option>
 <option value="VOCATIONAL">3 - VOCATIONAL (தொழிற்கல்விப் பிரிவு)</option>
 </select>
-<input type="text" id="admHssGrpSearchInput" class="form-control" style="width:260px; font-size:0.84rem;" placeholder="Group Code, பெயர், பாடம் தேடுக..." oninput="renderAdminHssGroupMasterTable()">
+<input type="text" id="admHssGrpSearchInput" class="form-control" style="width:260px; font-size:0.84rem;" placeholder="Group Code, பெயர், பாடம் தேடுக..." oninput="ceosvgDebounceV1162('admHssGrp', function(){ renderAdminHssGroupMasterTable(); }, 200)">
 </div>
 <div style="font-size:0.85rem; font-weight:900; color:#0f766e;">
 மொத்த பாடப்பிரிவுகள் (Total Groups): <span id="admHssGrpTotalBadge">16</span>
@@ -4331,7 +4331,7 @@ HSS_GROUP_DETAILS.xlsx அடிப்படையில் 16 அதிகா�
 <option value="RESTORED">♻️ மீண்டும் மீட்டமைக்கப்பட்டவை (Restored)</option>
 <option value="REJECTED">❌ நிராகரிக்கப்பட்டவை (Rejected)</option>
 </select>
-<input type="text" id="admDelReqSearchInput" class="form-control" style="width:240px; padding:5px 10px; font-size:0.82rem;" placeholder="🔍 பள்ளி U.No, பெயர், Staff ID தேடுக..." oninput="renderAdminDeleteRequestsTable()">
+<input type="text" id="admDelReqSearchInput" class="form-control" style="width:240px; padding:5px 10px; font-size:0.82rem;" placeholder="🔍 பள்ளி U.No, பெயர், Staff ID தேடுக..." oninput="ceosvgDebounceV1162('admDelReq', function(){ renderAdminDeleteRequestsTable(); }, 200)">
 <button type="button" class="btn btn-outline btn-sm" onclick="exportDeleteRequestsCsv()">📥 நீக்கக் கோரிக்கைகள் CSV</button>
 </div>
 </div>
@@ -4389,7 +4389,7 @@ HSS_GROUP_DETAILS.xlsx அடிப்படையில் 16 அதிகா�
         <option value="F3">👨‍🏫 Form-III (ஆசிரியர்கள் மட்டும்)</option>
         <option value="F4">🧑‍💼 Form-IV (அலுவலகப் பணியாளர்கள் மட்டும்)</option>
       </select>
-      <input type="text" id="admArcSearchInput" class="form-control" style="width:230px; padding:5px 10px; font-size:0.80rem;" placeholder="🔍 பள்ளி U.No, பெயர், EMIS ID தேடுக..." oninput="renderAdminDeletedStaffArchiveTable()">
+      <input type="text" id="admArcSearchInput" class="form-control" style="width:230px; padding:5px 10px; font-size:0.80rem;" placeholder="🔍 பள்ளி U.No, பெயர், EMIS ID தேடுக..." oninput="ceosvgDebounceV1162('admArcStaff', function(){ renderAdminDeletedStaffArchiveTable(); }, 200)">
       <button type="button" class="btn btn-outline btn-sm" onclick="exportDeletedStaffArchiveCsv('')" style="background:#fff; color:#881337; border-color:#fda4af; font-weight:800;">
         📥 நீக்கப்பட்டோர் காப்பகம் CSV
       </button>
@@ -4741,7 +4741,7 @@ HSS_GROUP_DETAILS.xlsx அடிப்படையில் 16 அதிகா�
 <div class="grid-3" style="margin-bottom:10px;">
 <div>
 <label for="admStaffFilterSearch" class="form-label" style="font-size:0.78rem;">🔍 விரைவுத் தேடல் (பெயர் / Staff ID / UDISE / கைபேசி):</label>
-<input type="text" id="admStaffFilterSearch" class="form-control" style="padding:7px 10px; font-size:0.86rem;" placeholder="ஆசிரியர் பெயர், Staff ID, பள்ளி பெயர்..." oninput="onAdminStaffFilterInput()">
+<input type="text" id="admStaffFilterSearch" class="form-control" style="padding:7px 10px; font-size:0.86rem;" placeholder="ஆசிரியர் பெயர், Staff ID, பள்ளி பெயர்..." oninput="ceosvgDebounceV1162('admStaffSearch', function(){ onAdminStaffFilterInput(); }, 200)">
 </div>
 <!-- MULTI-SELECT BLOCK -->
 <div class="multi-select-wrap" id="msWrap_block">
@@ -4752,7 +4752,7 @@ HSS_GROUP_DETAILS.xlsx அடிப்படையில் 16 அதிகா�
 </div>
 <div class="multi-select-menu" id="msMenu_block" style="display:none;" onclick="event.stopPropagation()">
 <div class="multi-select-search-bar">
-<input type="text" placeholder="🔍 ஒன்றியம் தேடுக..." oninput="filterMultiSelectItems('block', this.value)" class="form-control" style="padding:4px 8px; font-size:0.78rem;">
+<input type="text" placeholder="🔍 ஒன்றியம் தேடுக..." oninput="var _v=this.value; ceosvgDebounceV1162('msBlock', function(){ filterMultiSelectItems('block', _v); }, 180)" class="form-control" style="padding:4px 8px; font-size:0.78rem;">
 </div>
 <div class="multi-select-actions">
 <button type="button" onclick="selectAllMultiSelect('block')">☑️ All (அனைத்தும்)</button>
@@ -4777,7 +4777,7 @@ HSS_GROUP_DETAILS.xlsx அடிப்படையில் 16 அதிகா�
 </div>
 <div class="multi-select-menu" id="msMenu_desig" style="display:none;" onclick="event.stopPropagation()">
 <div class="multi-select-search-bar">
-<input type="text" placeholder="🔍 பதவி தேடுக (எ.கா: PG, BT, HM)..." oninput="filterMultiSelectItems('desig', this.value)" class="form-control" style="padding:4px 8px; font-size:0.78rem;">
+<input type="text" placeholder="🔍 பதவி தேடுக (எ.கா: PG, BT, HM)..." oninput="var _v=this.value; ceosvgDebounceV1162('msDesig', function(){ filterMultiSelectItems('desig', _v); }, 180)" class="form-control" style="padding:4px 8px; font-size:0.78rem;">
 </div>
 <div class="multi-select-actions">
 <button type="button" onclick="selectAllMultiSelect('desig')">☑️ All (அனைத்தும்)</button>
@@ -4795,7 +4795,7 @@ HSS_GROUP_DETAILS.xlsx அடிப்படையில் 16 அதிகா�
 </div>
 <div class="multi-select-menu" id="msMenu_subject" style="display:none;" onclick="event.stopPropagation()">
 <div class="multi-select-search-bar">
-<input type="text" placeholder="🔍 பாடம் தேடுக (எ.கா: Maths, Tamil)..." oninput="filterMultiSelectItems('subject', this.value)" class="form-control" style="padding:4px 8px; font-size:0.78rem;">
+<input type="text" placeholder="🔍 பாடம் தேடுக (எ.கா: Maths, Tamil)..." oninput="var _v=this.value; ceosvgDebounceV1162('msSubject', function(){ filterMultiSelectItems('subject', _v); }, 180)" class="form-control" style="padding:4px 8px; font-size:0.78rem;">
 </div>
 <div class="multi-select-actions">
 <button type="button" onclick="selectAllMultiSelect('subject')">☑️ All (அனைத்தும்)</button>
@@ -5077,7 +5077,7 @@ HSS_GROUP_DETAILS.xlsx அடிப்படையில் 16 அதிகா�
 
       <!-- Search Filter for Fields -->
       <div style="margin-bottom:10px; display:flex; gap:8px; align-items:center;">
-        <input type="text" id="admColPickerFieldSearch" class="form-control" placeholder="🔎 புலம் தேடுக (எ.கா: அலகு மாறுதல், IFHRMS, பிறந்த தேதி, ஓய்வு நாள், WhatsApp, விலக்கு, பாடம்)..." style="font-size:0.83rem; padding:6px 12px; font-weight:700;" oninput="renderAdmColPickerFieldCatalog()">
+        <input type="text" id="admColPickerFieldSearch" class="form-control" placeholder="🔎 புலம் தேடுக (எ.கா: அலகு மாறுதல், IFHRMS, பிறந்த தேதி, ஓய்வு நாள், WhatsApp, விலக்கு, பாடம்)..." style="font-size:0.83rem; padding:6px 12px; font-weight:700;" oninput="ceosvgDebounceV1162('admColPicker', function(){ renderAdmColPickerFieldCatalog(); }, 180)">
       </div>
 
       <!-- Categorized Field Checkboxes -->
@@ -5779,7 +5779,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
 <div class="grid-4" style="margin-bottom:10px;">
 <div>
 <label for="admStudentFilterSearch" class="form-label" style="font-size:0.78rem;">🔍 பள்ளி விரைவுத் தேடல் (பெயர் / U.No / UDISE):</label>
-<input type="text" id="admStudentFilterSearch" class="form-control" style="padding:7px 10px; font-size:0.86rem;" placeholder="பள்ளி பெயர், U.No, UDISE எண்..." oninput="onAdminStudentFilterInput()">
+<input type="text" id="admStudentFilterSearch" class="form-control" style="padding:7px 10px; font-size:0.86rem;" placeholder="பள்ளி பெயர், U.No, UDISE எண்..." oninput="ceosvgDebounceV1162('admStuSearch', function(){ onAdminStudentFilterInput(); }, 200)">
 </div>
 <div>
 <label for="admStudentFilterBlock" class="form-label" style="font-size:0.78rem;">📍 ஒன்றியம் (Block - 12 ஒன்றியங்கள்):</label>
@@ -6094,7 +6094,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
 </div>
 <div class="form-group" style="margin-bottom:0;">
 <label for="infraFilterSearch" class="form-label" style="font-size:0.76rem; font-weight:800;">4. பள்ளி / U.NO / குறிப்புரை தேடல்</label>
-<input type="text" id="infraFilterSearch" class="form-control" placeholder="🔍 U.NO, UDISE, பள்ளி பெயர், குறிப்பு..." oninput="renderAdminInfraNeedsDashboard()">
+<input type="text" id="infraFilterSearch" class="form-control" placeholder="🔍 U.NO, UDISE, பள்ளி பெயர், குறிப்பு..." oninput="ceosvgDebounceV1162('infraSearch', function(){ renderAdminInfraNeedsDashboard(); }, 200)">
 </div>
 </div>
 <!-- School-Wise Needs Table -->
@@ -6288,7 +6288,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
       </div>
       <div class="form-group" style="margin-bottom:0;">
         <label for="maintFilterSearchV1112" class="form-label" style="font-size:0.76rem; font-weight:800;">4. தேடல் (U.NO / UDISE / பள்ளி)</label>
-        <input type="text" id="maintFilterSearchV1112" class="form-control" placeholder="🔍 U.NO / UDISE / பள்ளிப் பெயர்..." oninput="window.renderAdminMaintenanceDashboardV1112()">
+        <input type="text" id="maintFilterSearchV1112" class="form-control" placeholder="🔍 U.NO / UDISE / பள்ளிப் பெயர்..." oninput="ceosvgDebounceV1162('maintSearch', function(){ window.renderAdminMaintenanceDashboardV1112(); }, 200)">
       </div>
     </div>
 
@@ -6447,13 +6447,13 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
 <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; margin-bottom:14px; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #cbd5e1;">
 <div class="form-group" style="margin-bottom:0;">
 <label for="admEbsFilterBlock" class="form-label" style="font-size:0.76rem; font-weight:800;">1. ஒன்றியம் (Block)</label>
-<select id="admEbsFilterBlock" class="form-control" onchange="renderAdminEbsSchoolsTableOnly()">
+<select id="admEbsFilterBlock" class="form-control" onchange="renderAdminEbsSchoolsTableOnly(true)">
 <option value="">அனைத்து 12 ஒன்றியங்கள் (All Blocks)</option>
 </select>
 </div>
 <div class="form-group" style="margin-bottom:0;">
 <label for="admEbsFilterLevel" class="form-label" style="font-size:0.76rem; font-weight:800;">2. பள்ளி நிலை (Level)</label>
-<select id="admEbsFilterLevel" class="form-control" onchange="renderAdminEbsSchoolsTableOnly()">
+<select id="admEbsFilterLevel" class="form-control" onchange="renderAdminEbsSchoolsTableOnly(true)">
 <option value="">அனைத்தும் (HS &amp; HSS)</option>
 <option value="HSS">HSS (மேல்நிலைப்பள்ளிகள் - F1 to F4)</option>
 <option value="HS">HS (உயர்நிலைப்பள்ளிகள் - F1, F3, F4)</option>
@@ -6461,7 +6461,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
 </div>
 <div class="form-group" style="margin-bottom:0;">
 <label for="admEbsFilterMgmt" class="form-label" style="font-size:0.76rem; font-weight:800;">3. நிர்வாகம் (Management)</label>
-<select id="admEbsFilterMgmt" class="form-control" onchange="renderAdminEbsSchoolsTableOnly()">
+<select id="admEbsFilterMgmt" class="form-control" onchange="renderAdminEbsSchoolsTableOnly(true)">
 <option value="">அனைத்து நிர்வாகம் (All)</option>
 <option value="1G">1G - அரசுப் பள்ளி (Govt)</option>
 <option value="2A">2A - அரசு உதவிபெறும் (Aided)</option>
@@ -6470,7 +6470,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
 </div>
 <div class="form-group" style="margin-bottom:0;">
 <label for="admEbsFilterStatus" class="form-label" style="font-size:0.76rem; font-weight:800;">4. நிறைவு &amp; பூட்டு நிலை (Status)</label>
-<select id="admEbsFilterStatus" class="form-control" onchange="renderAdminEbsSchoolsTableOnly()">
+<select id="admEbsFilterStatus" class="form-control" onchange="renderAdminEbsSchoolsTableOnly(true)">
 <option value="">அனைத்து நிலைகளும் (All Schools)</option>
 <option value="FORMS_INCOMPLETE">📝 படிவங்கள் 100% பூர்த்தி ஆகாதவை</option>
 <option value="READY_UNLOCKED">🟢 100% தயார் — HM பூட்டு நிலுவை</option>
@@ -6596,7 +6596,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
   </div>
   <div id="admDutyCustomExamNameWrap" style="display:none; margin-top:10px;">
     <label for="admDutyCustomExamTitleInput" class="form-label" style="font-size:0.76rem; font-weight:900; color:#4c1d95;">சிறப்புத் தேர்வின் பெயர் (Custom Examination Title):</label>
-    <input type="text" id="admDutyCustomExamTitleInput" class="form-control" value="சிறப்புத் திறனறித் தேர்வு – 2026-27" oninput="saveExamDutyMetaConfig(); renderExamDutyAllotmentDashboard();" style="font-weight:900;">
+    <input type="text" id="admDutyCustomExamTitleInput" class="form-control" value="சிறப்புத் திறனறித் தேர்வு – 2026-27" oninput="ceosvgDebounceV1162('dutyTitle', function(){ saveExamDutyMetaConfig(); renderExamDutyAllotmentDashboard(); }, 250)" style="font-weight:900;">
   </div>
   <!-- LIVE PER-EXAM CENTRES & INVIGILATOR/OFFICE STAFF QUOTA BAR -->
   <div style="margin-top:10px; padding-top:10px; border-top:1px dashed #5eead4; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
@@ -6803,7 +6803,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
         </select>
       </div>
       <div>
-        <input type="text" id="admDutyManualStaffSearch" class="form-control" placeholder="🔍 EMIS ID, பெயர், பதவி தேடுக..." oninput="populateExamDutyManualStaffDropdown()" style="font-size:0.76rem; font-weight:800;">
+        <input type="text" id="admDutyManualStaffSearch" class="form-control" placeholder="🔍 EMIS ID, பெயர், பதவி தேடுக..." oninput="ceosvgDebounceV1162('dutyManualStaff', function(){ populateExamDutyManualStaffDropdown(); }, 200)" style="font-size:0.76rem; font-weight:800;">
       </div>
     </div>
     <div class="form-group" style="margin-bottom:10px;">
@@ -6854,7 +6854,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
     </div>
     <div class="form-group" style="margin-bottom:0;">
       <label for="admDutyTableFilterSearch" class="form-label" style="font-size:0.74rem; font-weight:800;">4. தேடல் (EMIS ID / பெயர் / பள்ளி / மையம்)</label>
-      <input type="text" id="admDutyTableFilterSearch" class="form-control" placeholder="🔍 EMIS ID, பெயர், பதவி, பள்ளி, மையம் தேடுக..." oninput="renderExamDutyAppointmentsTable()" style="font-size:0.78rem; font-weight:800;">
+      <input type="text" id="admDutyTableFilterSearch" class="form-control" placeholder="🔍 EMIS ID, பெயர், பதவி, பள்ளி, மையம் தேடுக..." oninput="ceosvgDebounceV1162('dutyTableSearch', function(){ renderExamDutyAppointmentsTable(); }, 200)" style="font-size:0.78rem; font-weight:800;">
     </div>
   </div>
   <input type="hidden" id="admDutyTableFilterMode" value="">
@@ -6982,7 +6982,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
       </div>
       <div class="form-group" style="margin-bottom:0;">
         <label for="admAuditFilterSearch" class="form-label" style="font-size:0.75rem; font-weight:800;">4. உடனடித் தேடல் (EMIS ID / பெயர் / விவரம்)</label>
-        <input type="text" id="admAuditFilterSearch" class="form-control" oninput="renderAdminAuditTrailDashboard()" placeholder="EMIS எண், பெயர், பள்ளி, மையம் தேடுக..." style="font-size:0.80rem; font-weight:800;">
+        <input type="text" id="admAuditFilterSearch" class="form-control" oninput="ceosvgDebounceV1162('admAuditSearch', function(){ renderAdminAuditTrailDashboard(true); }, 200)" placeholder="EMIS எண், பெயர், பள்ளி, மையம் தேடுக..." style="font-size:0.80rem; font-weight:800;">
       </div>
     </div>
   </div>
@@ -7198,7 +7198,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
       </select>
     </div>
     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-      <input type="text" id="ouFilterSearchInput" class="form-control" placeholder="🔍 பெயர், பதவி, Username தேடுக..." style="width:240px; padding:5px 10px; font-size:0.80rem; font-weight:800;" oninput="renderAdminOfficeUsersDashboard()">
+      <input type="text" id="ouFilterSearchInput" class="form-control" placeholder="🔍 பெயர், பதவி, Username தேடுக..." style="width:240px; padding:5px 10px; font-size:0.80rem; font-weight:800;" oninput="ceosvgDebounceV1162('ouSearch', function(){ renderAdminOfficeUsersDashboard(); }, 200)">
     </div>
   </div>
 
@@ -7323,7 +7323,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
         <option value="SCIENCE">அறிவியல் (SCIENCE)</option>
         <option value="SOCIAL">சமூக அறிவியல் (SOCIAL SCIENCE)</option>
       </select>
-      <input type="text" id="admMtFilterSearch" class="form-control" style="width:210px; padding:5px 10px; font-size:0.78rem; font-weight:800;" placeholder="🔍 U.No, பள்ளி, ஆசிரியர் தேடுக..." oninput="renderAdminMidTermDashboard()">
+      <input type="text" id="admMtFilterSearch" class="form-control" style="width:210px; padding:5px 10px; font-size:0.78rem; font-weight:800;" placeholder="🔍 U.No, பள்ளி, ஆசிரியர் தேடுக..." oninput="ceosvgDebounceV1162('admMtSearch', function(){ renderAdminMidTermDashboard(); }, 200)">
     </div>
   </div>
 
@@ -7439,7 +7439,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
 தமிழ்நாடு பள்ளிக் கல்வித்துறை | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை மாவட்டம் - 630562 | <a href="tel:04575240408" style="color:#0284c7; text-decoration:none;">☎️ 04575-240408</a>
 </p>
 <p style="font-size:0.8rem; color:#64748b;">
-© 2026 Chief Educational Office, Sivagangai (<strong>portal.ceosvg.in</strong>) &bull; பதிப்பு (Version): <strong>v11.61</strong>
+© 2026 Chief Educational Office, Sivagangai (<strong>portal.ceosvg.in</strong>) &bull; பதிப்பு (Version): <strong>v11.62</strong>
 </p>
 </footer>
 </div>
@@ -8069,7 +8069,7 @@ Realtime Database பக்கத்தில் மேலே உள்ள <stro
 <option value="">அனைத்துப் பிரிவுகள்</option>
 </select>
 </div>
-<input type="text" id="pubQuickSearchInput" class="form-control" style="padding:9px 12px; font-size:0.9rem; margin-bottom:10px;" placeholder="பள்ளியின் பெயர், ஊர், U.No அல்லது UDISE தட்டச்சு செய்க..." oninput="renderPublicQuickFinder()">
+<input type="text" id="pubQuickSearchInput" class="form-control" style="padding:9px 12px; font-size:0.9rem; margin-bottom:10px;" placeholder="பள்ளியின் பெயர், ஊர், U.No அல்லது UDISE தட்டச்சு செய்க..." oninput="ceosvgDebounceV1162('pubQuickSearch', function(){ renderPublicQuickFinder(); }, 200)">
 <div id="pubQuickFinderResults" style="max-height:310px; overflow-y:auto; font-size:0.84rem; border:1px solid #cbd5e1; border-radius:8px; background:#fff;"></div>
 </div>
 </div>
@@ -8251,7 +8251,7 @@ Realtime Database பக்கத்தில் மேலே உள்ள <stro
 பணியாளரின் 8-இலக்க EMIS எண்ணை (அல்லது பெயரை) உள்ளிட்டுத் தேடவும். மாவட்ட EMIS தரவுத்தளத்தில் இருந்தால் விவரங்கள் தானாகப் பூர்த்தியாகும்; பிற மாவட்ட மாறுதல் எனில் அதே EMIS எண்ணுடன் நேரடியாக இணைக்கலாம்.
 </div>
 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-<input type="text" id="ebsAddStaffSearchInput" class="form-control" placeholder="8-இலக்க Staff EMIS ID (எ.கா. 33230101) அல்லது பெயர் உள்ளிடவும்..." oninput="onEbsAddStaffSearchInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();searchEmisForEbsAddStaff();}" style="flex:1; min-width:220px; font-weight:900; font-size:0.90rem; border-color:#3b82f6;">
+<input type="text" id="ebsAddStaffSearchInput" class="form-control" placeholder="8-இலக்க Staff EMIS ID (எ.கா. 33230101) அல்லது பெயர் உள்ளிடவும்..." oninput="ceosvgDebounceV1162('ebsAddStaff', function(){ onEbsAddStaffSearchInput(); }, 200)" onkeydown="if(event.key==='Enter'){event.preventDefault();searchEmisForEbsAddStaff();}" style="flex:1; min-width:220px; font-weight:900; font-size:0.90rem; border-color:#3b82f6;">
 <button type="button" class="btn btn-primary btn-sm" onclick="searchEmisForEbsAddStaff()" style="background:#1d4ed8; border-color:#1d4ed8; font-weight:900; padding:8px 16px;">
 🔍 EMIS எண் தேடு
 </button>
@@ -8487,7 +8487,7 @@ if (typeof window.showPortalAlertToastV1131 !== "function") {
   };
 }
 </script>
-<script src="data/portal-core.js?v=11.61"></script>
+<script src="data/portal-core.js?v=11.62"></script>
 
 <!-- HM FINAL DECLARATION LOCK MODAL -->
 <div id="ebsHmFinalLockModal" class="modal-backdrop">
@@ -9670,7 +9670,7 @@ label[for] { cursor: pointer; }
 
 
 <!-- v11.49: Modular External JS Architecture (81% Smaller index.html) -->
-<script src="data/portal-cloud-ui.js?v=11.60"></script>
+<script src="data/portal-cloud-ui.js?v=11.62"></script>
 <script>
 /* ============================================================================
  * CEOSVG v11.47: ON-DEMAND LAZY LOADER FOR POST-LOGIN MODULES

@@ -140,6 +140,143 @@ return parsed;
 }
 return fallbackVal;
 }
+// === CEOSVG v11.62: Reusable 200ms Debounce, 50-Row Table Pager & Safe LocalStorage Coalescer ===
+window._ceosvgDebounceTimersV1162 = window._ceosvgDebounceTimersV1162 || {};
+window.ceosvgDebounceV1162 = function(key, fn, delayMs) {
+  const ms = (typeof delayMs === "number" && delayMs >= 0) ? delayMs : 200;
+  if (window._ceosvgDebounceTimersV1162[key]) {
+    clearTimeout(window._ceosvgDebounceTimersV1162[key]);
+  }
+  window._ceosvgDebounceTimersV1162[key] = setTimeout(function() {
+    delete window._ceosvgDebounceTimersV1162[key];
+    try { if (typeof fn === "function") fn(); } catch (e) { console.error("[ceosvgDebounceV1162]", key, e); }
+  }, ms);
+};
+
+window._ceosvgPagerStateV1162 = window._ceosvgPagerStateV1162 || {};
+window.getCeosvgPagerSliceV1162 = function(pagerKey, list, resetPage, defaultPageSize) {
+  const pageSize = defaultPageSize || 50;
+  let st = window._ceosvgPagerStateV1162[pagerKey];
+  if (!st) {
+    st = { page: 1, pageSize: pageSize, showAll: false };
+    window._ceosvgPagerStateV1162[pagerKey] = st;
+  }
+  if (resetPage) st.page = 1;
+  const total = Array.isArray(list) ? list.length : 0;
+  const totalPages = st.showAll ? 1 : Math.max(1, Math.ceil(total / st.pageSize));
+  if (st.page > totalPages) st.page = totalPages;
+  if (st.page < 1) st.page = 1;
+  const startIdx = st.showAll ? 0 : (st.page - 1) * st.pageSize;
+  const endIdx = st.showAll ? total : Math.min(total, startIdx + st.pageSize);
+  return {
+    items: st.showAll ? list : list.slice(startIdx, endIdx),
+    startIdx,
+    endIdx,
+    total,
+    page: st.page,
+    totalPages,
+    pageSize: st.pageSize,
+    showAll: st.showAll
+  };
+};
+
+window.renderCeosvgTablePagerV1162 = function(tbodyEl, pagerKey, sliceInfo, onChangeFnName) {
+  if (!tbodyEl) return;
+  const container = tbodyEl.closest(".table-responsive") || tbodyEl.closest("table");
+  if (!container || !container.parentNode) return;
+  const barId = "ceosvgPagerBar_" + pagerKey;
+  let bar = document.getElementById(barId);
+  if (!sliceInfo || sliceInfo.total <= sliceInfo.pageSize) {
+    if (bar) bar.style.display = "none";
+    return;
+  }
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = barId;
+    bar.style.cssText = "display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 12px; margin-top:8px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; font-size:0.78rem; font-weight:800; color:#334155;";
+    container.parentNode.insertBefore(bar, container.nextSibling);
+  }
+  bar.style.display = "flex";
+  const fromNum = sliceInfo.total > 0 ? (sliceInfo.startIdx + 1) : 0;
+  const toNum = sliceInfo.endIdx;
+  const prevDis = (sliceInfo.showAll || sliceInfo.page <= 1) ? "disabled" : "";
+  const nextDis = (sliceInfo.showAll || sliceInfo.page >= sliceInfo.totalPages) ? "disabled" : "";
+  bar.innerHTML = `
+    <div>📊 காட்சி: <strong style="color:#0f294a;">${fromNum}–${toNum}</strong> / மொத்தம் <strong style="color:#1d4ed8;">${sliceInfo.total.toLocaleString("en-IN")}</strong></div>
+    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+      ${!sliceInfo.showAll ? `
+        <button type="button" class="btn btn-outline btn-sm" ${prevDis} onclick="window.setCeosvgPagerPageV1162('${pagerKey}', ${sliceInfo.page - 1}, '${onChangeFnName}')" style="padding:3px 9px; font-size:0.74rem; font-weight:800;">◀ முந்தைய</button>
+        <span style="padding:2px 8px; background:#e0f2fe; color:#0369a1; border-radius:6px;">பக்கம் ${sliceInfo.page} / ${sliceInfo.totalPages}</span>
+        <button type="button" class="btn btn-outline btn-sm" ${nextDis} onclick="window.setCeosvgPagerPageV1162('${pagerKey}', ${sliceInfo.page + 1}, '${onChangeFnName}')" style="padding:3px 9px; font-size:0.74rem; font-weight:800;">அடுத்த ▶</button>
+      ` : ``}
+      <button type="button" class="btn btn-outline btn-sm" onclick="window.toggleCeosvgPagerShowAllV1162('${pagerKey}', '${onChangeFnName}')" style="padding:3px 9px; font-size:0.73rem; font-weight:800; border-color:#94a3b8;">${sliceInfo.showAll ? "📑 50 / பக்கம்" : "📄 அனைத்தும் காட்டு"}</button>
+    </div>
+  `;
+};
+
+window.setCeosvgPagerPageV1162 = function(pagerKey, newPage, fnName) {
+  const st = window._ceosvgPagerStateV1162[pagerKey];
+  if (st) {
+    st.showAll = false;
+    st.page = Math.max(1, Number(newPage) || 1);
+  }
+  if (typeof window[fnName] === "function") window[fnName](false);
+};
+
+window.toggleCeosvgPagerShowAllV1162 = function(pagerKey, fnName) {
+  const st = window._ceosvgPagerStateV1162[pagerKey];
+  if (st) {
+    st.showAll = !st.showAll;
+    st.page = 1;
+  }
+  if (typeof window[fnName] === "function") window[fnName](false);
+};
+
+// Safe LocalStorage persistence: immediate on user Save/Edit; 450ms coalesced on background sync + guaranteed flush on pagehide/visibilitychange
+window._pendingLocalPersistV1162 = window._pendingLocalPersistV1162 || new Map();
+window._pendingLocalPersistTimerV1162 = null;
+
+window.writeSingleLocalPersistKeyNowV1162 = function(key, val) {
+  try {
+    if (typeof localStorage === "undefined") return;
+    if (val === null || val === undefined) {
+      localStorage.removeItem(key);
+      return;
+    }
+    const toStore = (key === "CEOSVG_SCHOOL_EXTRA_V6" && typeof compactSchoolExtraForLocalStorage === "function")
+      ? compactSchoolExtraForLocalStorage(val)
+      : val;
+    try {
+      localStorage.setItem(key, JSON.stringify(toStore));
+    } catch (quotaErr) {
+      if (typeof freeLocalStorageSpaceForCriticalWrite === "function") {
+        freeLocalStorageSpaceForCriticalWrite();
+        try { localStorage.setItem(key, JSON.stringify(toStore)); } catch (e2) {}
+      }
+    }
+  } catch (le) {}
+};
+
+window.flushPendingLocalPersistV1162 = function() {
+  if (window._pendingLocalPersistTimerV1162) {
+    clearTimeout(window._pendingLocalPersistTimerV1162);
+    window._pendingLocalPersistTimerV1162 = null;
+  }
+  if (!window._pendingLocalPersistV1162 || window._pendingLocalPersistV1162.size === 0) return;
+  const entries = Array.from(window._pendingLocalPersistV1162.entries());
+  window._pendingLocalPersistV1162.clear();
+  entries.forEach(([k, v]) => window.writeSingleLocalPersistKeyNowV1162(k, v));
+};
+
+if (typeof window !== "undefined" && !window._ceosvgLocalFlushBoundV1162) {
+  window._ceosvgLocalFlushBoundV1162 = true;
+  window.addEventListener("pagehide", window.flushPendingLocalPersistV1162);
+  window.addEventListener("beforeunload", window.flushPendingLocalPersistV1162);
+  document.addEventListener("visibilitychange", function() {
+    if (document.visibilityState === "hidden") window.flushPendingLocalPersistV1162();
+  });
+}
+
 function safeSetStorage(key, val, skipCloudPush) {
 if (val === null || val === undefined) {
 delete _firebaseMemoryKvStore[key];
@@ -147,17 +284,16 @@ delete _firebaseMemoryKvStore[key];
 _firebaseMemoryKvStore[key] = val;
 }
 if (_LOCAL_PERSIST_KEYS.has(key)) {
-try {
-if (typeof localStorage !== "undefined") {
-if (val === null || val === undefined) localStorage.removeItem(key);
-else {
-  const toStore = (key === "CEOSVG_SCHOOL_EXTRA_V6" && typeof compactSchoolExtraForLocalStorage === "function")
-    ? compactSchoolExtraForLocalStorage(val)
-    : val;
-  localStorage.setItem(key, JSON.stringify(toStore));
-}
-}
-} catch (le) {}
+  const isBackgroundSync = Boolean(skipCloudPush || isApplyingRemoteRealtimeUpdate || isPortalInitializing);
+  if (isBackgroundSync) {
+    window._pendingLocalPersistV1162.set(key, val);
+    if (window._pendingLocalPersistTimerV1162) clearTimeout(window._pendingLocalPersistTimerV1162);
+    window._pendingLocalPersistTimerV1162 = setTimeout(window.flushPendingLocalPersistV1162, 450);
+  } else {
+    // Active user Save/Edit/Lock/Delete: write IMMEDIATELY (0ms delay) for zero data loss!
+    window._pendingLocalPersistV1162.delete(key);
+    window.writeSingleLocalPersistKeyNowV1162(key, val);
+  }
 }
 if (_SESSION_ONLY_KEYS.has(key)) {
 _writeWinNameStore(key, val);
@@ -6845,7 +6981,7 @@ if (!hay.includes(q)) return false;
 return true;
 });
 }
-function renderAdminDirectoryTable() {
+function renderAdminDirectoryTable(resetPage) {
 const list = getFilteredAdminSchools();
 const countEl = document.getElementById("admFilteredCountBadge");
 if (countEl) countEl.textContent = list.length;
@@ -6853,9 +6989,12 @@ const tbody = document.getElementById("admDirectoryTableBody");
 if (!tbody) return;
 if (list.length === 0) {
 tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:18px; color:#64748b;">தேர்ந்தெடுத்த வடிகட்டியில் பள்ளிகள் ஏதும் இல்லை.</td></tr>`;
+if (typeof window.renderCeosvgTablePagerV1162 === "function") window.renderCeosvgTablePagerV1162(tbody, "admDirectory", { total: 0, pageSize: 50 }, "renderAdminDirectoryTable");
 return;
 }
-tbody.innerHTML = list.map((s, idx) => {
+const _dirSlice = window.getCeosvgPagerSliceV1162("admDirectory", list, Boolean(resetPage), 50);
+tbody.innerHTML = _dirSlice.items.map((s, _relIdx) => {
+    const idx = _dirSlice.startIdx + _relIdx;
     const ext = (typeof schoolExtraDataStore !== "undefined" && schoolExtraDataStore && schoolExtraDataStore[s.uNo]) ? schoolExtraDataStore[s.uNo] : {};
     const f1 = (ext && ext.ebs2026 && ext.ebs2026.f1) ? ext.ebs2026.f1 : {};
     const auth = (typeof schoolAuthStore !== "undefined" && schoolAuthStore && schoolAuthStore[s.uNo]) ? schoolAuthStore[s.uNo] : {};
@@ -6905,6 +7044,9 @@ tbody.innerHTML = list.map((s, idx) => {
       </tr>
     `;
   }).join("");
+  if (typeof window.renderCeosvgTablePagerV1162 === "function") {
+    window.renderCeosvgTablePagerV1162(tbody, "admDirectory", _dirSlice, "renderAdminDirectoryTable");
+  }
 }
 function populateAdminDirectSchoolDropdowns(filterQuery) {
 const q = String(filterQuery || "").trim().toLowerCase();
@@ -27214,7 +27356,7 @@ window.scheduleAdminEbsSearchFilter = function() {
   }
   window._admEbsSearchDebounceTimerV1161 = setTimeout(function() {
     window._admEbsSearchDebounceTimerV1161 = null;
-    renderAdminEbsSchoolsTableOnly();
+    renderAdminEbsSchoolsTableOnly(true);
   }, 200);
 };
 
@@ -27328,8 +27470,8 @@ function renderAdminEbsMasterDashboard() {
   renderAdminEbsSchoolsTableOnly();
 }
 
-// v11.61: Lightweight table-only filter & sort using cached 283-school readinessMap (skips KPI & Delete Requests rebuilds)
-function renderAdminEbsSchoolsTableOnly() {
+// v11.62: Lightweight table-only filter, sort & 50-row pagination using cached 283-school readinessMap (skips KPI & Delete Requests rebuilds)
+function renderAdminEbsSchoolsTableOnly(resetPage) {
   const cache = window._admEbsDashboardCacheV1161;
   if (!cache || !Array.isArray(cache.ebsSchools) || !cache.readinessMap) {
     renderAdminEbsMasterDashboard();
@@ -27364,6 +27506,7 @@ function renderAdminEbsSchoolsTableOnly() {
   if (!tbody) return;
   if (filtered.length === 0) {
     tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:18px; color:#64748b; font-weight:800;">தேர்ந்தெடுக்கப்பட்ட வடிகட்டிகளுக்குப் பள்ளிகள் எதுவும் இல்லை.</td></tr>`;
+    if (typeof window.renderCeosvgTablePagerV1162 === "function") window.renderCeosvgTablePagerV1162(tbody, "admEbsSchools", { total: 0, pageSize: 50 }, "renderAdminEbsSchoolsTableOnly");
     return;
   }
   // v9.0: Header-row Ascending / Descending Sorting for EBS Master Table
@@ -27411,7 +27554,9 @@ function renderAdminEbsSchoolsTableOnly() {
     return cmp * sortDir;
   });
 
-  tbody.innerHTML = filtered.map((s, idx) => {
+  const _ebsSlice = window.getCeosvgPagerSliceV1162("admEbsSchools", filtered, Boolean(resetPage), 50);
+  tbody.innerHTML = _ebsSlice.items.map((s, _relIdx) => {
+    const idx = _ebsSlice.startIdx + _relIdx;
     const r = readinessMap[s.uNo] || evaluateSchoolEbsOverallReadiness(s.uNo);
     const { ebs, isHSS, f1 } = r;
     const stu10_12 = {
@@ -27480,6 +27625,9 @@ function renderAdminEbsSchoolsTableOnly() {
       </tr>
     `;
   }).join("");
+  if (typeof window.renderCeosvgTablePagerV1162 === "function") {
+    window.renderCeosvgTablePagerV1162(tbody, "admEbsSchools", _ebsSlice, "renderAdminEbsSchoolsTableOnly");
+  }
 }
 function openAdminSchoolEbsDirect(uNo, initialSubTab) {
 const sch = getEbs282MasterSchools().find(s => String(s.uNo) === String(uNo)) || masterSchools.find(s => String(s.uNo) === String(uNo));
@@ -27944,7 +28092,7 @@ function getFilteredAdminAuditLogs() {
   });
 }
 
-function renderAdminAuditTrailDashboard() {
+function renderAdminAuditTrailDashboard(resetPage) {
   populateAdminAuditSchoolDropdown();
   const allLogs = getAdminAuditLogs();
   const filtered = getFilteredAdminAuditLogs();
@@ -27959,6 +28107,7 @@ function renderAdminAuditTrailDashboard() {
   if (!tbody) return;
   if (filtered.length === 0) {
     tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:28px; color:#64748b; font-weight:800;">🔍 தேர்ந்தெடுக்கப்பட்ட வடிகட்டலில் தணிக்கைப் பதிவுகள் எதுவும் இல்லை.</td></tr>`;
+    if (typeof window.renderCeosvgTablePagerV1162 === "function") window.renderCeosvgTablePagerV1162(tbody, "admAuditTrail", { total: 0, pageSize: 50 }, "renderAdminAuditTrailDashboard");
     return;
   }
   const catMeta = {
@@ -27967,7 +28116,9 @@ function renderAdminAuditTrailDashboard() {
     EBS_DATA: { label: "📋 EBS தரவு & OTP", bg: "#f5f3ff", color: "#5b21b6", border: "#ddd6fe" },
     MASTER_ADMIN: { label: "🏛️ பள்ளி / நிர்வாகம்", bg: "#fffbeb", color: "#b45309", border: "#fde68a" }
   };
-  tbody.innerHTML = filtered.map((r, idx) => {
+  const _auditSlice = window.getCeosvgPagerSliceV1162("admAuditTrail", filtered, Boolean(resetPage), 50);
+  tbody.innerHTML = _auditSlice.items.map((r, _relIdx) => {
+    const idx = _auditSlice.startIdx + _relIdx;
     const cm = catMeta[r.category] || catMeta.EBS_DATA;
     const isAdm = /நிர்வாகி|Admin/i.test(r.actor || "");
     return `
@@ -28003,6 +28154,9 @@ function renderAdminAuditTrailDashboard() {
       </tr>
     `;
   }).join("");
+  if (typeof window.renderCeosvgTablePagerV1162 === "function") {
+    window.renderCeosvgTablePagerV1162(tbody, "admAuditTrail", _auditSlice, "renderAdminAuditTrailDashboard");
+  }
 }
 
 function openLogManualAuditNoteModal() {

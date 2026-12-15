@@ -5291,28 +5291,10 @@ function freeLocalStorageSpaceForCriticalWrite() {
   } catch (e) {}
 }
 
-// Upgrade safeSetStorage so QuotaExceededError NEVER silently drops CEOSVG_SCHOOL_EXTRA_V6 or CEOSVG_STAFF_OVERRIDES!
+// v11.62: QuotaExceededError recovery + immediate-on-save / coalesced-on-sync persistence are now handled directly inside safeSetStorage() in portal-core.js (eliminates duplicate 2x JSON.stringify + localStorage.setItem per write!).
 const _v59OrigSafeSetStorage = safeSetStorage;
 safeSetStorage = function(key, val, skipCloudPush) {
   _v59OrigSafeSetStorage(key, val, skipCloudPush);
-  if (_LOCAL_PERSIST_KEYS.has(key) && val !== null && val !== undefined) {
-    try {
-      if (typeof localStorage !== "undefined") {
-        const toStore = (key === "CEOSVG_SCHOOL_EXTRA_V6" && typeof compactSchoolExtraForLocalStorage === "function")
-          ? compactSchoolExtraForLocalStorage(val)
-          : val;
-        localStorage.setItem(key, JSON.stringify(toStore));
-      }
-    } catch (quotaErr) {
-      freeLocalStorageSpaceForCriticalWrite();
-      try {
-        const toStore = (key === "CEOSVG_SCHOOL_EXTRA_V6" && typeof compactSchoolExtraForLocalStorage === "function")
-          ? compactSchoolExtraForLocalStorage(val)
-          : val;
-        localStorage.setItem(key, JSON.stringify(toStore));
-      } catch (e2) {}
-    }
-  }
 };
 
 // 2. Fix deepMergeStaffProfilePreserveOtp so an edited profile (`oldTs > 0`) is NEVER overwritten by an unedited profile (`newTs === 0`)!
