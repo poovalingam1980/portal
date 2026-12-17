@@ -39640,3 +39640,533 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
   }
 }
 ;
+
+
+// ============================================================================
+// === CEOSVG v11.66: SSLC MARCH / APRIL 2027 - CAMP-WISE 10TH TEACHERS REPORT
+//     (Preferred Valuation Camp 2026-27 — Official DGE Management-Wise Format)
+// ============================================================================
+(function() {
+  const MGMT_COLS = [
+    { key: "GOVT", label: "GOVT" },
+    { key: "MUNICIPAL", label: "MUNICIPAL" },
+    { key: "AIDED", label: "AIDED" },
+    { key: "MATRIC", label: "MATRIC" },
+    { key: "ANGLO_INDIAN", label: "ANGLO INDIAN" },
+    { key: "OTHERS", label: "OTHERS" }
+  ];
+
+  const LANG_MEDIUMS = [
+    "TAMIL", "HINDI", "SANSKRIT", "TELUGU", "MALAYALAM",
+    "KANNADA", "URDU", "ARABIC", "FRENCH", "GUJARATHI"
+  ];
+  const CORE_MEDIUMS = [
+    "TAMIL", "ENGLISH", "HINDI", "TELUGU",
+    "MALAYALAM", "KANNADA", "URDU", "GUJARATHI"
+  ];
+
+  const REPORT_GROUPS = [
+    { subject: "LANGUAGE", mediums: LANG_MEDIUMS },
+    { subject: "ENGLISH", mediums: [""] },
+    { subject: "MATHEMATICS", mediums: CORE_MEDIUMS },
+    { subject: "SCIENCE", mediums: CORE_MEDIUMS },
+    { subject: "SOCIAL SCIENCE", mediums: CORE_MEDIUMS }
+  ];
+
+  function classifySchoolMgmtBucketV1166(sch) {
+    const m1 = String((sch && sch.mgmt1) || "").trim().toUpperCase();
+    const m2 = String((sch && sch.mgmt2) || "").trim().toUpperCase();
+    const m3 = String((sch && sch.mgmt3) || "").trim().toUpperCase();
+    const nm = String((sch && (sch.nameEn || sch.nameTa)) || "").trim().toUpperCase();
+    const combined = `${m1} ${m2} ${m3} ${nm}`;
+
+    if (/ANGLO[\s\-]*INDIAN/i.test(combined)) return "ANGLO_INDIAN";
+    if (/MUNICIPAL|CORPORATION|\bMHS\b|\bMHSS\b|நகராட்சி/i.test(combined)) return "MUNICIPAL";
+    if (m1.startsWith("1") || m1 === "1G" || /\bGOVT\b|GOVERNMENT/i.test(m1)) return "GOVT";
+    if (m1.startsWith("2") || m1 === "2A" || /\bAIDED\b/i.test(m1)) return "AIDED";
+    if (m1.startsWith("3") || m1 === "3P" || /MATRIC/i.test(combined)) return "MATRIC";
+    return "OTHERS";
+  }
+
+  function mapSubjectAndMediumV1166(rawSub, rawMed, mgmtBucket) {
+    const sub = String(rawSub || "").trim().toUpperCase();
+    const med = String(rawMed || "").trim().toUpperCase();
+    if (!sub || sub === "-" || sub === "NONE" || sub === "NIL" || sub === "N/A" || sub === "NOT APPLICABLE") {
+      return null;
+    }
+
+    // 1. ENGLISH
+    if (/\bENG(LISH)?\b|ஆங்கிலம்/.test(sub)) {
+      return { subject: "ENGLISH", medium: "", wasBoth: false };
+    }
+
+    // 2. LANGUAGE (Tamil / Hindi / Sanskrit / Telugu / Malayalam / Kannada / Urdu / Arabic / French / Gujarathi)
+    if (/TAMIL|தமிழ்/.test(sub)) return { subject: "LANGUAGE", medium: "TAMIL", wasBoth: false };
+    if (/HINDI|இந்தி/.test(sub)) return { subject: "LANGUAGE", medium: "HINDI", wasBoth: false };
+    if (/SANSKRIT|சமஸ்கிருதம்/.test(sub)) return { subject: "LANGUAGE", medium: "SANSKRIT", wasBoth: false };
+    if (/TELUGU|தெலுங்கு/.test(sub)) return { subject: "LANGUAGE", medium: "TELUGU", wasBoth: false };
+    if (/MALAYALAM|மலையாளம்/.test(sub)) return { subject: "LANGUAGE", medium: "MALAYALAM", wasBoth: false };
+    if (/KANNADA|கன்னடம்/.test(sub)) return { subject: "LANGUAGE", medium: "KANNADA", wasBoth: false };
+    if (/URDU|உருது/.test(sub)) return { subject: "LANGUAGE", medium: "URDU", wasBoth: false };
+    if (/ARABIC|அரபு/.test(sub)) return { subject: "LANGUAGE", medium: "ARABIC", wasBoth: false };
+    if (/FRENCH|பிரெஞ்சு/.test(sub)) return { subject: "LANGUAGE", medium: "FRENCH", wasBoth: false };
+    if (/GUJARAT/.test(sub)) return { subject: "LANGUAGE", medium: "GUJARATHI", wasBoth: false };
+
+    // 3. CORE SUBJECTS (Mathematics, Science, Social Science)
+    let coreSub = "";
+    if (/SOCIAL|HISTORY|GEOGRAPHY|CIVICS|ECONOMICS|சமூக/.test(sub)) {
+      coreSub = "SOCIAL SCIENCE";
+    } else if (/MATH|கணிதம்/.test(sub)) {
+      coreSub = "MATHEMATICS";
+    } else if (/SCIENCE|PHYSICS|CHEMISTRY|BOTANY|ZOOLOGY|BIOLOGY|அறிவியல்/.test(sub)) {
+      coreSub = "SCIENCE";
+    }
+    if (!coreSub) return null;
+
+    // Resolve medium for Core Subject
+    let mappedMed = "";
+    let wasBoth = false;
+    if (/HINDI/.test(med)) mappedMed = "HINDI";
+    else if (/TELUGU/.test(med)) mappedMed = "TELUGU";
+    else if (/MALAYALAM/.test(med)) mappedMed = "MALAYALAM";
+    else if (/KANNADA/.test(med)) mappedMed = "KANNADA";
+    else if (/URDU/.test(med)) mappedMed = "URDU";
+    else if (/GUJARAT/.test(med)) mappedMed = "GUJARATHI";
+    else if (/BOTH|TM\s*[&\/+]\s*EM|EM\s*[&\/+]\s*TM/i.test(med)) {
+      wasBoth = true;
+      mappedMed = (mgmtBucket === "MATRIC" || mgmtBucket === "ANGLO_INDIAN") ? "ENGLISH" : "TAMIL";
+    } else if (med === "EM" || /ENG/.test(med)) {
+      mappedMed = "ENGLISH";
+    } else if (med === "TM" || /TAM/.test(med)) {
+      mappedMed = "TAMIL";
+    } else {
+      mappedMed = (mgmtBucket === "MATRIC" || mgmtBucket === "ANGLO_INDIAN") ? "ENGLISH" : "TAMIL";
+    }
+
+    return { subject: coreSub, medium: mappedMed, wasBoth };
+  }
+
+  function createEmptyMatrixV1166() {
+    const matrix = {};
+    REPORT_GROUPS.forEach(g => {
+      g.mediums.forEach(m => {
+        const rk = g.subject + "|" + m;
+        matrix[rk] = {
+          GOVT: 0, MUNICIPAL: 0, AIDED: 0, MATRIC: 0, ANGLO_INDIAN: 0, OTHERS: 0, TOTAL: 0,
+          teachers: { GOVT: [], MUNICIPAL: [], AIDED: [], MATRIC: [], ANGLO_INDIAN: [], OTHERS: [], TOTAL: [] }
+        };
+      });
+    });
+    return matrix;
+  }
+
+  function buildSslc2027CampwiseDataV1166() {
+    const schools = (typeof getEbs282MasterSchools === "function") ? getEbs282MasterSchools() : (typeof masterSchools !== "undefined" ? masterSchools : []);
+    const byCamp = {};
+    const allMatrix = createEmptyMatrixV1166();
+    const detailedRows = [];
+    let totalCounted = 0;
+    let bothMediumCount = 0;
+    const seenTeacherKey = new Set();
+
+    schools.forEach(sch => {
+      if (!sch || !sch.uNo) return;
+      const uNo = String(sch.uNo).trim();
+      const mgmtBucket = classifySchoolMgmtBucketV1166(sch);
+      const staffList = (typeof getSchoolFixedPortalStaffList === "function") ? getSchoolFixedPortalStaffList(uNo) : [];
+
+      staffList.forEach(st => {
+        if (!st || !st.isTeaching) return;
+        const c10 = (st.classesHandling && st.classesHandling["10"]) ? st.classesHandling["10"] : null;
+        if (!c10 || !String(c10.sub || "").trim()) return;
+
+        const mapped = mapSubjectAndMediumV1166(c10.sub, c10.med, mgmtBucket);
+        if (!mapped) return;
+
+        const sid = String(st.id || st.staffId || "").trim();
+        const dedupKey = uNo + "|" + (sid || (st.nameEn || st.nameTa || Math.random()));
+        if (seenTeacherKey.has(dedupKey)) return;
+        seenTeacherKey.add(dedupKey);
+
+        const campName = String(st.prefCamp || "").trim() || "Not Specified (முகாம் குறிப்பிடப்படாதவை)";
+        if (!byCamp[campName]) byCamp[campName] = createEmptyMatrixV1166();
+
+        const rk = mapped.subject + "|" + mapped.medium;
+        if (!allMatrix[rk] || !byCamp[campName][rk]) return;
+
+        const detail = {
+          uNo,
+          udiseNo: sch.udiseNo || "",
+          schoolName: sch.nameTa || sch.nameEn || "",
+          block: sch.block || "",
+          mgmt1: sch.mgmt1 || "",
+          mgmtBucket,
+          campName,
+          staffId: sid,
+          name: st.nameTa || st.nameEn || st.name || "",
+          nameEn: st.nameEn || "",
+          desig: st.desig || "",
+          rawSub10: String(c10.sub || "").trim(),
+          rawMed10: String(c10.med || "").trim(),
+          subject: mapped.subject,
+          medium: mapped.medium || "-",
+          mobile: st.mobile || ""
+        };
+
+        byCamp[campName][rk][mgmtBucket]++;
+        byCamp[campName][rk].TOTAL++;
+        byCamp[campName][rk].teachers[mgmtBucket].push(detail);
+        byCamp[campName][rk].teachers.TOTAL.push(detail);
+
+        allMatrix[rk][mgmtBucket]++;
+        allMatrix[rk].TOTAL++;
+        allMatrix[rk].teachers[mgmtBucket].push(detail);
+        allMatrix[rk].teachers.TOTAL.push(detail);
+
+        detailedRows.push(detail);
+        totalCounted++;
+        if (mapped.wasBoth) bothMediumCount++;
+      });
+    });
+
+    const campNames = Object.keys(byCamp).sort((a, b) => a.localeCompare(b, "en"));
+    return { campNames, byCamp, allMatrix, detailedRows, totalCounted, bothMediumCount };
+  }
+
+  function renderOfficialTableHtmlV1166(campLabel, matrix, interactive) {
+    let grand = { GOVT: 0, MUNICIPAL: 0, AIDED: 0, MATRIC: 0, ANGLO_INDIAN: 0, OTHERS: 0, TOTAL: 0 };
+    const esc = (s) => (typeof escapeHtmlAttr === "function") ? escapeHtmlAttr(String(s == null ? "" : s)) : String(s == null ? "" : s);
+    const cellHtml = (rk, colKey, val) => {
+      if (!interactive || !val) {
+        return `<td style="text-align:center; border:1px solid #0f172a; padding:5px 6px; font-weight:${colKey === "TOTAL" ? "900" : "700"}; background:${colKey === "TOTAL" ? "#f8fafc" : "#fff"}; color:${val ? "#0f172a" : "#94a3b8"};">${val || ""}</td>`;
+      }
+      return `<td style="text-align:center; border:1px solid #0f172a; padding:5px 6px; font-weight:${colKey === "TOTAL" ? "900" : "800"}; background:${colKey === "TOTAL" ? "#eff6ff" : "#fff"}; cursor:pointer; color:#1d4ed8; text-decoration:underline;" title="இந்த ${val} ஆசிரியர்களின் பட்டியலைப் பார்க்க கிளிக் செய்க" onclick="window.showSslc2027CampCellDrilldownV1166('${esc(campLabel)}','${esc(rk)}','${colKey}')">${val}</td>`;
+    };
+
+    let bodyRows = "";
+    REPORT_GROUPS.forEach((grp, gIdx) => {
+      if (gIdx > 0) {
+        bodyRows += `<tr><td colspan="9" style="height:10px; border-left:1px solid #0f172a; border-right:1px solid #0f172a; background:#f8fafc;"></td></tr>`;
+      }
+      grp.mediums.forEach((med, mIdx) => {
+        const rk = grp.subject + "|" + med;
+        const row = matrix[rk];
+        MGMT_COLS.forEach(c => { grand[c.key] += row[c.key]; });
+        grand.TOTAL += row.TOTAL;
+
+        bodyRows += `<tr>`;
+        if (mIdx === 0) {
+          bodyRows += `<td rowspan="${grp.mediums.length}" style="border:1px solid #0f172a; padding:6px 8px; font-weight:900; text-align:center; vertical-align:middle; background:#f1f5f9; color:#0f172a; width:14%;">${esc(grp.subject)}</td>`;
+        }
+        bodyRows += `<td style="border:1px solid #0f172a; padding:5px 8px; font-weight:800; color:#0f172a; width:14%;">${esc(med)}</td>`;
+        MGMT_COLS.forEach(c => {
+          bodyRows += cellHtml(rk, c.key, row[c.key]);
+        });
+        bodyRows += cellHtml(rk, "TOTAL", row.TOTAL);
+        bodyRows += `</tr>`;
+      });
+    });
+
+    bodyRows += `
+      <tr style="background:#e2e8f0; font-weight:900;">
+        <td colspan="2" style="border:1px solid #0f172a; padding:6px 8px; text-align:center; color:#0f172a;">GRAND TOTAL</td>
+        ${MGMT_COLS.map(c => `<td style="border:1px solid #0f172a; padding:6px; text-align:center; color:#0f172a;">${grand[c.key]}</td>`).join("")}
+        <td style="border:1px solid #0f172a; padding:6px; text-align:center; color:#1d4ed8; font-size:0.95rem;">${grand.TOTAL}</td>
+      </tr>
+    `;
+
+    return `
+      <div class="sslc-camp-sheet" style="background:#fff; padding:14px 16px; border:1px solid #cbd5e1; border-radius:8px; color:#0f172a;">
+        <div style="text-align:center; font-size:1.06rem; font-weight:900; text-decoration:underline; letter-spacing:0.3px; margin-bottom:10px;">
+          SSLC MARCH / APRIL 2027 - PUBLIC EXAM TEACHERS DETAILS
+        </div>
+        <div style="font-size:0.92rem; font-weight:900; margin-bottom:10px;">
+          CAMP NAME : <span style="color:#1e3a8a;">${esc(campLabel)}</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table style="width:100%; border-collapse:collapse; font-size:0.80rem;">
+            <thead>
+              <tr style="background:#f1f5f9;">
+                <th rowspan="2" style="border:1px solid #0f172a; padding:6px; text-align:center; font-weight:900;">SUBJECT</th>
+                <th rowspan="2" style="border:1px solid #0f172a; padding:6px; text-align:center; font-weight:900;">MEDIUM</th>
+                <th colspan="7" style="border:1px solid #0f172a; padding:6px; text-align:center; font-weight:900;">NO. OF TEACHERS / MANAGEMENT WISE</th>
+              </tr>
+              <tr style="background:#f8fafc;">
+                <th style="border:1px solid #0f172a; padding:5px; text-align:center; font-weight:900;">GOVT</th>
+                <th style="border:1px solid #0f172a; padding:5px; text-align:center; font-weight:900;">MUNICIPAL</th>
+                <th style="border:1px solid #0f172a; padding:5px; text-align:center; font-weight:900;">AIDED</th>
+                <th style="border:1px solid #0f172a; padding:5px; text-align:center; font-weight:900;">MATRIC</th>
+                <th style="border:1px solid #0f172a; padding:5px; text-align:center; font-weight:900;">ANGLO<br>INDIAN</th>
+                <th style="border:1px solid #0f172a; padding:5px; text-align:center; font-weight:900;">OTHERS</th>
+                <th style="border:1px solid #0f172a; padding:5px; text-align:center; font-weight:900;">TOTAL</th>
+              </tr>
+            </thead>
+            <tbody>${bodyRows}</tbody>
+          </table>
+        </div>
+        <div style="margin-top:10px; font-size:0.78rem; font-weight:800; color:#1e293b;">
+          * Language should be mentioned clearly. Such as Hindi, Sanskrit, Telugu, Urdu .....etc.
+        </div>
+        <div style="margin-top:28px; text-align:right; font-size:0.88rem; font-weight:900; padding-right:24px;">
+          DISTRICT EDUCATIONAL OFFICER
+        </div>
+      </div>
+    `;
+  }
+
+  window._sslc2027CampDataCacheV1166 = null;
+
+  window.openAdminSslc2027CampwiseTeachersModalV1166 = function() {
+    const data = buildSslc2027CampwiseDataV1166();
+    window._sslc2027CampDataCacheV1166 = data;
+
+    let modal = document.getElementById("admSslc2027CampReportModalV1166");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "admSslc2027CampReportModalV1166";
+      modal.style.cssText = "position:fixed; inset:0; z-index:99990; background:rgba(15,23,42,0.72); display:flex; align-items:flex-start; justify-content:center; padding:16px; overflow-y:auto;";
+      document.body.appendChild(modal);
+    }
+
+    const campOptions = [
+      `<option value="__ALL__">📊 அனைத்து முகாம்கள் — மாவட்ட ஒருங்கிணைப்பு (ALL CAMPS — ${data.totalCounted})</option>`,
+      ...data.campNames.map(cn => {
+        const cnt = Object.values(data.byCamp[cn]).reduce((acc, r) => acc + (r.TOTAL || 0), 0);
+        return `<option value="${escapeHtmlAttr(cn)}">🏕️ ${escapeHtmlAttr(cn)} (${cnt} ஆசிரியர்கள்)</option>`;
+      })
+    ].join("");
+
+    modal.innerHTML = `
+      <div style="background:#f8fafc; width:100%; max-width:1120px; border-radius:14px; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.35); margin:10px auto;">
+        <div style="background:linear-gradient(135deg,#0f294a,#1e3a8a); color:#fff; padding:12px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <div style="font-size:1.02rem; font-weight:900;">📋 SSLC MARCH / APRIL 2027 — 10th கற்பிக்கும் ஆசிரியர்கள் (முகாம் வாரியான அறிக்கை)</div>
+            <div style="font-size:0.76rem; color:#bae6fd; font-weight:700;">Preferred Valuation Camp 2026-27 அடிப்படையில் • மொத்த 10th ஆசிரியர்கள்: ${data.totalCounted.toLocaleString("en-IN")} பேர் (${data.campNames.length} முகாம்கள்)${data.bothMediumCount > 0 ? ` • Both(TM/EM) ஊடகம்: ${data.bothMediumCount} பேர் முதன்மை ஊடகத்தில் இணைக்கப்பட்டுள்ளனர்` : ""}</div>
+          </div>
+          <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('admSslc2027CampReportModalV1166').style.display='none'" style="font-weight:900;">✖ மூடு</button>
+        </div>
+
+        <div style="padding:12px 18px; background:#fff; border-bottom:1px solid #cbd5e1; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <label for="admSslc2027CampSelectV1166" style="font-size:0.80rem; font-weight:900; color:#0f294a;">மதிப்பீட்டு முகாம் (Camp):</label>
+            <select id="admSslc2027CampSelectV1166" class="form-control" style="min-width:290px; font-weight:800; font-size:0.82rem;" onchange="window.renderSslc2027CampReportViewV1166()">
+              ${campOptions}
+            </select>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.printSslc2027CampReportV1166(false)" style="background:#0369a1; border-color:#0369a1; font-weight:900;">🖨️ A4 Print / PDF (தற்போதைய முகாம்)</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.printSslc2027CampReportV1166(true)" style="background:#4c1d95; border-color:#4c1d95; font-weight:900;">📚 A4 Print / PDF (அனைத்து முகாம்களும்)</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.exportSslc2027CampExcelV1166()" style="background:#15803d; border-color:#15803d; font-weight:900;">📥 Excel (.xlsx) பதிவிறக்கம்</button>
+          </div>
+        </div>
+
+        <div style="padding:14px 18px;">
+          <div style="font-size:0.75rem; font-weight:800; color:#475569; margin-bottom:8px;">💡 குறிப்பு: அட்டவணையில் உள்ள எந்த எண்ணையும் கிளிக் செய்தால் அந்தப் பிரிவில் கணக்கிடப்பட்ட ஆசிரியர்களின் முழுப் பட்டியலையும் கீழே காணலாம்.</div>
+          <div id="admSslc2027CampTableWrapV1166"></div>
+          <div id="admSslc2027CampDrilldownWrapV1166" style="display:none; margin-top:14px;"></div>
+        </div>
+      </div>
+    `;
+    modal.style.display = "flex";
+    window.renderSslc2027CampReportViewV1166();
+  };
+
+  window.renderSslc2027CampReportViewV1166 = function() {
+    const data = window._sslc2027CampDataCacheV1166;
+    const sel = document.getElementById("admSslc2027CampSelectV1166");
+    const wrap = document.getElementById("admSslc2027CampTableWrapV1166");
+    const drill = document.getElementById("admSslc2027CampDrilldownWrapV1166");
+    if (!data || !sel || !wrap) return;
+    if (drill) drill.style.display = "none";
+
+    const val = sel.value;
+    if (val === "__ALL__") {
+      wrap.innerHTML = renderOfficialTableHtmlV1166("ALL CAMPS (SIVAGANGAI DISTRICT CONSOLIDATED)", data.allMatrix, true);
+    } else {
+      wrap.innerHTML = renderOfficialTableHtmlV1166(val, data.byCamp[val] || createEmptyMatrixV1166(), true);
+    }
+  };
+
+  window.showSslc2027CampCellDrilldownV1166 = function(campLabel, rk, colKey) {
+    const data = window._sslc2027CampDataCacheV1166;
+    const drill = document.getElementById("admSslc2027CampDrilldownWrapV1166");
+    if (!data || !drill) return;
+    const sel = document.getElementById("admSslc2027CampSelectV1166");
+    const isAll = !sel || sel.value === "__ALL__";
+    const matrix = isAll ? data.allMatrix : (data.byCamp[sel.value] || null);
+    if (!matrix || !matrix[rk]) return;
+    const list = matrix[rk].teachers[colKey] || [];
+    const [sub, med] = rk.split("|");
+
+    drill.style.display = "block";
+    drill.innerHTML = `
+      <div style="background:#fff; border:1.5px solid #3b82f6; border-radius:10px; padding:12px 14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+          <div style="font-size:0.86rem; font-weight:900; color:#1e3a8a;">
+            👨‍🏫 ஆசிரியர் சரிபார்ப்புப் பட்டியல்: ${escapeHtmlAttr(campLabel)} • ${escapeHtmlAttr(sub)}${med ? " (" + escapeHtmlAttr(med) + ")" : ""} • ${escapeHtmlAttr(colKey)} (${list.length} பேர்)
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('admSslc2027CampDrilldownWrapV1166').style.display='none'" style="padding:2px 8px; font-size:0.74rem; font-weight:800;">✖ மறை</button>
+        </div>
+        <div style="max-height:280px; overflow:auto; border:1px solid #cbd5e1; border-radius:6px;">
+          <table class="data-table" style="margin:0; font-size:0.76rem;">
+            <thead>
+              <tr style="background:#0f294a; color:#fff;">
+                <th>வ.எண்</th><th>U.NO</th><th>பள்ளிப் பெயர் &amp; ஒன்றியம்</th><th>நிர்வாகம்</th><th>EMIS ID</th><th>ஆசிரியர் பெயர் &amp; பதவி</th><th>10th பாடம் / ஊடகம்</th><th>முகாம்</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map((t, i) => `
+                <tr>
+                  <td style="text-align:center; font-weight:800;">${i + 1}</td>
+                  <td style="font-weight:900; color:#4c1d95;">${escapeHtmlAttr(t.uNo)}</td>
+                  <td><strong>${escapeHtmlAttr(t.schoolName)}</strong><div style="font-size:0.70rem; color:#64748b;">${escapeHtmlAttr(t.block)}</div></td>
+                  <td style="text-align:center; font-weight:800;">${escapeHtmlAttr(t.mgmt1)} (${escapeHtmlAttr(t.mgmtBucket)})</td>
+                  <td style="font-family:monospace; font-weight:800;">${escapeHtmlAttr(t.staffId)}</td>
+                  <td><strong>${escapeHtmlAttr(t.name)}</strong><div style="font-size:0.70rem; color:#475569;">${escapeHtmlAttr(t.desig)}</div></td>
+                  <td>${escapeHtmlAttr(t.rawSub10)} / <strong>${escapeHtmlAttr(t.rawMed10 || t.medium)}</strong></td>
+                  <td style="font-weight:800; color:#0369a1;">${escapeHtmlAttr(t.campName)}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    drill.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  window.printSslc2027CampReportV1166 = function(printAllCamps) {
+    const data = window._sslc2027CampDataCacheV1166 || buildSslc2027CampwiseDataV1166();
+    const sel = document.getElementById("admSslc2027CampSelectV1166");
+    let pagesHtml = "";
+    if (printAllCamps) {
+      pagesHtml = data.campNames.map((cn, idx) =>
+        `<div style="${idx > 0 ? "page-break-before:always;" : ""}">${renderOfficialTableHtmlV1166(cn, data.byCamp[cn], false)}</div>`
+      ).join("") +
+      `<div style="page-break-before:always;">${renderOfficialTableHtmlV1166("ALL CAMPS (SIVAGANGAI DISTRICT CONSOLIDATED)", data.allMatrix, false)}</div>`;
+    } else {
+      const val = sel ? sel.value : "__ALL__";
+      const lbl = (val === "__ALL__") ? "ALL CAMPS (SIVAGANGAI DISTRICT CONSOLIDATED)" : val;
+      const mat = (val === "__ALL__") ? data.allMatrix : (data.byCamp[val] || createEmptyMatrixV1166());
+      pagesHtml = renderOfficialTableHtmlV1166(lbl, mat, false);
+    }
+
+    const w = window.open("", "_blank");
+    if (!w) {
+      if (typeof showToast === "function") showToast("⚠️ Pop-up தடுக்கப்பட்டுள்ளது. அனுமதி வழங்கி மீண்டும் முயற்சிக்கவும்.", "#dc2626");
+      return;
+    }
+    w.document.write(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>SSLC MARCH / APRIL 2027 - PUBLIC EXAM TEACHERS DETAILS</title>
+      <style>
+        @page { size: A4 portrait; margin: 10mm; }
+        body { font-family: Arial, Helvetica, sans-serif; margin: 0; padding: 8px; color: #000; }
+        .sslc-camp-sheet { border: none !important; padding: 0 !important; }
+        table { page-break-inside: auto; }
+        tr { page-break-inside: avoid; }
+        @media print { .no-print { display: none !important; } }
+      </style>
+    </head><body>
+      <div class="no-print" style="margin-bottom:12px; text-align:right;">
+        <button onclick="window.print()" style="padding:7px 16px; background:#0369a1; color:#fff; border:none; border-radius:6px; font-weight:800; cursor:pointer;">🖨️ Print / Save as PDF</button>
+      </div>
+      ${pagesHtml}
+    </body></html>`);
+    w.document.close();
+  };
+
+  window.exportSslc2027CampExcelV1166 = function() {
+    if (typeof XLSX === "undefined") {
+      if (typeof showToast === "function") showToast("⚠️ Excel நூலகம் (XLSX) இன்னும் ஏற்றப்படவில்லை. சற்றுப் பொறுத்து மீண்டும் கிளிக் செய்க.", "#d97706");
+      return;
+    }
+    const data = window._sslc2027CampDataCacheV1166 || buildSslc2027CampwiseDataV1166();
+    const wb = XLSX.utils.book_new();
+
+    function buildCampAoA(campLabel, matrix) {
+      const aoa = [
+        ["SSLC MARCH / APRIL 2027 - PUBLIC EXAM TEACHERS DETAILS"],
+        ["CAMP NAME : " + campLabel],
+        [],
+        ["SUBJECT", "MEDIUM", "NO. OF TEACHERS / MANAGEMENT WISE", "", "", "", "", "", ""],
+        ["", "", "GOVT", "MUNICIPAL", "AIDED", "MATRIC", "ANGLO INDIAN", "OTHERS", "TOTAL"]
+      ];
+      const grand = { GOVT: 0, MUNICIPAL: 0, AIDED: 0, MATRIC: 0, ANGLO_INDIAN: 0, OTHERS: 0, TOTAL: 0 };
+      REPORT_GROUPS.forEach((grp, gIdx) => {
+        if (gIdx > 0) aoa.push([]);
+        grp.mediums.forEach((med, mIdx) => {
+          const rk = grp.subject + "|" + med;
+          const r = matrix[rk];
+          MGMT_COLS.forEach(c => { grand[c.key] += r[c.key]; });
+          grand.TOTAL += r.TOTAL;
+          aoa.push([
+            mIdx === 0 ? grp.subject : "",
+            med,
+            r.GOVT, r.MUNICIPAL, r.AIDED, r.MATRIC, r.ANGLO_INDIAN, r.OTHERS, r.TOTAL
+          ]);
+        });
+      });
+      aoa.push(["GRAND TOTAL", "", grand.GOVT, grand.MUNICIPAL, grand.AIDED, grand.MATRIC, grand.ANGLO_INDIAN, grand.OTHERS, grand.TOTAL]);
+      aoa.push([]);
+      aoa.push(["* Language should be mentioned clearly. Such as Hindi, Sanskrit, Telugu, Urdu .....etc."]);
+      aoa.push(["", "", "", "", "", "", "", "DISTRICT EDUCATIONAL OFFICER"]);
+      return aoa;
+    }
+
+    function safeSheetName(name, used) {
+      let clean = String(name || "Sheet").replace(/[\\\/\?\*\[\]:]/g, "_").trim().slice(0, 28) || "Camp";
+      let out = clean, n = 2;
+      while (used.has(out.toLowerCase())) { out = clean.slice(0, 25) + "_" + (n++); }
+      used.add(out.toLowerCase());
+      return out;
+    }
+
+    const usedNames = new Set();
+    const wsAll = XLSX.utils.aoa_to_sheet(buildCampAoA("ALL CAMPS (CONSOLIDATED)", data.allMatrix));
+    wsAll["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 8 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 8 } },
+      { s: { r: 3, c: 0 }, e: { r: 4, c: 0 } },
+      { s: { r: 3, c: 1 }, e: { r: 4, c: 1 } },
+      { s: { r: 3, c: 2 }, e: { r: 3, c: 8 } }
+    ];
+    XLSX.utils.book_append_sheet(wb, wsAll, safeSheetName("ALL_CAMPS_CONSOLIDATED", usedNames));
+
+    data.campNames.forEach(cn => {
+      const ws = XLSX.utils.aoa_to_sheet(buildCampAoA(cn, data.byCamp[cn]));
+      ws["!merges"] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 8 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 8 } },
+        { s: { r: 3, c: 0 }, e: { r: 4, c: 0 } },
+        { s: { r: 3, c: 1 }, e: { r: 4, c: 1 } },
+        { s: { r: 3, c: 2 }, e: { r: 3, c: 8 } }
+      ];
+      XLSX.utils.book_append_sheet(wb, ws, safeSheetName(cn, usedNames));
+    });
+
+    const detailRows = data.detailedRows.map((t, i) => ({
+      "S.No": i + 1,
+      "Preferred Valuation Camp": t.campName,
+      "U.No": t.uNo,
+      "UDISE": t.udiseNo,
+      "School Name": t.schoolName,
+      "Block": t.block,
+      "Mgmt Code": t.mgmt1,
+      "Mgmt Column": t.mgmtBucket,
+      "EMIS ID": t.staffId,
+      "Teacher Name": t.name,
+      "Designation": t.desig,
+      "10th Subject (Raw)": t.rawSub10,
+      "10th Medium (Raw)": t.rawMed10,
+      "Report Subject": t.subject,
+      "Report Medium": t.medium,
+      "Mobile": t.mobile
+    }));
+    const wsDet = XLSX.utils.json_to_sheet(detailRows);
+    XLSX.utils.book_append_sheet(wb, wsDet, safeSheetName("10th_Teachers_Audit_List", usedNames));
+
+    XLSX.writeFile(wb, "SSLC_MAR_APR_2027_TEACHERS_COUNT_CAMPWISE.xlsx");
+    if (typeof showToast === "function") {
+      showToast("✅ SSLC 2027 முகாம் வாரியான ஆசிரியர் அறிக்கை Excel பதிவிறக்கம் தொடங்கியது!", "#15803d");
+    }
+  };
+})();
