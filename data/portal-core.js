@@ -39673,7 +39673,26 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     { subject: "SOCIAL SCIENCE", mediums: CORE_MEDIUMS }
   ];
 
+  // v11.67: மாநில அரசுப் பாடத்திட்டப் பள்ளிகள் மட்டும் & U.No 181, 182, 183 மட்டுமே Municipal
+  const MUNICIPAL_UNOS_V1167 = new Set(["181", "182", "183"]);
+
+  function isStateBoardEligibleForSslc2027V1167(sch) {
+    if (!sch || !sch.uNo) return false;
+    if (typeof isNonStateBoardSchool === "function" && isNonStateBoardSchool(sch)) return false;
+    const m1 = String(sch.mgmt1 || "").trim().toUpperCase();
+    const m2 = String(sch.mgmt2 || "").trim().toUpperCase();
+    const m3 = String(sch.mgmt3 || "").trim().toUpperCase();
+    const nm = String(sch.nameEn || sch.nameTa || "").trim().toUpperCase();
+    if (/^(4CG|5IC|6CB|4|5|6)/.test(m1)) return false;
+    const combined = `${m1} ${m2} ${m3} ${nm}`;
+    if (/\b(CBSE|ICSE|ISC|KENDRIYA\s+VIDYALAYA|JAWAHAR\s+NAVODAYA)\b/i.test(combined)) return false;
+    return true;
+  }
+
   function classifySchoolMgmtBucketV1166(sch) {
+    const uNo = String((sch && sch.uNo) || "").trim();
+    if (MUNICIPAL_UNOS_V1167.has(uNo)) return "MUNICIPAL";
+
     const m1 = String((sch && sch.mgmt1) || "").trim().toUpperCase();
     const m2 = String((sch && sch.mgmt2) || "").trim().toUpperCase();
     const m3 = String((sch && sch.mgmt3) || "").trim().toUpperCase();
@@ -39681,7 +39700,6 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     const combined = `${m1} ${m2} ${m3} ${nm}`;
 
     if (/ANGLO[\s\-]*INDIAN/i.test(combined)) return "ANGLO_INDIAN";
-    if (/MUNICIPAL|CORPORATION|\bMHS\b|\bMHSS\b|நகராட்சி/i.test(combined)) return "MUNICIPAL";
     if (m1.startsWith("1") || m1 === "1G" || /\bGOVT\b|GOVERNMENT/i.test(m1)) return "GOVT";
     if (m1.startsWith("2") || m1 === "2A" || /\bAIDED\b/i.test(m1)) return "AIDED";
     if (m1.startsWith("3") || m1 === "3P" || /MATRIC/i.test(combined)) return "MATRIC";
@@ -39767,10 +39785,17 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     const detailedRows = [];
     let totalCounted = 0;
     let bothMediumCount = 0;
+    let eligibleSchoolCount = 0;
+    let excludedNonStateBoardCount = 0;
     const seenTeacherKey = new Set();
 
     schools.forEach(sch => {
       if (!sch || !sch.uNo) return;
+      if (!isStateBoardEligibleForSslc2027V1167(sch)) {
+        excludedNonStateBoardCount++;
+        return;
+      }
+      eligibleSchoolCount++;
       const uNo = String(sch.uNo).trim();
       const mgmtBucket = classifySchoolMgmtBucketV1166(sch);
       const staffList = (typeof getSchoolFixedPortalStaffList === "function") ? getSchoolFixedPortalStaffList(uNo) : [];
@@ -39830,7 +39855,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     });
 
     const campNames = Object.keys(byCamp).sort((a, b) => a.localeCompare(b, "en"));
-    return { campNames, byCamp, allMatrix, detailedRows, totalCounted, bothMediumCount };
+    return { campNames, byCamp, allMatrix, detailedRows, totalCounted, bothMediumCount, eligibleSchoolCount, excludedNonStateBoardCount };
   }
 
   function renderOfficialTableHtmlV1166(campLabel, matrix, interactive) {
@@ -39941,7 +39966,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
         <div style="background:linear-gradient(135deg,#0f294a,#1e3a8a); color:#fff; padding:12px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
           <div>
             <div style="font-size:1.02rem; font-weight:900;">📋 SSLC MARCH / APRIL 2027 — 10th கற்பிக்கும் ஆசிரியர்கள் (முகாம் வாரியான அறிக்கை)</div>
-            <div style="font-size:0.76rem; color:#bae6fd; font-weight:700;">Preferred Valuation Camp 2026-27 அடிப்படையில் • மொத்த 10th ஆசிரியர்கள்: ${data.totalCounted.toLocaleString("en-IN")} பேர் (${data.campNames.length} முகாம்கள்)${data.bothMediumCount > 0 ? ` • Both(TM/EM) ஊடகம்: ${data.bothMediumCount} பேர் முதன்மை ஊடகத்தில் இணைக்கப்பட்டுள்ளனர்` : ""}</div>
+            <div style="font-size:0.76rem; color:#bae6fd; font-weight:700;">மாநில அரசுப் பாடத்திட்டப் பள்ளிகள் மட்டும் (${data.eligibleSchoolCount} பள்ளிகள் • Municipal: U.No 181, 182, 183) • Preferred Valuation Camp 2026-27 • மொத்த 10th ஆசிரியர்கள்: ${data.totalCounted.toLocaleString("en-IN")} பேர் (${data.campNames.length} முகாம்கள்)${data.bothMediumCount > 0 ? ` • Both(TM/EM): ${data.bothMediumCount}` : ""}</div>
           </div>
           <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('admSslc2027CampReportModalV1166').style.display='none'" style="font-weight:900;">✖ மூடு</button>
         </div>
