@@ -40195,3 +40195,692 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     }
   };
 })();
+
+/* ============================================================================
+   v11.68: MARCH 2027 HIGHER SECONDARY PUBLIC EXAMINATIONS — PG TEACHERS COUNT
+   (CAMP-WISE OFFICIAL 94-COLUMN FORMAT — STATE BOARD SCHOOLS ONLY)
+   ============================================================================ */
+(function() {
+  const DISTRICT_NAME_V1168 = "SIVAGANGAI";
+
+  // Exact 92 data columns (index 0..91 -> Excel columns C..CP, i.e. 2..93)
+  const PG_COLS_V1168 = [
+    // GENERAL SUBJECTS -> LANGUAGE (0..9)
+    { key: "GEN_LANG_TAM", group: "GENERAL", subGroup: "LANGUAGE", label: "Tamil (T)_501", med: "", shortLabel: "Tamil (501)" },
+    { key: "GEN_LANG_TEL", group: "GENERAL", subGroup: "LANGUAGE", label: "Telugu (N)", med: "", shortLabel: "Telugu" },
+    { key: "GEN_LANG_URD", group: "GENERAL", subGroup: "LANGUAGE", label: "Urudu (U)", med: "", shortLabel: "Urdu" },
+    { key: "GEN_LANG_KAN", group: "GENERAL", subGroup: "LANGUAGE", label: "Kannada (K)", med: "", shortLabel: "Kannada" },
+    { key: "GEN_LANG_GER", group: "GENERAL", subGroup: "LANGUAGE", label: "German (R)", med: "", shortLabel: "German" },
+    { key: "GEN_LANG_MAL", group: "GENERAL", subGroup: "LANGUAGE", label: "Malayalam (M)", med: "", shortLabel: "Malayalam" },
+    { key: "GEN_LANG_SAN", group: "GENERAL", subGroup: "LANGUAGE", label: "Sanskrit (S)", med: "", shortLabel: "Sanskrit" },
+    { key: "GEN_LANG_FRE", group: "GENERAL", subGroup: "LANGUAGE", label: "French (F)", med: "", shortLabel: "French" },
+    { key: "GEN_LANG_ARA", group: "GENERAL", subGroup: "LANGUAGE", label: "Arabic (A)", med: "", shortLabel: "Arabic" },
+    { key: "GEN_LANG_HIN", group: "GENERAL", subGroup: "LANGUAGE", label: "Hindi (H)", med: "", shortLabel: "Hindi" },
+    // GENERAL SUBJECTS -> ENGLISH & CORE (10..31)
+    { key: "GEN_ENG_503", group: "GENERAL", subGroup: "", label: "English_503", med: "", shortLabel: "English (503)" },
+    { key: "GEN_PHY_505", group: "GENERAL", subGroup: "", label: "Physics_505", med: "Tam/Eng", shortLabel: "Physics (505)" },
+    { key: "GEN_CHE_507", group: "GENERAL", subGroup: "", label: "Chemistry_507", med: "Tam/Eng", shortLabel: "Chemistry (507)" },
+    { key: "GEN_BOT_511", group: "GENERAL", subGroup: "", label: "Botany_511", med: "Tam/Eng", shortLabel: "Botany (511)" },
+    { key: "GEN_ZOO_513", group: "GENERAL", subGroup: "", label: "Zoology_513", med: "Tam/Eng", shortLabel: "Zoology (513)" },
+    { key: "GEN_STA_517", group: "GENERAL", subGroup: "", label: "Statistics_517", med: "Tam/Eng", shortLabel: "Statistics (517)" },
+    { key: "GEN_CS_519_579", group: "GENERAL", subGroup: "", label: "Computer_Science_519 & Computer Applications_579 ", med: "Tam/Eng", shortLabel: "CS/CA (519/579)" },
+    { key: "GEN_GEO_521", group: "GENERAL", subGroup: "", label: "Geography_521", med: "Tam/Eng", shortLabel: "Geography (521)" },
+    { key: "GEN_MIC_531", group: "GENERAL", subGroup: "", label: "MicroBiology_531", med: "Tam/Eng", shortLabel: "MicroBiology (531)" },
+    { key: "GEN_BIOCHE_533", group: "GENERAL", subGroup: "", label: "Bio_Chemistry_533", med: "Tam/Eng", shortLabel: "Bio-Chem (533)" },
+    { key: "GEN_NURS_535", group: "GENERAL", subGroup: "", label: "Nursing_ 535 (Gen)", med: "Tam/Eng", shortLabel: "Nursing Gen (535)" },
+    { key: "GEN_NUTR_537", group: "GENERAL", subGroup: "", label: "Nutrition and Dietetics_537", med: "Tam/Eng", shortLabel: "Nutrition (537)" },
+    { key: "GEN_COMMENG_539", group: "GENERAL", subGroup: "", label: "Communicative English _ 539", med: "Tam/Eng", shortLabel: "Comm. Eng (539)" },
+    { key: "GEN_MAT_541", group: "GENERAL", subGroup: "", label: "Mathematics_541", med: "Tam/Eng", shortLabel: "Maths (541)" },
+    { key: "GEN_HOME_543", group: "GENERAL", subGroup: "", label: "Home_Science_543", med: "Tam/Eng", shortLabel: "Home Sci (543)" },
+    { key: "GEN_HIS_545", group: "GENERAL", subGroup: "", label: "History_545", med: "Tam/Eng", shortLabel: "History (545)" },
+    { key: "GEN_ECO_549", group: "GENERAL", subGroup: "", label: "Economics_549", med: "Tam/Eng", shortLabel: "Economics (549)" },
+    { key: "GEN_POL_551", group: "GENERAL", subGroup: "", label: "Political Science_551", med: "Tam/Eng", shortLabel: "Pol. Sci (551)" },
+    { key: "GEN_COM_555_557", group: "GENERAL", subGroup: "", label: "Commerce_555 & Accountancy_557", med: "Tam/Eng", shortLabel: "Com/Acc (555/557)" },
+    { key: "GEN_ETH_565", group: "GENERAL", subGroup: "", label: "Ethics &Indian Culture_565", med: "Tam/Eng", shortLabel: "Ethics (565)" },
+    { key: "GEN_ADVTAM_569", group: "GENERAL", subGroup: "", label: "Advanced Language (Tamil)-569", med: "Tam/Eng", shortLabel: "Adv. Tamil (569)" },
+    { key: "GEN_BM_577", group: "GENERAL", subGroup: "", label: "Buss.Maths and statistics-577", med: "Tam/Eng", shortLabel: "Buss.Maths (577)" },
+
+    // VOCATIONAL SUBJECTS (32..43)
+    { key: "VOC_BME_701", group: "VOCATIONAL", subGroup: "", label: "BASIC MECHANICAL ENGINEERING THEORY_701", med: "Tam/Eng", shortLabel: "Basic Mech (701)" },
+    { key: "VOC_BEE_707", group: "VOCATIONAL", subGroup: "", label: "BASIC ELECTRICAL ENGINEERING THEORY_707", med: "Tam/Eng", shortLabel: "Basic Elec (707)" },
+    { key: "VOC_BEL_713", group: "VOCATIONAL", subGroup: "", label: "BASIC ELECTRONICS ENGINEERING THEORY_713", med: "Tam/Eng", shortLabel: "Basic Elnx (713)" },
+    { key: "VOC_BCE_719", group: "VOCATIONAL", subGroup: "", label: "BASIC CIVIL ENGINEERING THEORY_719", med: "Tam/Eng", shortLabel: "Basic Civil (719)" },
+    { key: "VOC_BAE_725", group: "VOCATIONAL", subGroup: "", label: "BASIC AUTOMOBILE  ENGINEERING THEORY_725", med: "Tam/Eng", shortLabel: "Basic Auto (725)" },
+    { key: "VOC_TEX_731", group: "VOCATIONAL", subGroup: "", label: "TEXTILE TECHNOLOGY _731", med: "Tam/Eng", shortLabel: "Textile Tech (731)" },
+    { key: "VOC_NUR_751", group: "VOCATIONAL", subGroup: "", label: "NURSING THEORY (Voc) _751 ", med: "Tam/Eng", shortLabel: "Nursing Voc (751)" },
+    { key: "VOC_TDD_761", group: "VOCATIONAL", subGroup: "", label: "TEXTILES AND DRESS DESINING THEORY _761", med: "Tam/Eng", shortLabel: "Textiles/Dress (761)" },
+    { key: "VOC_FSM_767", group: "VOCATIONAL", subGroup: "", label: "FOOD SERVICE MANAGEMENT _767 ", med: "Tam/Eng", shortLabel: "FSM (767)" },
+    { key: "VOC_EMP_775", group: "VOCATIONAL", subGroup: "", label: "EMPLOYABILITY SKILLS - 775", med: "Tam/Eng", shortLabel: "Emp. Skills (775)" },
+    { key: "VOC_AGR_781", group: "VOCATIONAL", subGroup: "", label: "AGRICULTURAL SCIENCES_781 ", med: "Tam/Eng", shortLabel: "Agri Sci (781)" },
+    { key: "VOC_OMS_787", group: "VOCATIONAL", subGroup: "", label: "OFFICE MANAGEMENT & SECRETARYSHIP  THEORY _787 ", med: "Tam/Eng", shortLabel: "Office Mgmt (787)" },
+
+    // RARE MEDIUM SUBJECTS (44..91)
+    { key: "RARE_PHY_URD", group: "RARE", subGroup: "Physics_505", label: "Physics_505", med: "Urdu (U)", shortLabel: "Phy-Urd" },
+    { key: "RARE_PHY_TEL", group: "RARE", subGroup: "Physics_505", label: "Physics_505", med: "Telugu (N)", shortLabel: "Phy-Tel" },
+    { key: "RARE_PHY_KAN", group: "RARE", subGroup: "Physics_505", label: "Physics_505", med: "Kannada (K)", shortLabel: "Phy-Kan" },
+    { key: "RARE_PHY_MAL", group: "RARE", subGroup: "Physics_505", label: "Physics_505", med: "Malayalam (M)", shortLabel: "Phy-Mal" },
+
+    { key: "RARE_CHE_URD", group: "RARE", subGroup: "Chemistry_507", label: "Chemistry_507", med: "Urdu (U)", shortLabel: "Che-Urd" },
+    { key: "RARE_CHE_TEL", group: "RARE", subGroup: "Chemistry_507", label: "Chemistry_507", med: "Telugu (N)", shortLabel: "Che-Tel" },
+    { key: "RARE_CHE_KAN", group: "RARE", subGroup: "Chemistry_507", label: "Chemistry_507", med: "Kannada (K)", shortLabel: "Che-Kan" },
+    { key: "RARE_CHE_MAL", group: "RARE", subGroup: "Chemistry_507", label: "Chemistry_507", med: "Malayalam (M)", shortLabel: "Che-Mal" },
+
+    { key: "RARE_BOT_URD", group: "RARE", subGroup: "Botany_511", label: "Botany_511", med: "Urdu (U)", shortLabel: "Bot-Urd" },
+    { key: "RARE_BOT_TEL", group: "RARE", subGroup: "Botany_511", label: "Botany_511", med: "Telugu (N)", shortLabel: "Bot-Tel" },
+    { key: "RARE_BOT_KAN", group: "RARE", subGroup: "Botany_511", label: "Botany_511", med: "Kannada (K)", shortLabel: "Bot-Kan" },
+    { key: "RARE_BOT_MAL", group: "RARE", subGroup: "Botany_511", label: "Botany_511", med: "Malayalam (M)", shortLabel: "Bot-Mal" },
+
+    { key: "RARE_ZOO_URD", group: "RARE", subGroup: "Zoology_513", label: "Zoology_513", med: "Urdu (U)", shortLabel: "Zoo-Urd" },
+    { key: "RARE_ZOO_TEL", group: "RARE", subGroup: "Zoology_513", label: "Zoology_513", med: "Telugu (N)", shortLabel: "Zoo-Tel" },
+    { key: "RARE_ZOO_KAN", group: "RARE", subGroup: "Zoology_513", label: "Zoology_513", med: "Kannada (K)", shortLabel: "Zoo-Kan" },
+    { key: "RARE_ZOO_MAL", group: "RARE", subGroup: "Zoology_513", label: "Zoology_513", med: "Malayalam (M)", shortLabel: "Zoo-Mal" },
+
+    { key: "RARE_CS_URD", group: "RARE", subGroup: "Computer_Science_519 & Computer Applications_579", label: "Computer_Science_519 & Computer Applications_579", med: "Urdu (U)", shortLabel: "CS/CA-Urd" },
+    { key: "RARE_CS_TEL", group: "RARE", subGroup: "Computer_Science_519 & Computer Applications_579", label: "Computer_Science_519 & Computer Applications_579", med: "Telugu (N)", shortLabel: "CS/CA-Tel" },
+    { key: "RARE_CS_KAN", group: "RARE", subGroup: "Computer_Science_519 & Computer Applications_579", label: "Computer_Science_519 & Computer Applications_579", med: "Kannada (K)", shortLabel: "CS/CA-Kan" },
+    { key: "RARE_CS_MAL", group: "RARE", subGroup: "Computer_Science_519 & Computer Applications_579", label: "Computer_Science_519 & Computer Applications_579", med: "Malayalam (M)", shortLabel: "CS/CA-Mal" },
+
+    { key: "RARE_GEO_URD", group: "RARE", subGroup: "Geography_521", label: "Geography_521", med: "Urdu (U)", shortLabel: "Geo-Urd" },
+    { key: "RARE_GEO_TEL", group: "RARE", subGroup: "Geography_521", label: "Geography_521", med: "Telugu (N)", shortLabel: "Geo-Tel" },
+    { key: "RARE_GEO_KAN", group: "RARE", subGroup: "Geography_521", label: "Geography_521", med: "Kannada (K)", shortLabel: "Geo-Kan" },
+    { key: "RARE_GEO_MAL", group: "RARE", subGroup: "Geography_521", label: "Geography_521", med: "Malayalam (M)", shortLabel: "Geo-Mal" },
+
+    { key: "RARE_MAT_URD", group: "RARE", subGroup: "Mathematics_541", label: "Mathematics_541", med: "Urdu (U)", shortLabel: "Mat-Urd" },
+    { key: "RARE_MAT_TEL", group: "RARE", subGroup: "Mathematics_541", label: "Mathematics_541", med: "Telugu (N)", shortLabel: "Mat-Tel" },
+    { key: "RARE_MAT_KAN", group: "RARE", subGroup: "Mathematics_541", label: "Mathematics_541", med: "Kannada (K)", shortLabel: "Mat-Kan" },
+    { key: "RARE_MAT_MAL", group: "RARE", subGroup: "Mathematics_541", label: "Mathematics_541", med: "Malayalam (M)", shortLabel: "Mat-Mal" },
+
+    { key: "RARE_HIS_URD", group: "RARE", subGroup: "History_545", label: "History_545", med: "Urdu (U)", shortLabel: "His-Urd" },
+    { key: "RARE_HIS_TEL", group: "RARE", subGroup: "History_545", label: "History_545", med: "Telugu (N)", shortLabel: "His-Tel" },
+    { key: "RARE_HIS_KAN", group: "RARE", subGroup: "History_545", label: "History_545", med: "Kannada (K)", shortLabel: "His-Kan" },
+    { key: "RARE_HIS_MAL", group: "RARE", subGroup: "History_545", label: "History_545", med: "Malayalam (M)", shortLabel: "His-Mal" },
+
+    { key: "RARE_ECO_URD", group: "RARE", subGroup: "Economics_549", label: "Economics_549", med: "Urdu (U)", shortLabel: "Eco-Urd" },
+    { key: "RARE_ECO_TEL", group: "RARE", subGroup: "Economics_549", label: "Economics_549", med: "Telugu (N)", shortLabel: "Eco-Tel" },
+    { key: "RARE_ECO_KAN", group: "RARE", subGroup: "Economics_549", label: "Economics_549", med: "Kannada (K)", shortLabel: "Eco-Kan" },
+    { key: "RARE_ECO_MAL", group: "RARE", subGroup: "Economics_549", label: "Economics_549", med: "Malayalam (M)", shortLabel: "Eco-Mal" },
+
+    { key: "RARE_POL_URD", group: "RARE", subGroup: "Political Science_551", label: "Political Science_551", med: "Urdu (U)", shortLabel: "Pol-Urd" },
+    { key: "RARE_POL_TEL", group: "RARE", subGroup: "Political Science_551", label: "Political Science_551", med: "Telugu (N)", shortLabel: "Pol-Tel" },
+    { key: "RARE_POL_MAL", group: "RARE", subGroup: "Political Science_551", label: "Political Science_551", med: "Malayalam (M)", shortLabel: "Pol-Mal" },
+
+    { key: "RARE_COM_URD", group: "RARE", subGroup: "Commerce_555 & Accountancy_557", label: "Commerce_555 & Accountancy_557", med: "Urdu (U)", shortLabel: "Com-Urd" },
+    { key: "RARE_COM_TEL", group: "RARE", subGroup: "Commerce_555 & Accountancy_557", label: "Commerce_555 & Accountancy_557", med: "Telugu (N)", shortLabel: "Com-Tel" },
+    { key: "RARE_COM_KAN", group: "RARE", subGroup: "Commerce_555 & Accountancy_557", label: "Commerce_555 & Accountancy_557", med: "Kannada (K)", shortLabel: "Com-Kan" },
+    { key: "RARE_COM_MAL", group: "RARE", subGroup: "Commerce_555 & Accountancy_557", label: "Commerce_555 & Accountancy_557", med: "Malayalam (M)", shortLabel: "Com-Mal" },
+
+    { key: "RARE_ETH_TEL", group: "RARE", subGroup: "Ethics &Indian Culture_565", label: "Ethics &Indian Culture_565", med: "Telugu (N)", shortLabel: "Eth-Tel" },
+
+    { key: "RARE_BM_URD", group: "RARE", subGroup: "Buss.Maths and statistics-577", label: "Buss.Maths and statistics-577", med: "Urdu (U)", shortLabel: "BM-Urd" },
+    { key: "RARE_BM_MAL", group: "RARE", subGroup: "Buss.Maths and statistics-577", label: "Buss.Maths and statistics-577", med: "Malayalam (M)", shortLabel: "BM-Mal" },
+
+    { key: "RARE_EMP_TEL", group: "RARE", subGroup: "Employability Skills-775", label: "Employability Skills-775", med: "Telugu (N)", shortLabel: "Emp-Tel" },
+    { key: "RARE_EMP_MAL", group: "RARE", subGroup: "Employability Skills-775", label: "Employability Skills-775", med: "Malayalam (M)", shortLabel: "Emp-Mal" }
+  ];
+
+  const PG_COL_BY_KEY_V1168 = {};
+  PG_COLS_V1168.forEach((c, idx) => { PG_COL_BY_KEY_V1168[c.key] = { ...c, idx }; });
+
+  function isStateBoardEligibleForHsc2027V1168(sch) {
+    if (!sch || !sch.uNo) return false;
+    if (typeof isNonStateBoardSchool === "function" && isNonStateBoardSchool(sch)) return false;
+    const m1 = String(sch.mgmt1 || "").trim().toUpperCase();
+    const m2 = String(sch.mgmt2 || "").trim().toUpperCase();
+    const m3 = String(sch.mgmt3 || "").trim().toUpperCase();
+    const nm = String(sch.nameEn || sch.nameTa || "").trim().toUpperCase();
+    if (/^(4CG|5IC|6CB|4|5|6)/.test(m1)) return false;
+    const combined = `${m1} ${m2} ${m3} ${nm}`;
+    if (/\b(CBSE|ICSE|ISC|KENDRIYA\s+VIDYALAYA|JAWAHAR\s+NAVODAYA)\b/i.test(combined)) return false;
+    return true;
+  }
+
+  function detectRareMedSuffixV1168(rawMed) {
+    const m = String(rawMed || "").trim().toUpperCase();
+    if (/URD|URUDU|உருது/.test(m)) return "URD";
+    if (/TEL|தெலுங்கு/.test(m)) return "TEL";
+    if (/KAN|கன்னடம்/.test(m)) return "KAN";
+    if (/MAL|மலையாளம்/.test(m)) return "MAL";
+    return "";
+  }
+
+  function resolveHsc2027ColKeyV1168(rawSubToken, rawMed, staffMainSub) {
+    const s = String(rawSubToken || "").trim().toUpperCase();
+    if (!s || s === "-" || s === "NONE" || s === "NIL" || s === "N/A" || s === "NOT APPLICABLE") return "";
+    const rare = detectRareMedSuffixV1168(rawMed);
+    const pick = (genKey, rarePrefix) => {
+      if (rare && rarePrefix && PG_COL_BY_KEY_V1168[rarePrefix + "_" + rare]) {
+        return rarePrefix + "_" + rare;
+      }
+      return genKey;
+    };
+
+    // Vocational subjects (check before general to avoid collisions like Nursing/Textile/Employability)
+    if (/701|BASIC\s*MECHANICAL|MECHANICAL\s*ENG/.test(s)) return "VOC_BME_701";
+    if (/707|BASIC\s*ELECTRICAL|ELECTRICAL\s*ENG/.test(s)) return "VOC_BEE_707";
+    if (/713|BASIC\s*ELECTRONICS|ELECTRONICS\s*ENG/.test(s)) return "VOC_BEL_713";
+    if (/719|BASIC\s*CIVIL|CIVIL\s*ENG/.test(s)) return "VOC_BCE_719";
+    if (/725|BASIC\s*AUTOMOBILE|AUTOMOBILE/.test(s)) return "VOC_BAE_725";
+    if (/731|TEXTILE\s*TECH/.test(s)) return "VOC_TEX_731";
+    if (/761|DRESS\s*DESIGN|DRESS\s*DESIN|TEXTILES?\s*AND\s*DRESS/.test(s)) return "VOC_TDD_761";
+    if (/767|FOOD\s*SERVICE|\bFSM\b/.test(s)) return "VOC_FSM_767";
+    if (/775|EMPLOYABILITY/.test(s)) return pick("VOC_EMP_775", "RARE_EMP");
+    if (/781|AGRI(CULTUR(AL|E))?/.test(s)) return "VOC_AGR_781";
+    if (/787|OFFICE\s*MANAGEMENT|SECRETARYSHIP|\bOMS\b/.test(s)) return "VOC_OMS_787";
+    if (/751|NURSING.*VOC|VOC.*NURSING/.test(s)) return "VOC_NUR_751";
+    if (/535|NURSING/.test(s)) return "GEN_NURS_535";
+
+    // Advanced Tamil & Communicative English (check before plain Tamil/English)
+    if (/569|ADV(ANCED)?\.?\s*(LANG(UAGE)?\.?\s*\(?TAMIL\)?|TAMIL)|சிறப்புத்?\s*தமிழ்/.test(s)) return "GEN_ADVTAM_569";
+    if (/539|COMM(UNICATIVE)?\.?\s*ENG/.test(s)) return "GEN_COMMENG_539";
+
+    // Business Maths & Statistics (check before Maths / Statistics)
+    if (/577|BUSS?\.?\s*MATH|BUSINESS\s*MATH/.test(s)) return pick("GEN_BM_577", "RARE_BM");
+
+    // Bio-Chemistry & MicroBiology (check before Chemistry / Biology)
+    if (/533|BIO[\s\-_]*CHEM/.test(s)) return "GEN_BIOCHE_533";
+    if (/531|MICRO[\s\-_]*BIO/.test(s)) return "GEN_MIC_531";
+
+    // Languages
+    if (/501|\bTAMIL\b|தமிழ்/.test(s)) return "GEN_LANG_TAM";
+    if (/TELUGU|தெலுங்கு/.test(s)) return "GEN_LANG_TEL";
+    if (/URUDU|URDU|உருது/.test(s)) return "GEN_LANG_URD";
+    if (/KANNADA|கன்னடம்/.test(s)) return "GEN_LANG_KAN";
+    if (/GERMAN/.test(s)) return "GEN_LANG_GER";
+    if (/MALAYALAM|மலையாளம்/.test(s)) return "GEN_LANG_MAL";
+    if (/SANSKRIT|சமஸ்கிருதம்/.test(s)) return "GEN_LANG_SAN";
+    if (/FRENCH|பிரெஞ்சு/.test(s)) return "GEN_LANG_FRE";
+    if (/ARABIC|அரபு/.test(s)) return "GEN_LANG_ARA";
+    if (/HINDI|இந்தி/.test(s)) return "GEN_LANG_HIN";
+    if (/503|\bENG(LISH)?\b|ஆங்கிலம்/.test(s)) return "GEN_ENG_503";
+
+    // General Core subjects
+    if (/505|PHY(SICS)?|இயற்பியல்/.test(s)) return pick("GEN_PHY_505", "RARE_PHY");
+    if (/507|CHEM(ISTRY)?|வேதியியல்/.test(s)) return pick("GEN_CHE_507", "RARE_CHE");
+    if (/511|BOT(ANY)?|தாவரவியல்/.test(s)) return pick("GEN_BOT_511", "RARE_BOT");
+    if (/513|ZOO(LOGY)?|விலங்கியல்/.test(s)) return pick("GEN_ZOO_513", "RARE_ZOO");
+    if (/BIOLOGY|உயிரியல்|\bBIO\b/.test(s)) {
+      const ms = String(staffMainSub || "").toUpperCase();
+      if (/ZOO|விலங்கியல்/.test(ms)) return pick("GEN_ZOO_513", "RARE_ZOO");
+      return pick("GEN_BOT_511", "RARE_BOT");
+    }
+    if (/517|STAT(ISTICS)?|புள்ளியியல்/.test(s)) return "GEN_STA_517";
+    if (/519|579|COMP(UTER)?\.?\s*(SCI|APP|INST|TECH|APPL)|கணினி|\bCS\b|\bCA\b/.test(s)) return pick("GEN_CS_519_579", "RARE_CS");
+    if (/521|GEO(GRAPHY)?|புவியியல்/.test(s)) return pick("GEN_GEO_521", "RARE_GEO");
+    if (/537|NUTRITION|DIETETICS/.test(s)) return "GEN_NUTR_537";
+    if (/541|MATH|கணிதம்/.test(s)) return pick("GEN_MAT_541", "RARE_MAT");
+    if (/543|HOME[\s\-_]*SCI/.test(s)) return "GEN_HOME_543";
+    if (/545|HIST(ORY)?|வரலாறு/.test(s)) return pick("GEN_HIS_545", "RARE_HIS");
+    if (/549|ECON(OMICS)?|பொருளியல்/.test(s)) return pick("GEN_ECO_549", "RARE_ECO");
+    if (/551|POL(ITICAL)?\.?\s*SCI|அரசியல்/.test(s)) return pick("GEN_POL_551", "RARE_POL");
+    if (/555|557|COMMERCE|ACCOUNTANCY|\bACC\b|வணிகவியல்|கணக்குப்பதிவியல்/.test(s)) return pick("GEN_COM_555_557", "RARE_COM");
+    if (/565|ETHICS|INDIAN\s*CULTURE|அறவியல்/.test(s)) return pick("GEN_ETH_565", "RARE_ETH");
+
+    return "";
+  }
+
+  function createEmptyCampRowV1168() {
+    const counts = {};
+    const teachers = {};
+    PG_COLS_V1168.forEach(c => { counts[c.key] = 0; teachers[c.key] = []; });
+    return { counts, teachers, total: 0 };
+  }
+
+  function buildHsc2027PgCampDataV1168() {
+    const schools = (typeof getEbs282MasterSchools === "function") ? getEbs282MasterSchools() : (typeof masterSchools !== "undefined" ? masterSchools : []);
+    const byCamp = {};
+    const totals = createEmptyCampRowV1168();
+    const auditRows = [];
+    const unmappedRows = [];
+    const seenCampTeacherCol = new Set();
+    let eligibleSchoolCount = 0;
+    let totalCounted = 0;
+
+    schools.forEach(sch => {
+      if (!isStateBoardEligibleForHsc2027V1168(sch)) return;
+      eligibleSchoolCount++;
+      const uNo = String(sch.uNo).trim();
+      const staffList = (typeof getSchoolFixedPortalStaffList === "function") ? getSchoolFixedPortalStaffList(uNo) : [];
+
+      staffList.forEach(st => {
+        if (!st || !st.isTeaching) return;
+        const c12 = (st.classesHandling && st.classesHandling["12"]) ? st.classesHandling["12"] : null;
+        if (!c12 || !String(c12.sub || "").trim()) return;
+
+        const rawSubStr = String(c12.sub || "").trim();
+        const rawMedStr = String(c12.med || "").trim();
+        const campName = String(st.prefCamp || "").trim() || "Not Specified (முகாம் குறிப்பிடப்படாதவை)";
+        const sid = String(st.id || st.staffId || "").trim();
+        const tokens = rawSubStr.split(/[,\/;|&+]+/).map(x => x.trim()).filter(Boolean);
+        if (!tokens.length) return;
+
+        const matchedCols = [];
+        tokens.forEach(tok => {
+          const ck = resolveHsc2027ColKeyV1168(tok, rawMedStr, st.subject || "");
+          if (ck && !matchedCols.includes(ck)) matchedCols.push(ck);
+        });
+
+        if (!matchedCols.length) {
+          unmappedRows.push({
+            uNo,
+            schoolName: sch.nameTa || sch.nameEn || "",
+            block: sch.block || "",
+            staffId: sid,
+            name: st.nameTa || st.nameEn || st.name || "",
+            desig: st.desig || "",
+            rawSub12: rawSubStr,
+            rawMed12: rawMedStr,
+            campName
+          });
+          return;
+        }
+
+        if (!byCamp[campName]) byCamp[campName] = createEmptyCampRowV1168();
+
+        matchedCols.forEach(ck => {
+          const dedupKey = `${campName}|${uNo}|${sid || (st.nameEn || st.nameTa || "")}|${ck}`;
+          if (seenCampTeacherCol.has(dedupKey)) return;
+          seenCampTeacherCol.add(dedupKey);
+
+          const colMeta = PG_COL_BY_KEY_V1168[ck];
+          const detail = {
+            campName,
+            uNo,
+            udiseNo: sch.udiseNo || "",
+            schoolName: sch.nameTa || sch.nameEn || "",
+            block: sch.block || "",
+            mgmt1: sch.mgmt1 || "",
+            staffId: sid,
+            name: st.nameTa || st.nameEn || st.name || "",
+            desig: st.desig || "",
+            rawSub12: rawSubStr,
+            rawMed12: rawMedStr,
+            colKey: ck,
+            colGroup: colMeta.group,
+            colLabel: colMeta.label,
+            colMed: colMeta.med,
+            mobile: st.mobile || ""
+          };
+
+          byCamp[campName].counts[ck]++;
+          byCamp[campName].teachers[ck].push(detail);
+          byCamp[campName].total++;
+
+          totals.counts[ck]++;
+          totals.teachers[ck].push(detail);
+          totals.total++;
+
+          auditRows.push(detail);
+          totalCounted++;
+        });
+      });
+    });
+
+    const campNames = Object.keys(byCamp).sort((a, b) => a.localeCompare(b, "en"));
+    return { campNames, byCamp, totals, auditRows, unmappedRows, eligibleSchoolCount, totalCounted };
+  }
+
+  window._hsc2027PgCampDataCacheV1168 = null;
+
+  function renderHsc2027SectionTableHtmlV1168(data, sectionKey, interactive) {
+    const esc = (s) => (typeof escapeHtmlAttr === "function") ? escapeHtmlAttr(String(s == null ? "" : s)) : String(s == null ? "" : s);
+    const cols = sectionKey === "ALL" ? PG_COLS_V1168 : PG_COLS_V1168.filter(c => c.group === sectionKey);
+    const titleMap = {
+      ALL: "GENERAL + VOCATIONAL + RARE MEDIUM SUBJECTS (94 நெடுவரிசைகள்)",
+      GENERAL: "GENERAL SUBJECTS (பொதுப் பாடங்கள்)",
+      VOCATIONAL: "VOCATIONAL SUBJECTS (தொழிற்கல்விப் பாடங்கள்)",
+      RARE: "RARE MEDIUM SUBJECTS (அரிய ஊடகப் பாடங்கள்)"
+    };
+
+    const headRow = cols.map(c => {
+      const lbl = c.group === "GENERAL" && c.subGroup === "LANGUAGE"
+        ? `LANG<br>${esc(c.label)}`
+        : (c.group === "RARE" ? `${esc(c.subGroup)}<br><span style="color:#7c2d12;">${esc(c.med)}</span>` : esc(c.label));
+      return `<th style="border:1px solid #0f172a; padding:4px 5px; font-size:0.68rem; text-align:center; vertical-align:bottom; min-width:58px; background:#f1f5f9;">${lbl}</th>`;
+    }).join("");
+
+    const medRow = cols.map(c =>
+      `<th style="border:1px solid #0f172a; padding:3px 4px; font-size:0.64rem; text-align:center; background:#f8fafc;">${esc(c.med || "-")}</th>`
+    ).join("");
+
+    const bodyRows = data.campNames.map(cn => {
+      const rowObj = data.byCamp[cn];
+      let rowSecTotal = 0;
+      const cells = cols.map(c => {
+        const v = rowObj.counts[c.key] || 0;
+        rowSecTotal += v;
+        if (!interactive || !v) {
+          return `<td style="border:1px solid #0f172a; padding:4px; text-align:center; font-size:0.74rem; color:${v ? "#0f172a" : "#94a3b8"}; font-weight:${v ? "800" : "400"};">${v || ""}</td>`;
+        }
+        return `<td style="border:1px solid #0f172a; padding:4px; text-align:center; font-size:0.74rem; font-weight:900; color:#6d28d9; background:#f5f3ff; cursor:pointer; text-decoration:underline;" onclick="window.showHsc2027PgDrilldownV1168('${esc(cn)}','${esc(c.key)}')">${v}</td>`;
+      }).join("");
+      return `<tr>
+        <td style="border:1px solid #0f172a; padding:4px 6px; font-size:0.72rem; font-weight:800; white-space:nowrap;">${DISTRICT_NAME_V1168}</td>
+        <td style="border:1px solid #0f172a; padding:4px 6px; font-size:0.72rem; font-weight:800; white-space:nowrap;">${esc(cn)}</td>
+        ${cells}
+        <td style="border:1px solid #0f172a; padding:4px 6px; font-size:0.76rem; font-weight:900; text-align:center; background:#eff6ff; color:#1e3a8a;">${rowSecTotal}</td>
+      </tr>`;
+    }).join("");
+
+    let grandSecTotal = 0;
+    const totalCells = cols.map(c => {
+      const v = data.totals.counts[c.key] || 0;
+      grandSecTotal += v;
+      if (!interactive || !v) {
+        return `<td style="border:1px solid #0f172a; padding:5px 4px; text-align:center; font-weight:900; background:#e2e8f0;">${v || ""}</td>`;
+      }
+      return `<td style="border:1px solid #0f172a; padding:5px 4px; text-align:center; font-weight:900; background:#ede9fe; color:#5b21b6; cursor:pointer; text-decoration:underline;" onclick="window.showHsc2027PgDrilldownV1168('__ALL__','${esc(c.key)}')">${v}</td>`;
+    }).join("");
+
+    return `
+      <div class="hsc-pg-sheet" style="background:#fff; padding:12px 14px; border:1px solid #cbd5e1; border-radius:8px; color:#0f172a;">
+        <div style="text-align:center; font-weight:900; font-size:0.95rem; margin-bottom:4px;">FORM — MARCH 2027 HIGHER SECONDARY PUBLIC EXAMINATIONS — PG TEACHERS COUNT</div>
+        <div style="text-align:center; font-weight:800; font-size:0.78rem; color:#4c1d95; margin-bottom:8px;">${titleMap[sectionKey] || ""}</div>
+        <div style="overflow-x:auto;">
+          <table style="border-collapse:collapse; width:100%; font-size:0.72rem;">
+            <thead>
+              <tr>
+                <th style="border:1px solid #0f172a; padding:5px; background:#e2e8f0; min-width:95px;">NAME OF THE<br>REVENUE DISTRICT</th>
+                <th style="border:1px solid #0f172a; padding:5px; background:#e2e8f0; min-width:170px;">CAMP NO AND NAME</th>
+                ${headRow}
+                <th style="border:1px solid #0f172a; padding:5px; background:#dbeafe; min-width:58px;">TOTAL</th>
+              </tr>
+              <tr>
+                <th colspan="2" style="border:1px solid #0f172a; padding:3px; background:#f8fafc; font-size:0.68rem;">MEDIUM</th>
+                ${medRow}
+                <th style="border:1px solid #0f172a; padding:3px; background:#eff6ff;">-</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${bodyRows || `<tr><td colspan="${cols.length + 3}" style="border:1px solid #0f172a; padding:12px; text-align:center; font-weight:800; color:#64748b;">12th ஆசிரியர் தரவுகள் ஏதும் கிடைக்கவில்லை</td></tr>`}
+              <tr style="background:#e2e8f0; font-weight:900;">
+                <td colspan="2" style="border:1px solid #0f172a; padding:5px; text-align:center;">TOTAL</td>
+                ${totalCells}
+                <td style="border:1px solid #0f172a; padding:5px; text-align:center; background:#bfdbfe; color:#1e3a8a; font-size:0.84rem;">${grandSecTotal}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="margin-top:24px; text-align:right; font-size:0.80rem; font-weight:900; padding-right:16px;">CHIEF EDUCATIONAL OFFICER<br>(SEAL &amp; SIGNATURE)</div>
+      </div>
+    `;
+  }
+
+  window.openAdminHsc2027PgCampwiseModalV1168 = function() {
+    const data = buildHsc2027PgCampDataV1168();
+    window._hsc2027PgCampDataCacheV1168 = data;
+
+    let modal = document.getElementById("admHsc2027PgCampReportModalV1168");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "admHsc2027PgCampReportModalV1168";
+      modal.style.cssText = "position:fixed; inset:0; z-index:99992; background:rgba(15,23,42,0.74); display:flex; align-items:flex-start; justify-content:center; padding:14px; overflow-y:auto;";
+      document.body.appendChild(modal);
+    }
+
+    modal.innerHTML = `
+      <div style="background:#f8fafc; width:100%; max-width:1280px; border-radius:14px; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.35); margin:8px auto;">
+        <div style="background:linear-gradient(135deg,#3b0764,#6d28d9); color:#fff; padding:12px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <div style="font-size:1.02rem; font-weight:900;">📊 MARCH 2027 HSC — PG TEACHERS COUNT (முகாம் வாரியான அறிக்கை)</div>
+            <div style="font-size:0.75rem; color:#e9d5ff; font-weight:700;">மாநில அரசுப் பாடத்திட்டப் பள்ளிகள் மட்டும் (${data.eligibleSchoolCount} பள்ளிகள்) • ${data.campNames.length} முகாம்கள் • மொத்தப் பதிவுகள்: ${data.totalCounted.toLocaleString("en-IN")}${data.unmappedRows.length ? ` • ⚠️ வகைப்படுத்தப்படாதவை: ${data.unmappedRows.length}` : ""}</div>
+          </div>
+          <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('admHsc2027PgCampReportModalV1168').style.display='none'" style="font-weight:900;">✖ மூடு</button>
+        </div>
+
+        <div style="padding:10px 18px; background:#fff; border-bottom:1px solid #cbd5e1; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm hsc27-tab-v1168" data-sec="GENERAL" onclick="window.switchHsc2027PgSectionV1168('GENERAL')" style="font-weight:900; background:#6d28d9; color:#fff;">General Subjects (32)</button>
+            <button type="button" class="btn btn-sm btn-outline hsc27-tab-v1168" data-sec="VOCATIONAL" onclick="window.switchHsc2027PgSectionV1168('VOCATIONAL')" style="font-weight:900;">Vocational Subjects (12)</button>
+            <button type="button" class="btn btn-sm btn-outline hsc27-tab-v1168" data-sec="RARE" onclick="window.switchHsc2027PgSectionV1168('RARE')" style="font-weight:900;">Rare Medium (48)</button>
+            <button type="button" class="btn btn-sm btn-outline hsc27-tab-v1168" data-sec="ALL" onclick="window.switchHsc2027PgSectionV1168('ALL')" style="font-weight:900;">ALL (94 நெடுவரிசைகள்)</button>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.printHsc2027PgReportV1168()" style="background:#0369a1; border-color:#0369a1; font-weight:900;">🖨️ A4 Landscape Print / PDF</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.exportHsc2027PgExcelV1168()" style="background:#15803d; border-color:#15803d; font-weight:900;">📥 Excel (.xlsx) — 94-Column Official Format</button>
+          </div>
+        </div>
+
+        <div style="padding:14px 18px;">
+          <div style="font-size:0.75rem; font-weight:800; color:#475569; margin-bottom:8px;">💡 குறிப்பு: அட்டவணையில் உள்ள ஊதா நிற எண்ணைக் கிளிக் செய்தால் அந்தப் பிரிவில் கணக்கிடப்பட்ட 12th ஆசிரியர்களின் பட்டியலைக் கீழே காணலாம். Excel பதிவிறக்கத்தில் அரசு வழங்கிய 94-நெடுவரிசை <code>ALL</code> வடிவம் அப்படியே வரும்.</div>
+          <div id="admHsc2027PgTableWrapV1168"></div>
+          <div id="admHsc2027PgDrilldownWrapV1168" style="display:none; margin-top:14px;"></div>
+        </div>
+      </div>
+    `;
+    modal.style.display = "flex";
+    window._hsc2027ActiveSecV1168 = "GENERAL";
+    window.switchHsc2027PgSectionV1168("GENERAL");
+  };
+
+  window.switchHsc2027PgSectionV1168 = function(sectionKey) {
+    const data = window._hsc2027PgCampDataCacheV1168;
+    const wrap = document.getElementById("admHsc2027PgTableWrapV1168");
+    const drill = document.getElementById("admHsc2027PgDrilldownWrapV1168");
+    if (!data || !wrap) return;
+    window._hsc2027ActiveSecV1168 = sectionKey;
+    if (drill) drill.style.display = "none";
+
+    document.querySelectorAll(".hsc27-tab-v1168").forEach(btn => {
+      const active = btn.getAttribute("data-sec") === sectionKey;
+      btn.style.background = active ? "#6d28d9" : "#fff";
+      btn.style.color = active ? "#fff" : "#334155";
+      btn.style.borderColor = active ? "#6d28d9" : "#cbd5e1";
+    });
+
+    wrap.innerHTML = renderHsc2027SectionTableHtmlV1168(data, sectionKey, true);
+  };
+
+  window.showHsc2027PgDrilldownV1168 = function(campKey, colKey) {
+    const data = window._hsc2027PgCampDataCacheV1168;
+    const drill = document.getElementById("admHsc2027PgDrilldownWrapV1168");
+    const colMeta = PG_COL_BY_KEY_V1168[colKey];
+    if (!data || !drill || !colMeta) return;
+    const isAll = campKey === "__ALL__";
+    const list = isAll ? (data.totals.teachers[colKey] || []) : ((data.byCamp[campKey] && data.byCamp[campKey].teachers[colKey]) || []);
+    const esc = (s) => (typeof escapeHtmlAttr === "function") ? escapeHtmlAttr(String(s == null ? "" : s)) : String(s == null ? "" : s);
+
+    drill.style.display = "block";
+    drill.innerHTML = `
+      <div style="background:#fff; border:1.5px solid #7c3aed; border-radius:10px; padding:12px 14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+          <div style="font-size:0.86rem; font-weight:900; color:#4c1d95;">
+            👨‍🏫 12th PG ஆசிரியர் சரிபார்ப்புப் பட்டியல்: ${isAll ? "அனைத்து முகாம்கள்" : esc(campKey)} • ${esc(colMeta.shortLabel)}${colMeta.med ? " (" + esc(colMeta.med) + ")" : ""} — ${list.length} பேர்
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('admHsc2027PgDrilldownWrapV1168').style.display='none'" style="padding:2px 8px; font-size:0.74rem; font-weight:800;">✖ மறை</button>
+        </div>
+        <div style="max-height:280px; overflow:auto; border:1px solid #cbd5e1; border-radius:6px;">
+          <table class="data-table" style="margin:0; font-size:0.76rem;">
+            <thead>
+              <tr style="background:#3b0764; color:#fff;">
+                <th>வ.எண்</th><th>U.NO</th><th>பள்ளிப் பெயர் &amp; ஒன்றியம்</th><th>EMIS ID</th><th>ஆசிரியர் பெயர் &amp; பதவி</th><th>12th பாடம் / ஊடகம்</th><th>முகாம்</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map((t, i) => `
+                <tr>
+                  <td style="text-align:center; font-weight:800;">${i + 1}</td>
+                  <td style="font-weight:900; color:#5b21b6;">${esc(t.uNo)}</td>
+                  <td><strong>${esc(t.schoolName)}</strong><div style="font-size:0.70rem; color:#64748b;">${esc(t.block)}</div></td>
+                  <td style="font-family:monospace; font-weight:800;">${esc(t.staffId)}</td>
+                  <td><strong>${esc(t.name)}</strong><div style="font-size:0.70rem; color:#475569;">${esc(t.desig)}</div></td>
+                  <td>${esc(t.rawSub12)} / <strong>${esc(t.rawMed12 || "-")}</strong></td>
+                  <td style="font-weight:800; color:#0369a1;">${esc(t.campName)}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    drill.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  window.printHsc2027PgReportV1168 = function() {
+    const data = window._hsc2027PgCampDataCacheV1168 || buildHsc2027PgCampDataV1168();
+    const pagesHtml = ["GENERAL", "VOCATIONAL", "RARE"].map((sec, idx) =>
+      `<div style="${idx > 0 ? "page-break-before:always;" : ""}">${renderHsc2027SectionTableHtmlV1168(data, sec, false)}</div>`
+    ).join("");
+    const w = window.open("", "_blank");
+    if (!w) {
+      if (typeof showToast === "function") showToast("⚠️ Pop-up தடுக்கப்பட்டுள்ளது. அனுமதி வழங்கி மீண்டும் முயற்சிக்கவும்.", "#dc2626");
+      return;
+    }
+    w.document.write(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>MARCH 2027 HSC PG TEACHERS COUNT</title>
+      <style>
+        @page { size: A4 landscape; margin: 8mm; }
+        body { font-family: Arial, Helvetica, sans-serif; margin: 0; padding: 6px; color: #000; }
+        .hsc-pg-sheet { border: none !important; padding: 0 !important; }
+        @media print { .no-print { display: none !important; } }
+      </style>
+    </head><body>
+      <div class="no-print" style="margin-bottom:10px; text-align:right;">
+        <button onclick="window.print()" style="padding:7px 16px; background:#6d28d9; color:#fff; border:none; border-radius:6px; font-weight:800; cursor:pointer;">🖨️ Print / Save as PDF</button>
+      </div>
+      ${pagesHtml}
+    </body></html>`);
+    w.document.close();
+  };
+
+  window.exportHsc2027PgExcelV1168 = function() {
+    if (typeof XLSX === "undefined") {
+      if (typeof showToast === "function") showToast("⚠️ Excel நூலகம் (XLSX) இன்னும் ஏற்றப்படவில்லை. சற்றுப் பொறுத்து மீண்டும் கிளிக் செய்க.", "#d97706");
+      return;
+    }
+    const data = window._hsc2027PgCampDataCacheV1168 || buildHsc2027PgCampDataV1168();
+    const wb = XLSX.utils.book_new();
+    const TOTAL_COLS = 94;
+    const blankRow = () => Array(TOTAL_COLS).fill("");
+
+    const r0 = blankRow(); r0[2] = "FORM "; r0[34] = "FORM "; r0[46] = "FORM ";
+    const r1 = blankRow(); r1[2] = "MARCH 2027 HIGHER SECONDARY PUBLIC EXAMINATIONS"; r1[34] = r1[2]; r1[46] = r1[2];
+    const r2 = blankRow(); r2[2] = "PG TEACHERS COUNT"; r2[34] = "PG TEACHERS COUNT"; r2[46] = "PG TEACHERS COUNT";
+    const r3 = blankRow();
+    const r4 = blankRow(); r4[2] = "GENERAL SUBJECTS"; r4[34] = "VOCATIONAL SUBJECTS"; r4[46] = "RARE MEDIUM SUBJECTS";
+
+    const r5 = blankRow();
+    r5[0] = "NAME OF THE REVENUE DISTRICT";
+    r5[1] = "CAMP NO AND NAME";
+    r5[2] = "LANGUAGE ";
+    for (let i = 10; i < 44; i++) {
+      r5[i + 2] = PG_COLS_V1168[i].label;
+    }
+    // Rare medium subject headers at start of each block
+    let prevSub = "";
+    for (let i = 44; i < 92; i++) {
+      const sub = PG_COLS_V1168[i].subGroup;
+      if (sub !== prevSub) { r5[i + 2] = sub; prevSub = sub; }
+    }
+
+    const r6 = blankRow();
+    for (let i = 0; i < 10; i++) r6[i + 2] = PG_COLS_V1168[i].label;
+
+    const r7 = blankRow();
+    r7[0] = "MEDIUM";
+    for (let i = 11; i < 92; i++) r7[i + 2] = PG_COLS_V1168[i].med;
+
+    const aoa = [r0, r1, r2, r3, r4, r5, r6, r7];
+    const campRows = data.campNames.length ? data.campNames : ["Not Specified"];
+    campRows.forEach(cn => {
+      const row = blankRow();
+      row[0] = DISTRICT_NAME_V1168;
+      row[1] = cn;
+      const cObj = data.byCamp[cn];
+      for (let i = 0; i < 92; i++) {
+        row[i + 2] = cObj ? (cObj.counts[PG_COLS_V1168[i].key] || 0) : 0;
+      }
+      aoa.push(row);
+    });
+
+    const rTot = blankRow();
+    rTot[0] = "TOTAL";
+    for (let i = 0; i < 92; i++) rTot[i + 2] = data.totals.counts[PG_COLS_V1168[i].key] || 0;
+    aoa.push(rTot);
+    aoa.push(blankRow());
+    aoa.push(blankRow());
+    const rSig = blankRow();
+    rSig[21] = "CHIEF EDUCATIONAL OFFICER\n(SEAL & SIGNATURE)";
+    rSig[40] = "CHIEF EDUCATIONAL OFFICER\n(SEAL & SIGNATURE)";
+    rSig[80] = "CHIEF EDUCATIONAL OFFICER\n(SEAL & SIGNATURE)";
+    aoa.push(rSig);
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const sigRowIdx = aoa.length - 1;
+    const totRowIdx = 8 + campRows.length;
+    const merges = [
+      { s: { r: 0, c: 2 }, e: { r: 0, c: 33 } },
+      { s: { r: 0, c: 34 }, e: { r: 0, c: 45 } },
+      { s: { r: 0, c: 46 }, e: { r: 0, c: 93 } },
+      { s: { r: 1, c: 2 }, e: { r: 1, c: 33 } },
+      { s: { r: 1, c: 34 }, e: { r: 1, c: 45 } },
+      { s: { r: 1, c: 46 }, e: { r: 1, c: 93 } },
+      { s: { r: 2, c: 2 }, e: { r: 2, c: 33 } },
+      { s: { r: 2, c: 34 }, e: { r: 2, c: 45 } },
+      { s: { r: 2, c: 46 }, e: { r: 2, c: 93 } },
+      { s: { r: 4, c: 2 }, e: { r: 4, c: 33 } },
+      { s: { r: 4, c: 34 }, e: { r: 4, c: 45 } },
+      { s: { r: 4, c: 46 }, e: { r: 4, c: 93 } },
+      { s: { r: 5, c: 0 }, e: { r: 6, c: 0 } },
+      { s: { r: 5, c: 1 }, e: { r: 6, c: 1 } },
+      { s: { r: 5, c: 2 }, e: { r: 5, c: 11 } },
+      { s: { r: 7, c: 0 }, e: { r: 7, c: 1 } },
+      { s: { r: totRowIdx, c: 0 }, e: { r: totRowIdx, c: 1 } },
+      { s: { r: sigRowIdx, c: 21 }, e: { r: sigRowIdx, c: 33 } },
+      { s: { r: sigRowIdx, c: 40 }, e: { r: sigRowIdx, c: 45 } },
+      { s: { r: sigRowIdx, c: 80 }, e: { r: sigRowIdx, c: 93 } }
+    ];
+    for (let c = 12; c <= 45; c++) merges.push({ s: { r: 5, c }, e: { r: 6, c } });
+    // Rare medium subject header horizontal + vertical merges
+    let blockStart = 46;
+    while (blockStart < 94) {
+      const subName = PG_COLS_V1168[blockStart - 2].subGroup;
+      let blockEnd = blockStart;
+      while (blockEnd + 1 < 94 && PG_COLS_V1168[blockEnd + 1 - 2].subGroup === subName) blockEnd++;
+      merges.push({ s: { r: 5, c: blockStart }, e: { r: 6, c: blockEnd } });
+      blockStart = blockEnd + 1;
+    }
+    ws["!merges"] = merges;
+    ws["!cols"] = [{ wch: 16 }, { wch: 28 }, ...Array(92).fill({ wch: 11 })];
+    XLSX.utils.book_append_sheet(wb, ws, "ALL");
+
+    const auditSheetRows = data.auditRows.map((t, i) => ({
+      "S.No": i + 1,
+      "Camp Name": t.campName,
+      "U.No": t.uNo,
+      "UDISE": t.udiseNo,
+      "School Name": t.schoolName,
+      "Block": t.block,
+      "Mgmt": t.mgmt1,
+      "EMIS ID": t.staffId,
+      "Teacher Name": t.name,
+      "Designation": t.desig,
+      "12th Subject (Raw)": t.rawSub12,
+      "12th Medium (Raw)": t.rawMed12,
+      "Section": t.colGroup,
+      "Mapped Column": t.colLabel,
+      "Mapped Medium": t.colMed || "-",
+      "Mobile": t.mobile
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(auditSheetRows), "PG_Teachers_Audit_List");
+
+    if (data.unmappedRows.length) {
+      const unmappedSheetRows = data.unmappedRows.map((u, i) => ({
+        "S.No": i + 1,
+        "Camp Name": u.campName,
+        "U.No": u.uNo,
+        "School Name": u.schoolName,
+        "Block": u.block,
+        "EMIS ID": u.staffId,
+        "Teacher Name": u.name,
+        "Designation": u.desig,
+        "12th Subject (Raw)": u.rawSub12,
+        "12th Medium (Raw)": u.rawMed12
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(unmappedSheetRows), "Unmapped_12th_Check");
+    }
+
+    XLSX.writeFile(wb, "MARCH_2027_HSC_PG_TEACHERS_COUNT_CAMPWISE.xlsx");
+    if (typeof showToast === "function") {
+      showToast("✅ 12th PG முகாம் வாரியான 94-நெடுவரிசை அறிக்கை Excel பதிவிறக்கம் தொடங்கியது!", "#15803d");
+    }
+  };
+})();
