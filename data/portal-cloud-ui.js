@@ -19181,3 +19181,107 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
     };
   }
 })();
+
+
+// === CEOSVG v11.65: One-Click SSO Launcher to Higher Education Guidance Portal (https://cg.ceosvg.in/) ===
+window.openHigherEducationGuidanceSsoV1165 = async function() {
+  const TARGET_URL = "https://cg.ceosvg.in/";
+  const WORKER_DEFAULT = "https://ceosvg-fb-cache.poovalingam1980.workers.dev";
+  const workerBase = (function() {
+    try {
+      const s = String(localStorage.getItem("CEOSVG_CF_KV_PROXY_URL") || "").trim().replace(/\/+$/, "");
+      return s || WORKER_DEFAULT;
+    } catch (e) { return WORKER_DEFAULT; }
+  })();
+
+  const uNo = (typeof activeSchoolSession !== "undefined" && activeSchoolSession && activeSchoolSession.uNo)
+    ? String(activeSchoolSession.uNo).trim()
+    : "";
+  const isAdmInspect = Boolean(typeof activeSchoolSession !== "undefined" && activeSchoolSession && activeSchoolSession.isAdminInspection);
+
+  // Open target tab synchronously inside click gesture to avoid browser popup blocker
+  let win = null;
+  try {
+    win = window.open("", "_blank");
+    if (win && win.document) {
+      win.document.write(
+        '<!DOCTYPE html><html lang="ta"><head><meta charset="utf-8"><title>உயர்கல்வி வழிகாட்டுதல் (cg.ceosvg.in)...</title></head>' +
+        '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;background:#f0fdf4;color:#065f46;">' +
+        '<div style="text-align:center;padding:24px 32px;background:#fff;border:2px solid #34d399;border-radius:14px;box-shadow:0 10px 25px rgba(5,150,105,0.12);">' +
+        '<div style="font-size:2rem;margin-bottom:8px;">🎓</div>' +
+        '<div style="font-size:1.05rem;font-weight:800;">உயர்கல்வி வழிகாட்டுதல் தளத்திற்கு (cg.ceosvg.in) பாதுகாப்பாக இணைக்கிறது...</div>' +
+        '<div style="font-size:0.85rem;color:#475569;margin-top:6px;">One-Click SSO சரிபார்ப்பு நடைபெறுகிறது — தயவுசெய்து காத்திருக்கவும்.</div>' +
+        '</div></body></html>'
+      );
+      win.document.close();
+    }
+  } catch (e) {}
+
+  async function getActiveToken(forceRefresh) {
+    let tok = "";
+    if (!forceRefresh) {
+      try {
+        tok = String(sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") || localStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") || "").trim();
+      } catch (e) {}
+    }
+    if (!tok && typeof window.refreshWorkerSessionTokenV88 === "function") {
+      const role = isAdmInspect
+        ? ((typeof window.isCurrentActorSuperAdmin === "function" && window.isCurrentActorSuperAdmin()) ? "superadmin" : "officer")
+        : (uNo ? "school" : "officer");
+      const scopeU = (role === "school" && uNo) ? uNo : "ALL";
+      try {
+        await window.refreshWorkerSessionTokenV88(role, scopeU);
+        tok = String(sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") || localStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") || "").trim();
+      } catch (e) {}
+    }
+    return tok;
+  }
+
+  async function requestSsoRedirect(tok) {
+    const resp = await fetch(`${workerBase}/__auth/sso-issue`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${tok}`,
+        "X-CEOSVG-Token": tok
+      },
+      body: JSON.stringify({ target: TARGET_URL, token: tok })
+    });
+    const data = await resp.json().catch(() => ({}));
+    return { status: resp.status, ok: resp.ok, data };
+  }
+
+  try {
+    let tok = await getActiveToken(false);
+    if (!tok) throw new Error("No active session token");
+
+    let res = await requestSsoRedirect(tok);
+    if (res.status === 401) {
+      tok = await getActiveToken(true);
+      if (tok) res = await requestSsoRedirect(tok);
+    }
+
+    if (res.ok && res.data && res.data.ok && res.data.redirectUrl) {
+      if (win && !win.closed) {
+        win.location.href = res.data.redirectUrl;
+      } else {
+        window.location.href = res.data.redirectUrl;
+      }
+      if (typeof showToast === "function") {
+        showToast("🎓 உயர்கல்வி வழிகாட்டுதல் தளம் (cg.ceosvg.in) One-Click SSO மூலம் திறக்கப்பட்டது!", "#059669");
+      }
+      return;
+    }
+    throw new Error((res.data && res.data.error) || "SSO issue failed");
+  } catch (err) {
+    console.warn("[v11.65 CG One-Click SSO Fallback]", err);
+    if (win && !win.closed) {
+      win.location.href = TARGET_URL;
+    } else {
+      window.open(TARGET_URL, "_blank");
+    }
+    if (typeof showToast === "function") {
+      showToast("ℹ️ cg.ceosvg.in திறக்கப்பட்டது — தேவைப்பட்டால் உங்கள் பள்ளி U.No & கடவுச்சொல் மூலம் உள்நுழையவும்.", "#0284c7");
+    }
+  }
+};
