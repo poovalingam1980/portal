@@ -40553,6 +40553,83 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     }
   }
 
+  // v11.74: Admin Manually Excluded Teachers for 12th PG Teachers Count (localStorage + D1 sync)
+  const HSC_EXCLUDED_TEACHERS_KEY_V1174 = "CEOSVG_HSC_12TH_EXCLUDED_TEACHERS_V1174";
+
+  function readHsc12ExcludedTeachersEnvelopeV1174() {
+    try {
+      const raw = localStorage.getItem(HSC_EXCLUDED_TEACHERS_KEY_V1174);
+      if (!raw) return { map: {}, updatedAt: 0 };
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { map: {}, updatedAt: 0 };
+      if (parsed.map && typeof parsed.map === "object" && !Array.isArray(parsed.map)) {
+        return { map: parsed.map, updatedAt: Number(parsed.updatedAt || 0) };
+      }
+      return { map: parsed, updatedAt: 0 };
+    } catch (e) {
+      return { map: {}, updatedAt: 0 };
+    }
+  }
+
+  function loadHsc12ExcludedTeachersMapV1174() {
+    return Object.assign({}, readHsc12ExcludedTeachersEnvelopeV1174().map);
+  }
+
+  function saveHsc12ExcludedTeachersLocalV1174(mapObj, explicitUpdatedAt) {
+    const clean = {};
+    if (mapObj && typeof mapObj === "object") {
+      Object.entries(mapObj).forEach(([k, v]) => {
+        const nk = String(k || "").trim();
+        if (nk && v) clean[nk] = v;
+      });
+    }
+    const env = { map: clean, updatedAt: Number(explicitUpdatedAt || Date.now()) };
+    try {
+      localStorage.setItem(HSC_EXCLUDED_TEACHERS_KEY_V1174, JSON.stringify(env));
+    } catch (e) {}
+    return env;
+  }
+
+  async function syncHsc12ExcludedTeachersFromCloudV1174() {
+    try {
+      if (typeof buildFirebaseEndpoint !== "function") return null;
+      const localEnv = readHsc12ExcludedTeachersEnvelopeV1174();
+      const tok = await ensureWorkerTokenForHscMapV1170();
+      const hdrs = tok ? { "Authorization": "Bearer " + tok, "X-CEOSVG-Token": tok } : {};
+      const r = await fetch(buildFirebaseEndpoint("ceosvg_live/stores/" + HSC_EXCLUDED_TEACHERS_KEY_V1174), { headers: hdrs });
+      if (!r.ok) return null;
+      const rawCloud = await r.json().catch(() => null);
+      if (!rawCloud || typeof rawCloud !== "object" || Array.isArray(rawCloud)) return null;
+      const cloudMap = (rawCloud.map && typeof rawCloud.map === "object" && !Array.isArray(rawCloud.map)) ? rawCloud.map : rawCloud;
+      const cloudTs = Number(rawCloud.updatedAt || 0);
+      const localHas = Object.keys(localEnv.map).length > 0;
+      const cloudHas = Object.keys(cloudMap).length > 0;
+      if (cloudHas && (!localHas || cloudTs > localEnv.updatedAt)) {
+        saveHsc12ExcludedTeachersLocalV1174(cloudMap, cloudTs || Date.now());
+        return cloudMap;
+      }
+      return localEnv.map;
+    } catch (e) {}
+    return null;
+  }
+
+  async function pushHsc12ExcludedTeachersToCloudV1174(mapObj, updatedAt) {
+    try {
+      if (typeof buildFirebaseEndpoint !== "function") return false;
+      const tok = await ensureWorkerTokenForHscMapV1170();
+      const hdrs = { "Content-Type": "application/json", ...(tok ? { "Authorization": "Bearer " + tok, "X-CEOSVG-Token": tok } : {}) };
+      const payload = { map: mapObj || {}, updatedAt: Number(updatedAt || Date.now()) };
+      const r = await fetch(buildFirebaseEndpoint("ceosvg_live/stores/" + HSC_EXCLUDED_TEACHERS_KEY_V1174), {
+        method: "PUT",
+        headers: hdrs,
+        body: JSON.stringify(payload)
+      });
+      return !!(r && r.ok);
+    } catch (e) {
+      return false;
+    }
+  }
+
   function isStateBoardEligibleForHsc2027V1168(sch) {
     if (!sch || !sch.uNo) return false;
     if (typeof isNonStateBoardSchool === "function" && isNonStateBoardSchool(sch)) return false;
@@ -40691,6 +40768,12 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       if (/\bGRADUATE\s+TEACHER\b/i.test(d) && !/\bPOST\s*GRADUATE\b/i.test(d)) return true;
       return false;
     };
+    // v11.74: Exclude Secondary Grade Teachers (இடைநிலை ஆசிரியர்கள்) & Primary Teachers from 12th PG Teachers Count
+    const isExcludedSgtV1174 = (st) => {
+      const d = String((st && st.desig) || "").trim().toUpperCase().replace(/\s+/g, " ");
+      if (!d) return false;
+      return /\b(SECONDARY\s*GRADE|S\.?\s*G\.?\s*(ASST\.?|ASSISTANT|TEACHER|T\b)|SGT|PRIMARY\s*TEACHER|PRT)\b|இடைநிலை/i.test(d);
+    };
     const isGovtSchoolForHscV1170 = (sch) => {
       const m1 = String((sch && sch.mgmt1) || "").trim().toUpperCase();
       return m1.startsWith("1") || m1 === "1G" || /\bGOVT\b|GOVERNMENT/i.test(m1);
@@ -40709,13 +40792,16 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
 
     const customMap = loadHsc12SubjectCodeMapV1169();
     const teacherPrimaryMap = loadHsc12TeacherPrimaryMapV1171();
+    const adminExcludedMap = loadHsc12ExcludedTeachersMapV1174();
     const multiSubjectTeachers = [];
     let multiSubjectUnresolvedCount = 0;
     let eligibleSchoolCount = 0;
     let totalCounted = 0;
     let excludedHmPrincipalCount = 0;
     let excludedBtAssistantCount = 0;
+    let excludedSgtCount = 0;
     let excludedGovtNonRegularCount = 0;
+    let excludedAdminManualCount = 0;
 
     schools.forEach(sch => {
       if (!isStateBoardEligibleForHsc2027V1168(sch)) return;
@@ -40736,8 +40822,18 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
           excludedBtAssistantCount++;
           return;
         }
+        if (isExcludedSgtV1174(st)) {
+          excludedSgtCount++;
+          return;
+        }
         if (isGovtSch && !isRegularTeacherForHscV1170(st)) {
           excludedGovtNonRegularCount++;
+          return;
+        }
+        const _sidExChk = String(st.id || st.staffId || "").trim();
+        const _tKeyExChk = `${uNo}|${_sidExChk || normHscSubMapKeyV1169(st.nameEn || st.nameTa || st.name || "")}`;
+        if (adminExcludedMap && adminExcludedMap[_tKeyExChk]) {
+          excludedAdminManualCount++;
           return;
         }
 
@@ -40817,6 +40913,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
 
           const colMeta = PG_COL_BY_KEY_V1168[ck];
           const detail = {
+            teacherKey,
             campName,
             uNo,
             udiseNo: sch.udiseNo || "",
@@ -40851,7 +40948,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     });
 
     const campNames = Object.keys(byCamp).sort((a, b) => a.localeCompare(b, "en"));
-    return { campNames, byCamp, totals, auditRows, unmappedRows, eligibleSchoolCount, totalCounted, excludedHmPrincipalCount, excludedBtAssistantCount, excludedGovtNonRegularCount, multiSubjectTeachers, multiSubjectUnresolvedCount };
+    return { campNames, byCamp, totals, auditRows, unmappedRows, eligibleSchoolCount, totalCounted, excludedHmPrincipalCount, excludedBtAssistantCount, excludedSgtCount, excludedGovtNonRegularCount, excludedAdminManualCount, multiSubjectTeachers, multiSubjectUnresolvedCount };
   }
 
   window._hsc2027PgCampDataCacheV1168 = null;
@@ -40943,7 +41040,8 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
   window.openAdminHsc2027PgCampwiseModalV1168 = async function() {
     await Promise.all([
       syncHsc12SubjectCodeMapFromCloudV1169(),
-      syncHsc12TeacherPrimaryMapFromCloudV1171()
+      syncHsc12TeacherPrimaryMapFromCloudV1171(),
+      syncHsc12ExcludedTeachersFromCloudV1174()
     ]);
     const data = buildHsc2027PgCampDataV1168();
     window._hsc2027PgCampDataCacheV1168 = data;
@@ -40961,7 +41059,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
         <div style="background:linear-gradient(135deg,#3b0764,#6d28d9); color:#fff; padding:12px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
           <div>
             <div style="font-size:1.02rem; font-weight:900;">📊 MARCH 2027 HSC — PG TEACHERS COUNT (முகாம் வாரியான அறிக்கை)</div>
-            <div id="admHsc2027PgSubtitleV1170" style="font-size:0.74rem; color:#e9d5ff; font-weight:700;">மாநில அரசுப் பாடத்திட்டப் பள்ளிகள் மட்டும் (${data.eligibleSchoolCount} பள்ளிகள்) • HM/Principal/Vice Principal தவிர்ப்பு (${data.excludedHmPrincipalCount || 0}) • BT Asst தவிர்ப்பு (${data.excludedBtAssistantCount || 0}) • அரசுப்பள்ளி Regular ஆசிரியர்கள் மட்டும் (ஒப்பந்த/தற்காலிகம் தவிர்ப்பு: ${data.excludedGovtNonRegularCount || 0}) • ${data.campNames.length} முகாம்கள் • மொத்தப் பதிவுகள்: ${data.totalCounted.toLocaleString("en-IN")}${data.unmappedRows.length ? ` • ⚠️ வகைப்படுத்தப்படாதவை: ${data.unmappedRows.length}` : ""}</div>
+            <div id="admHsc2027PgSubtitleV1170" style="font-size:0.74rem; color:#e9d5ff; font-weight:700;">மாநில அரசுப் பாடத்திட்டப் பள்ளிகள் மட்டும் (${data.eligibleSchoolCount} பள்ளிகள்) • HM/Principal/Vice Principal தவிர்ப்பு (${data.excludedHmPrincipalCount || 0}) • BT Asst தவிர்ப்பு (${data.excludedBtAssistantCount || 0}) • SGT இடைநிலை தவிர்ப்பு (${data.excludedSgtCount || 0}) • நிர்வாகி தவிர்ப்பு (${data.excludedAdminManualCount || 0}) • அரசுப்பள்ளி Regular ஆசிரியர்கள் மட்டும் (ஒப்பந்த/தற்காலிகம் தவிர்ப்பு: ${data.excludedGovtNonRegularCount || 0}) • ${data.campNames.length} முகாம்கள் • மொத்தப் பதிவுகள்: ${data.totalCounted.toLocaleString("en-IN")}${data.unmappedRows.length ? ` • ⚠️ வகைப்படுத்தப்படாதவை: ${data.unmappedRows.length}` : ""}</div>
           </div>
           <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('admHsc2027PgCampReportModalV1168').style.display='none'" style="font-weight:900;">✖ மூடு</button>
         </div>
@@ -40975,6 +41073,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" id="admHsc2027MultiSubBtnV1171" class="btn btn-primary btn-sm" onclick="window.openAdminHsc12MultiSubMapModalV1171()" style="background:${data.multiSubjectUnresolvedCount > 0 ? "#b45309" : "#4338ca"}; border-color:${data.multiSubjectUnresolvedCount > 0 ? "#f59e0b" : "#6366f1"}; font-weight:900;">👨‍🏫 பல-பாட ஆசிரியர் தேர்வு (${data.multiSubjectTeachers.length}${data.multiSubjectUnresolvedCount > 0 ? ` • ⚠️ ${data.multiSubjectUnresolvedCount}` : ""})</button>
+            <button type="button" id="admHsc2027ExcludedBtnV1174" class="btn btn-primary btn-sm" onclick="window.openAdminHsc12ExcludedTeachersModalV1174()" style="background:#b91c1c; border-color:#f87171; font-weight:900;">🚫 தவிர்த்த ஆசிரியர்கள் (${Object.keys(loadHsc12ExcludedTeachersMapV1174()).length})</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="window.openAdminHsc12SubjectCodeMapModalV1169()" style="background:#0f766e; border-color:#0d9488; font-weight:900;">🔗 Subject Code Mapping</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="window.printHsc2027PgReportV1168()" style="background:#0369a1; border-color:#0369a1; font-weight:900;">🖨️ A4 Landscape Print / PDF</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="window.exportHsc2027PgExcelV1168()" style="background:#15803d; border-color:#15803d; font-weight:900;">📥 Excel (.xlsx) — 94-Column Official Format</button>
@@ -41033,7 +41132,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
           <table class="data-table" style="margin:0; font-size:0.76rem;">
             <thead>
               <tr style="background:#3b0764; color:#fff;">
-                <th>வ.எண்</th><th>U.NO</th><th>பள்ளிப் பெயர் &amp; ஒன்றியம்</th><th>EMIS ID</th><th>ஆசிரியர் பெயர் &amp; பதவி</th><th>12th பாடம் / ஊடகம்</th><th>முகாம்</th>
+                <th>வ.எண்</th><th>U.NO</th><th>பள்ளிப் பெயர் &amp; ஒன்றியம்</th><th>EMIS ID</th><th>ஆசிரியர் பெயர் &amp; பதவி</th><th>12th பாடம் / ஊடகம்</th><th>முகாம்</th><th style="text-align:center;">நடவடிக்கை</th>
               </tr>
             </thead>
             <tbody>
@@ -41046,6 +41145,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
                   <td><strong>${esc(t.name)}</strong><div style="font-size:0.70rem; color:#475569;">${esc(t.desig)}</div></td>
                   <td>${esc(t.rawSub12)} / <strong>${esc(t.rawMed12 || "-")}</strong></td>
                   <td style="font-weight:800; color:#0369a1;">${esc(t.campName)}</td>
+                  <td style="text-align:center;"><button type="button" class="btn btn-danger btn-sm" style="padding:2px 7px; font-size:0.70rem; font-weight:900;" data-tkey="${esc(t.teacherKey || (t.uNo + '|' + t.staffId))}" data-name="${esc(t.name)}" data-uno="${esc(t.uNo)}" data-school="${esc(t.schoolName)}" data-desig="${esc(t.desig)}" data-sub="${esc(t.rawSub12)}" data-camp="${esc(t.campName)}" onclick="window.excludeTeacherFromHsc2027ClickV1174(this, '${esc(campKey)}', '${esc(colKey)}')">🚫 தவிர்க்க</button></td>
                 </tr>
               `).join("")}
             </tbody>
@@ -41497,7 +41597,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       window._hsc2027PgCampDataCacheV1168 = freshData;
       const subEl = document.getElementById("admHsc2027PgSubtitleV1170");
       if (subEl) {
-        subEl.textContent = `மாநில அரசுப் பாடத்திட்டப் பள்ளிகள் மட்டும் (${freshData.eligibleSchoolCount} பள்ளிகள்) • HM/Principal/Vice Principal தவிர்ப்பு (${freshData.excludedHmPrincipalCount || 0}) • BT Asst தவிர்ப்பு (${freshData.excludedBtAssistantCount || 0}) • அரசுப்பள்ளி Regular ஆசிரியர்கள் மட்டும் (ஒப்பந்த/தற்காலிகம் தவிர்ப்பு: ${freshData.excludedGovtNonRegularCount || 0}) • ${freshData.campNames.length} முகாம்கள் • மொத்தப் பதிவுகள்: ${freshData.totalCounted.toLocaleString("en-IN")}${freshData.unmappedRows.length ? ` • ⚠️ வகைப்படுத்தப்படாதவை: ${freshData.unmappedRows.length}` : ""}`;
+        subEl.textContent = `மாநில அரசுப் பாடத்திட்டப் பள்ளிகள் மட்டும் (${freshData.eligibleSchoolCount} பள்ளிகள்) • HM/Principal/Vice Principal தவிர்ப்பு (${freshData.excludedHmPrincipalCount || 0}) • BT Asst தவிர்ப்பு (${freshData.excludedBtAssistantCount || 0}) • SGT இடைநிலை தவிர்ப்பு (${freshData.excludedSgtCount || 0}) • நிர்வாகி தவிர்ப்பு (${freshData.excludedAdminManualCount || 0}) • அரசுப்பள்ளி Regular ஆசிரியர்கள் மட்டும் (ஒப்பந்த/தற்காலிகம் தவிர்ப்பு: ${freshData.excludedGovtNonRegularCount || 0}) • ${freshData.campNames.length} முகாம்கள் • மொத்தப் பதிவுகள்: ${freshData.totalCounted.toLocaleString("en-IN")}${freshData.unmappedRows.length ? ` • ⚠️ வகைப்படுத்தப்படாதவை: ${freshData.unmappedRows.length}` : ""}`;
       }
       window.switchHsc2027PgSectionV1168(window._hsc2027ActiveSecV1168 || "GENERAL");
     }
@@ -41702,7 +41802,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       }
       const subEl = document.getElementById("admHsc2027PgSubtitleV1170");
       if (subEl) {
-        subEl.textContent = `மாநில அரசுப் பாடத்திட்டப் பள்ளிகள் மட்டும் (${freshData.eligibleSchoolCount} பள்ளிகள்) • HM/Principal/Vice Principal தவிர்ப்பு (${freshData.excludedHmPrincipalCount || 0}) • BT Asst தவிர்ப்பு (${freshData.excludedBtAssistantCount || 0}) • அரசுப்பள்ளி Regular ஆசிரியர்கள் மட்டும் (ஒப்பந்த/தற்காலிகம் தவிர்ப்பு: ${freshData.excludedGovtNonRegularCount || 0}) • ${freshData.campNames.length} முகாம்கள் • மொத்தப் பதிவுகள்: ${freshData.totalCounted.toLocaleString("en-IN")}${freshData.unmappedRows.length ? ` • ⚠️ வகைப்படுத்தப்படாதவை: ${freshData.unmappedRows.length}` : ""}`;
+        subEl.textContent = `மாநில அரசுப் பாடத்திட்டப் பள்ளிகள் மட்டும் (${freshData.eligibleSchoolCount} பள்ளிகள்) • HM/Principal/Vice Principal தவிர்ப்பு (${freshData.excludedHmPrincipalCount || 0}) • BT Asst தவிர்ப்பு (${freshData.excludedBtAssistantCount || 0}) • SGT இடைநிலை தவிர்ப்பு (${freshData.excludedSgtCount || 0}) • நிர்வாகி தவிர்ப்பு (${freshData.excludedAdminManualCount || 0}) • அரசுப்பள்ளி Regular ஆசிரியர்கள் மட்டும் (ஒப்பந்த/தற்காலிகம் தவிர்ப்பு: ${freshData.excludedGovtNonRegularCount || 0}) • ${freshData.campNames.length} முகாம்கள் • மொத்தப் பதிவுகள்: ${freshData.totalCounted.toLocaleString("en-IN")}${freshData.unmappedRows.length ? ` • ⚠️ வகைப்படுத்தப்படாதவை: ${freshData.unmappedRows.length}` : ""}`;
       }
       window.switchHsc2027PgSectionV1168(window._hsc2027ActiveSecV1168 || "GENERAL");
     }
@@ -42142,6 +42242,226 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     if (typeof showToast === "function") {
       showToast(`✅ ${entries.length} ஆசிரியர்களின் EBS படிவம் 3 Raw Data திருத்தங்கள் (${syncedOk}/${touchedSchools.size} பள்ளிகள்) D1-இல் சேமிக்கப்பட்டன!`, "#15803d");
     }
+  };
+
+
+  // ============================================================================
+  // v11.74: ADMIN 12TH PG TEACHER EXCLUDE / RESTORE MANAGER (1-CLICK + SEARCH)
+  // ============================================================================
+  function refreshHsc2027PgModalUiAfterChangeV1174() {
+    const freshData = buildHsc2027PgCampDataV1168();
+    window._hsc2027PgCampDataCacheV1168 = freshData;
+    const subEl = document.getElementById("admHsc2027PgSubtitleV1170");
+    if (subEl) {
+      subEl.textContent = `மாநில அரசுப் பாடத்திட்டப் பள்ளிகள் மட்டும் (${freshData.eligibleSchoolCount} பள்ளிகள்) • HM/Principal/Vice Principal தவிர்ப்பு (${freshData.excludedHmPrincipalCount || 0}) • BT Asst தவிர்ப்பு (${freshData.excludedBtAssistantCount || 0}) • SGT இடைநிலை தவிர்ப்பு (${freshData.excludedSgtCount || 0}) • நிர்வாகி தவிர்ப்பு (${freshData.excludedAdminManualCount || 0}) • அரசுப்பள்ளி Regular ஆசிரியர்கள் மட்டும் (ஒப்பந்த/தற்காலிகம் தவிர்ப்பு: ${freshData.excludedGovtNonRegularCount || 0}) • ${freshData.campNames.length} முகாம்கள் • மொத்தப் பதிவுகள்: ${freshData.totalCounted.toLocaleString("en-IN")}${freshData.unmappedRows.length ? ` • ⚠️ வகைப்படுத்தப்படாதவை: ${freshData.unmappedRows.length}` : ""}`;
+    }
+    const mBtn = document.getElementById("admHsc2027MultiSubBtnV1171");
+    if (mBtn) {
+      mBtn.textContent = `👨‍🏫 பல-பாட ஆசிரியர் தேர்வு (${freshData.multiSubjectTeachers.length}${freshData.multiSubjectUnresolvedCount > 0 ? ` • ⚠️ ${freshData.multiSubjectUnresolvedCount}` : ""})`;
+      mBtn.style.background = freshData.multiSubjectUnresolvedCount > 0 ? "#b45309" : "#4338ca";
+    }
+    const exBtn = document.getElementById("admHsc2027ExcludedBtnV1174");
+    if (exBtn) {
+      exBtn.textContent = `🚫 தவிர்த்த ஆசிரியர்கள் (${Object.keys(loadHsc12ExcludedTeachersMapV1174()).length})`;
+    }
+    const repModal = document.getElementById("admHsc2027PgCampReportModalV1168");
+    if (repModal && repModal.style.display !== "none") {
+      window.switchHsc2027PgSectionV1168(window._hsc2027ActiveSecV1168 || "GENERAL");
+    }
+    return freshData;
+  }
+
+  window.excludeTeacherFromHsc2027ClickV1174 = async function(btnEl, campKey, colKey) {
+    if (!btnEl) return;
+    const tKey = btnEl.getAttribute("data-tkey") || "";
+    const name = btnEl.getAttribute("data-name") || "";
+    const uNo = btnEl.getAttribute("data-uno") || "";
+    const school = btnEl.getAttribute("data-school") || "";
+    const desig = btnEl.getAttribute("data-desig") || "";
+    const sub = btnEl.getAttribute("data-sub") || "";
+    const camp = btnEl.getAttribute("data-camp") || "";
+    if (!tKey) return;
+    if (!confirm(`"${name}" (${desig} • U.No ${uNo}) ஆசிரியரை 12th PG கணக்கீட்டில் இருந்து தவிர்க்கவா?\n(எப்போது வேண்டுமானாலும் '🚫 தவிர்த்த ஆசிரியர்கள்' பகுதியிலிருந்து மீண்டும் சேர்க்கலாம்.)`)) return;
+
+    const map = loadHsc12ExcludedTeachersMapV1174();
+    map[tKey] = {
+      teacherKey: tKey, uNo, schoolName: school, name, desig, rawSub12: sub, campName: camp,
+      excludedAt: new Date().toISOString()
+    };
+    const env = saveHsc12ExcludedTeachersLocalV1174(map);
+    refreshHsc2027PgModalUiAfterChangeV1174();
+    if (campKey && colKey) window.showHsc2027PgDrilldownV1168(campKey, colKey);
+    const ok = await pushHsc12ExcludedTeachersToCloudV1174(env.map, env.updatedAt);
+    if (typeof showToast === "function") {
+      showToast(ok ? `🚫 "${name}" 12th PG பட்டியலிலிருந்து தவிர்க்கப்பட்டு D1-இல் சேமிக்கப்பட்டது.` : `🚫 "${name}" 12th PG பட்டியலிலிருந்து தவிர்க்கப்பட்டது.`, "#b91c1c");
+    }
+  };
+
+  window.openAdminHsc12ExcludedTeachersModalV1174 = async function() {
+    await syncHsc12ExcludedTeachersFromCloudV1174();
+    let modal = document.getElementById("admHsc12ExcludedModalV1174");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "admHsc12ExcludedModalV1174";
+      modal.style.cssText = "position:fixed; inset:0; z-index:99997; background:rgba(15,23,42,0.80); display:flex; align-items:flex-start; justify-content:center; padding:14px; overflow-y:auto;";
+      document.body.appendChild(modal);
+    }
+
+    modal.innerHTML = `
+      <div style="background:#f8fafc; width:100%; max-width:1120px; border-radius:14px; overflow:hidden; box-shadow:0 20px 55px rgba(0,0,0,0.45); margin:10px auto;">
+        <div style="background:linear-gradient(135deg,#7f1d1d,#b91c1c); color:#fff; padding:12px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <div style="font-size:1.02rem; font-weight:900;">🚫 12th PG கணக்கீட்டில் நிர்வாகி தவிர்த்த ஆசிரியர்கள் (Exclude / Restore Manager)</div>
+            <div style="font-size:0.74rem; color:#fecaca; font-weight:700;">தவறாகச் சேர்க்கப்பட்ட எந்த ஆசிரியரையும் பெயர் / பதவி / EMIS / U.No கொண்டு தேடித் தவிர்க்கலாம் அல்லது முன்பு தவிர்த்தவர்களை மீண்டும் சேர்க்கலாம்.</div>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('admHsc12ExcludedModalV1174').style.display='none'" style="background:#fff; color:#7f1d1d; font-weight:900;">✖ மூடு</button>
+        </div>
+
+        <div style="padding:12px 18px; background:#fff; border-bottom:1px solid #cbd5e1;">
+          <div style="font-size:0.82rem; font-weight:900; color:#0f294a; margin-bottom:6px;">🔍 தற்போது கணக்கீட்டில் உள்ள 12th ஆசிரியரைத் தேடித் தவிர்க்க (Search &amp; Exclude):</div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="hsc12ExSearchActiveV1174" class="form-control" placeholder="பெயர் / பதவி (எ.கா: PET, Special Teacher) / EMIS ID / U.No / பள்ளி..." style="flex:1; min-width:260px; font-size:0.80rem; font-weight:700;" oninput="window.renderHsc12ExcludeSearchResultsV1174()">
+            <button type="button" class="btn btn-outline btn-sm" onclick="window.restoreAllHsc12ExcludedV1174()" style="font-weight:800; color:#15803d; border-color:#86efac;">♻️ தவிர்த்த அனைவரையும் மீட்க</button>
+          </div>
+          <div id="hsc12ExSearchResWrapV1174" style="margin-top:8px; max-height:210px; overflow:auto; display:none; border:1px solid #cbd5e1; border-radius:6px;"></div>
+        </div>
+
+        <div style="padding:12px 18px;">
+          <div id="hsc12ExCountLblV1174" style="font-size:0.82rem; font-weight:900; color:#991b1b; margin-bottom:8px;"></div>
+          <div style="max-height:330px; overflow:auto; border:1px solid #cbd5e1; border-radius:8px; background:#fff;">
+            <table class="data-table" style="margin:0; font-size:0.76rem;">
+              <thead>
+                <tr style="background:#7f1d1d; color:#fff; position:sticky; top:0;">
+                  <th style="width:42px; text-align:center;">வ.எண்</th>
+                  <th style="width:62px;">U.No</th>
+                  <th>பள்ளி</th>
+                  <th>ஆசிரியர் &amp; பதவி</th>
+                  <th>12th பாடம்</th>
+                  <th>முகாம்</th>
+                  <th style="width:120px; text-align:center;">மீட்க</th>
+                </tr>
+              </thead>
+              <tbody id="hsc12ExTbodyV1174"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+    modal.style.display = "flex";
+    window.renderHsc12ExcludedTableV1174();
+  };
+
+  window.renderHsc12ExcludeSearchResultsV1174 = function() {
+    const inp = document.getElementById("hsc12ExSearchActiveV1174");
+    const wrap = document.getElementById("hsc12ExSearchResWrapV1174");
+    if (!inp || !wrap) return;
+    const q = String(inp.value || "").trim().toUpperCase();
+    if (q.length < 2) { wrap.style.display = "none"; wrap.innerHTML = ""; return; }
+
+    const data = window._hsc2027PgCampDataCacheV1168 || buildHsc2027PgCampDataV1168();
+    const seen = new Set();
+    const matches = [];
+    (data.auditRows || []).forEach(t => {
+      const tk = t.teacherKey || `${t.uNo}|${t.staffId}`;
+      if (seen.has(tk)) return;
+      const hay = `${t.uNo} ${t.schoolName} ${t.staffId} ${t.name} ${t.desig} ${t.rawSub12} ${t.campName}`.toUpperCase();
+      if (hay.includes(q)) {
+        seen.add(tk);
+        matches.push(t);
+      }
+    });
+
+    const esc = (s) => (typeof escapeHtmlAttr === "function") ? escapeHtmlAttr(String(s == null ? "" : s)) : String(s == null ? "" : s);
+    wrap.style.display = "block";
+    if (!matches.length) {
+      wrap.innerHTML = `<div style="padding:10px; text-align:center; font-size:0.76rem; color:#64748b; font-weight:800;">பொருந்தும் 12th ஆசிரியர்கள் ஏதும் இல்லை</div>`;
+      return;
+    }
+    const topMatches = matches.slice(0, 40);
+    wrap.innerHTML = `
+      <table class="data-table" style="margin:0; font-size:0.74rem;">
+        <tbody>
+          ${topMatches.map(t => `
+            <tr>
+              <td style="font-weight:900; color:#4c1d95; width:55px;">${esc(t.uNo)}</td>
+              <td><strong>${esc(t.name)}</strong> <span style="color:#475569;">(${esc(t.desig)})</span><div style="font-size:0.68rem; color:#64748b;">${esc(t.schoolName)} • ${esc(t.staffId)}</div></td>
+              <td style="font-weight:800;">${esc(t.rawSub12)}</td>
+              <td style="text-align:right; width:100px;">
+                <button type="button" class="btn btn-danger btn-sm" style="padding:2px 8px; font-size:0.70rem; font-weight:900;" data-tkey="${esc(t.teacherKey || (t.uNo + '|' + t.staffId))}" data-name="${esc(t.name)}" data-uno="${esc(t.uNo)}" data-school="${esc(t.schoolName)}" data-desig="${esc(t.desig)}" data-sub="${esc(t.rawSub12)}" data-camp="${esc(t.campName)}" onclick="window.excludeTeacherFromSearchModalV1174(this)">🚫 தவிர்க்க</button>
+              </td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+  };
+
+  window.excludeTeacherFromSearchModalV1174 = async function(btnEl) {
+    const tKey = btnEl.getAttribute("data-tkey") || "";
+    const name = btnEl.getAttribute("data-name") || "";
+    if (!tKey) return;
+    const map = loadHsc12ExcludedTeachersMapV1174();
+    map[tKey] = {
+      teacherKey: tKey,
+      uNo: btnEl.getAttribute("data-uno") || "",
+      schoolName: btnEl.getAttribute("data-school") || "",
+      name,
+      desig: btnEl.getAttribute("data-desig") || "",
+      rawSub12: btnEl.getAttribute("data-sub") || "",
+      campName: btnEl.getAttribute("data-camp") || "",
+      excludedAt: new Date().toISOString()
+    };
+    const env = saveHsc12ExcludedTeachersLocalV1174(map);
+    refreshHsc2027PgModalUiAfterChangeV1174();
+    window.renderHsc12ExcludedTableV1174();
+    window.renderHsc12ExcludeSearchResultsV1174();
+    await pushHsc12ExcludedTeachersToCloudV1174(env.map, env.updatedAt);
+    if (typeof showToast === "function") showToast(`🚫 "${name}" 12th PG பட்டியலிலிருந்து தவிர்க்கப்பட்டது.`, "#b91c1c");
+  };
+
+  window.renderHsc12ExcludedTableV1174 = function() {
+    const tbody = document.getElementById("hsc12ExTbodyV1174");
+    const lbl = document.getElementById("hsc12ExCountLblV1174");
+    if (!tbody) return;
+    const map = loadHsc12ExcludedTeachersMapV1174();
+    const list = Object.values(map);
+    const esc = (s) => (typeof escapeHtmlAttr === "function") ? escapeHtmlAttr(String(s == null ? "" : s)) : String(s == null ? "" : s);
+    if (lbl) lbl.textContent = `🚫 நிர்வாகி தவிர்த்த 12th ஆசிரியர்கள்: ${list.length} பேர்`;
+    tbody.innerHTML = list.length ? list.map((t, i) => `
+      <tr>
+        <td style="text-align:center; font-weight:800;">${i + 1}</td>
+        <td style="font-weight:900; color:#4c1d95;">${esc(t.uNo || "")}</td>
+        <td><strong>${esc(t.schoolName || "")}</strong></td>
+        <td><strong>${esc(t.name || "")}</strong><div style="font-size:0.68rem; color:#475569;">${esc(t.desig || "")}</div></td>
+        <td style="font-weight:800;">${esc(t.rawSub12 || "")}</td>
+        <td>${esc(t.campName || "")}</td>
+        <td style="text-align:center;"><button type="button" class="btn btn-primary btn-sm" style="padding:2px 8px; font-size:0.70rem; background:#15803d; border-color:#15803d; font-weight:900;" data-tkey="${esc(t.teacherKey || '')}" onclick="window.restoreTeacherToHsc2027V1174(this.getAttribute('data-tkey'))">♻️ மீண்டும் சேர்</button></td>
+      </tr>
+    `).join("") : `<tr><td colspan="7" style="text-align:center; padding:16px; color:#64748b; font-weight:800;">நிர்வாகி தவிர்த்த ஆசிரியர்கள் யாரும் இல்லை</td></tr>`;
+  };
+
+  window.restoreTeacherToHsc2027V1174 = async function(tKey) {
+    if (!tKey) return;
+    const map = loadHsc12ExcludedTeachersMapV1174();
+    const rec = map[tKey];
+    delete map[tKey];
+    const env = saveHsc12ExcludedTeachersLocalV1174(map);
+    refreshHsc2027PgModalUiAfterChangeV1174();
+    window.renderHsc12ExcludedTableV1174();
+    window.renderHsc12ExcludeSearchResultsV1174();
+    await pushHsc12ExcludedTeachersToCloudV1174(env.map, env.updatedAt);
+    if (typeof showToast === "function") showToast(`♻️ "${(rec && rec.name) || tKey}" மீண்டும் 12th PG கணக்கீட்டில் சேர்க்கப்பட்டார்.`, "#15803d");
+  };
+
+  window.restoreAllHsc12ExcludedV1174 = async function() {
+    const map = loadHsc12ExcludedTeachersMapV1174();
+    if (!Object.keys(map).length) return;
+    if (!confirm(`தவிர்க்கப்பட்ட ${Object.keys(map).length} ஆசிரியர்களையும் மீண்டும் 12th PG கணக்கீட்டில் சேர்க்கவா?`)) return;
+    const env = saveHsc12ExcludedTeachersLocalV1174({});
+    refreshHsc2027PgModalUiAfterChangeV1174();
+    window.renderHsc12ExcludedTableV1174();
+    await pushHsc12ExcludedTeachersToCloudV1174(env.map, env.updatedAt);
+    if (typeof showToast === "function") showToast("♻️ தவிர்க்கப்பட்ட அனைவரும் மீண்டும் சேர்க்கப்பட்டனர்.", "#15803d");
   };
 
 })();
