@@ -40389,52 +40389,86 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     return String(rawToken || "").trim().replace(/\s+/g, " ").toUpperCase();
   }
 
-  function loadHsc12SubjectCodeMapV1169() {
+  // v11.70: Direct localStorage persistence (bypassing _LOCAL_PERSIST_KEYS filter) + timestamp-safe D1 cloud sync
+  function readHsc12SubjectCodeMapEnvelopeV1170() {
     try {
       const raw = localStorage.getItem(HSC_SUB_CODE_MAP_KEY_V1169);
-      if (!raw) return {};
+      if (!raw) return { map: {}, updatedAt: 0 };
       const parsed = JSON.parse(raw);
-      return (parsed && typeof parsed === "object" && !Array.isArray(parsed)) ? parsed : {};
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { map: {}, updatedAt: 0 };
+      if (parsed.map && typeof parsed.map === "object" && !Array.isArray(parsed.map)) {
+        return { map: parsed.map, updatedAt: Number(parsed.updatedAt || 0) };
+      }
+      return { map: parsed, updatedAt: 0 };
     } catch (e) {
-      return {};
+      return { map: {}, updatedAt: 0 };
     }
   }
 
-  function saveHsc12SubjectCodeMapLocalV1169(mapObj) {
+  function loadHsc12SubjectCodeMapV1169() {
+    return Object.assign({}, readHsc12SubjectCodeMapEnvelopeV1170().map);
+  }
+
+  function saveHsc12SubjectCodeMapLocalV1169(mapObj, explicitUpdatedAt) {
+    const clean = {};
+    if (mapObj && typeof mapObj === "object") {
+      Object.entries(mapObj).forEach(([k, v]) => {
+        const nk = normHscSubMapKeyV1169(k);
+        if (nk && v) clean[nk] = String(v).trim();
+      });
+    }
+    const env = { map: clean, updatedAt: Number(explicitUpdatedAt || Date.now()) };
     try {
-      if (typeof safeSetStorage === "function") {
-        safeSetStorage(HSC_SUB_CODE_MAP_KEY_V1169, mapObj, true);
-      } else {
-        localStorage.setItem(HSC_SUB_CODE_MAP_KEY_V1169, JSON.stringify(mapObj));
-      }
+      localStorage.setItem(HSC_SUB_CODE_MAP_KEY_V1169, JSON.stringify(env));
     } catch (e) {}
+    return env;
+  }
+
+  async function ensureWorkerTokenForHscMapV1170() {
+    let tok = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") || "";
+    if (!tok && typeof window.refreshWorkerSessionTokenV88 === "function") {
+      try {
+        const role = (typeof window.isCurrentActorSuperAdmin === "function" && window.isCurrentActorSuperAdmin()) ? "superadmin" : "officer";
+        await window.refreshWorkerSessionTokenV88(role, "ALL", false);
+        tok = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") || "";
+      } catch (e) {}
+    }
+    return tok;
   }
 
   async function syncHsc12SubjectCodeMapFromCloudV1169() {
     try {
       if (typeof buildFirebaseEndpoint !== "function") return null;
-      const tok = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") || "";
+      const localEnv = readHsc12SubjectCodeMapEnvelopeV1170();
+      const tok = await ensureWorkerTokenForHscMapV1170();
       const hdrs = tok ? { "Authorization": "Bearer " + tok, "X-CEOSVG-Token": tok } : {};
       const r = await fetch(buildFirebaseEndpoint("ceosvg_live/stores/" + HSC_SUB_CODE_MAP_KEY_V1169), { headers: hdrs });
       if (!r.ok) return null;
-      const cloudMap = await r.json().catch(() => null);
-      if (cloudMap && typeof cloudMap === "object" && !Array.isArray(cloudMap)) {
-        saveHsc12SubjectCodeMapLocalV1169(cloudMap);
+      const rawCloud = await r.json().catch(() => null);
+      if (!rawCloud || typeof rawCloud !== "object" || Array.isArray(rawCloud)) return null;
+      const cloudMap = (rawCloud.map && typeof rawCloud.map === "object" && !Array.isArray(rawCloud.map)) ? rawCloud.map : rawCloud;
+      const cloudTs = Number(rawCloud.updatedAt || 0);
+      const localHasEntries = Object.keys(localEnv.map).length > 0;
+      const cloudHasEntries = Object.keys(cloudMap).length > 0;
+      if (cloudHasEntries && (!localHasEntries || cloudTs > localEnv.updatedAt)) {
+        saveHsc12SubjectCodeMapLocalV1169(cloudMap, cloudTs || Date.now());
         return cloudMap;
       }
+      return localEnv.map;
     } catch (e) {}
     return null;
   }
 
-  async function pushHsc12SubjectCodeMapToCloudV1169(mapObj) {
+  async function pushHsc12SubjectCodeMapToCloudV1169(mapObj, updatedAt) {
     try {
       if (typeof buildFirebaseEndpoint !== "function") return false;
-      const tok = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") || "";
+      const tok = await ensureWorkerTokenForHscMapV1170();
       const hdrs = { "Content-Type": "application/json", ...(tok ? { "Authorization": "Bearer " + tok, "X-CEOSVG-Token": tok } : {}) };
+      const payload = { map: mapObj || {}, updatedAt: Number(updatedAt || Date.now()) };
       const r = await fetch(buildFirebaseEndpoint("ceosvg_live/stores/" + HSC_SUB_CODE_MAP_KEY_V1169), {
         method: "PUT",
         headers: hdrs,
-        body: JSON.stringify(mapObj)
+        body: JSON.stringify(payload)
       });
       return !!(r && r.ok);
     } catch (e) {
@@ -40563,13 +40597,38 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     const auditRows = [];
     const unmappedRows = [];
     const seenCampTeacherCol = new Set();
+    // v11.70: Exclude HM / Principal / Vice Principal (all schools) & count ONLY Regular Teachers in Govt schools
+    const isExcludedHeadOrPrincipalV1170 = (st) => {
+      const d = String((st && st.desig) || "").trim().toUpperCase().replace(/\s+/g, " ");
+      if (!d) return false;
+      return /\b(HEAD\s*MASTER|HEADMASTER|HEAD\s*MISTRESS|HEADMISTRESS|HEAD\s*TEACHER|HEADTEACHER|H\.?M\.?|PRINCIPAL|VICE[\s\-]*PRINCIPAL|WISE[\s\-]*PRINCIPAL|ASST\.?\s*HEAD\s*MASTER|ASSISTANT\s*HEAD\s*MASTER)\b|தலைமை\s*ஆசிரியர்|முதல்வர்|துணை\s*முதல்வர்/i.test(d);
+    };
+    const isGovtSchoolForHscV1170 = (sch) => {
+      const m1 = String((sch && sch.mgmt1) || "").trim().toUpperCase();
+      return m1.startsWith("1") || m1 === "1G" || /\bGOVT\b|GOVERNMENT/i.test(m1);
+    };
+    const isRegularTeacherForHscV1170 = (st) => {
+      const nat = String((st && st.nature) || "").trim().toUpperCase();
+      const toc = String((st && st.typeOfContract) || "").trim().toUpperCase();
+      const des = String((st && st.desig) || "").trim().toUpperCase();
+      const blob = `${nat} ${toc} ${des}`;
+      if (/CONTRACT|TEMPORARY|\bTEMP\b|\bPTA\b|\bSMC\b|CONSOLIDATED|GUEST|PART[\s\-]*TIME|OUTSOURC|HONORAR|DAILY\s*WAGE|SELF[\s\-]*FINANCE|MANAGEMENT/i.test(blob)) {
+        return false;
+      }
+      if (nat && !/REGULAR/i.test(nat)) return false;
+      return true;
+    };
+
     const customMap = loadHsc12SubjectCodeMapV1169();
     let eligibleSchoolCount = 0;
     let totalCounted = 0;
+    let excludedHmPrincipalCount = 0;
+    let excludedGovtNonRegularCount = 0;
 
     schools.forEach(sch => {
       if (!isStateBoardEligibleForHsc2027V1168(sch)) return;
       eligibleSchoolCount++;
+      const isGovtSch = isGovtSchoolForHscV1170(sch);
       const uNo = String(sch.uNo).trim();
       const staffList = (typeof getSchoolFixedPortalStaffList === "function") ? getSchoolFixedPortalStaffList(uNo) : [];
 
@@ -40577,6 +40636,14 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
         if (!st || !st.isTeaching) return;
         const c12 = (st.classesHandling && st.classesHandling["12"]) ? st.classesHandling["12"] : null;
         if (!c12 || !String(c12.sub || "").trim()) return;
+        if (isExcludedHeadOrPrincipalV1170(st)) {
+          excludedHmPrincipalCount++;
+          return;
+        }
+        if (isGovtSch && !isRegularTeacherForHscV1170(st)) {
+          excludedGovtNonRegularCount++;
+          return;
+        }
 
         const rawSubStr = String(c12.sub || "").trim();
         const rawMedStr = String(c12.med || "").trim();
@@ -40653,7 +40720,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     });
 
     const campNames = Object.keys(byCamp).sort((a, b) => a.localeCompare(b, "en"));
-    return { campNames, byCamp, totals, auditRows, unmappedRows, eligibleSchoolCount, totalCounted };
+    return { campNames, byCamp, totals, auditRows, unmappedRows, eligibleSchoolCount, totalCounted, excludedHmPrincipalCount, excludedGovtNonRegularCount };
   }
 
   window._hsc2027PgCampDataCacheV1168 = null;
@@ -40760,7 +40827,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
         <div style="background:linear-gradient(135deg,#3b0764,#6d28d9); color:#fff; padding:12px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
           <div>
             <div style="font-size:1.02rem; font-weight:900;">📊 MARCH 2027 HSC — PG TEACHERS COUNT (முகாம் வாரியான அறிக்கை)</div>
-            <div style="font-size:0.75rem; color:#e9d5ff; font-weight:700;">மாநில அரசுப் பாடத்திட்டப் பள்ளிகள் மட்டும் (${data.eligibleSchoolCount} பள்ளிகள்) • ${data.campNames.length} முகாம்கள் • மொத்தப் பதிவுகள்: ${data.totalCounted.toLocaleString("en-IN")}${data.unmappedRows.length ? ` • ⚠️ வகைப்படுத்தப்படாதவை: ${data.unmappedRows.length}` : ""}</div>
+            <div id="admHsc2027PgSubtitleV1170" style="font-size:0.74rem; color:#e9d5ff; font-weight:700;">மாநில அரசுப் பாடத்திட்டப் பள்ளிகள் மட்டும் (${data.eligibleSchoolCount} பள்ளிகள்) • HM/Principal/Vice Principal தவிர்ப்பு (${data.excludedHmPrincipalCount || 0}) • அரசுப்பள்ளி Regular ஆசிரியர்கள் மட்டும் (ஒப்பந்த/தற்காலிகம் தவிர்ப்பு: ${data.excludedGovtNonRegularCount || 0}) • ${data.campNames.length} முகாம்கள் • மொத்தப் பதிவுகள்: ${data.totalCounted.toLocaleString("en-IN")}${data.unmappedRows.length ? ` • ⚠️ வகைப்படுத்தப்படாதவை: ${data.unmappedRows.length}` : ""}</div>
           </div>
           <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('admHsc2027PgCampReportModalV1168').style.display='none'" style="font-weight:900;">✖ மூடு</button>
         </div>
@@ -41221,7 +41288,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
           <td style="text-align:center; font-weight:900; color:#4c1d95;">${item.count}</td>
           <td style="text-align:center;">${badgeHtml}</td>
           <td>
-            <select class="form-control" style="font-size:0.76rem; font-weight:800; padding:3px 6px;" onchange="window.onChangeHsc12SubjectMapSelectV1169('${esc(item.key)}', this.value)">
+            <select class="form-control" data-map-key="${esc(item.key)}" style="font-size:0.76rem; font-weight:800; padding:3px 6px;" onchange="window.onChangeHsc12SubjectMapSelectV1169(this.getAttribute('data-map-key'), this.value)">
               ${buildOfficialSubjectSelectOptionsV1169(customVal)}
             </select>
             ${autoHint}
@@ -41238,8 +41305,12 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
 
   window.onChangeHsc12SubjectMapSelectV1169 = function(normKey, targetVal) {
     if (!window._hsc12MapDraftV1169) window._hsc12MapDraftV1169 = {};
-    if (!targetVal) delete window._hsc12MapDraftV1169[normKey];
-    else window._hsc12MapDraftV1169[normKey] = targetVal;
+    const nk = normHscSubMapKeyV1169(normKey);
+    if (!nk) return;
+    if (!targetVal) delete window._hsc12MapDraftV1169[nk];
+    else window._hsc12MapDraftV1169[nk] = targetVal;
+    // v11.70: Auto-save locally immediately on every dropdown change
+    saveHsc12SubjectCodeMapLocalV1169(window._hsc12MapDraftV1169);
     window.renderHsc12SubjectCodeMapTableV1169();
   };
 
@@ -41280,15 +41351,19 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       const nk = normHscSubMapKeyV1169(k);
       if (nk && v) cleanMap[nk] = v;
     });
-    saveHsc12SubjectCodeMapLocalV1169(cleanMap);
-    const cloudOk = await pushHsc12SubjectCodeMapToCloudV1169(cleanMap);
+    const savedEnv = saveHsc12SubjectCodeMapLocalV1169(cleanMap);
+    const cloudOk = await pushHsc12SubjectCodeMapToCloudV1169(savedEnv.map, savedEnv.updatedAt);
     if (btn) { btn.disabled = false; btn.textContent = "💾 சேமி & மேகக்கணியில் ஒத்திசை (Save & Sync)"; }
 
-    // If the 12th PG report modal is open, immediately recalculate and refresh it
+    // If the 12th PG report modal is open, immediately recalculate and refresh it (including subtitle)
     const repModal = document.getElementById("admHsc2027PgCampReportModalV1168");
     if (repModal && repModal.style.display !== "none") {
       const freshData = buildHsc2027PgCampDataV1168();
       window._hsc2027PgCampDataCacheV1168 = freshData;
+      const subEl = document.getElementById("admHsc2027PgSubtitleV1170");
+      if (subEl) {
+        subEl.textContent = `மாநில அரசுப் பாடத்திட்டப் பள்ளிகள் மட்டும் (${freshData.eligibleSchoolCount} பள்ளிகள்) • HM/Principal/Vice Principal தவிர்ப்பு (${freshData.excludedHmPrincipalCount || 0}) • அரசுப்பள்ளி Regular ஆசிரியர்கள் மட்டும் (ஒப்பந்த/தற்காலிகம் தவிர்ப்பு: ${freshData.excludedGovtNonRegularCount || 0}) • ${freshData.campNames.length} முகாம்கள் • மொத்தப் பதிவுகள்: ${freshData.totalCounted.toLocaleString("en-IN")}${freshData.unmappedRows.length ? ` • ⚠️ வகைப்படுத்தப்படாதவை: ${freshData.unmappedRows.length}` : ""}`;
+      }
       window.switchHsc2027PgSectionV1168(window._hsc2027ActiveSecV1168 || "GENERAL");
     }
 
