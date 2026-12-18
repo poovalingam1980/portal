@@ -40680,6 +40680,14 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       if (!d) return false;
       return /\b(HEAD\s*MASTER|HEADMASTER|HEAD\s*MISTRESS|HEADMISTRESS|HEAD\s*TEACHER|HEADTEACHER|H\.?M\.?|PRINCIPAL|VICE[\s\-]*PRINCIPAL|WISE[\s\-]*PRINCIPAL|ASST\.?\s*HEAD\s*MASTER|ASSISTANT\s*HEAD\s*MASTER)\b|தலைமை\s*ஆசிரியர்|முதல்வர்|துணை\s*முதல்வர்/i.test(d);
     };
+    // v11.72: Exclude BT Assistant (all variants, without touching Post Graduate Teacher) from 12th PG Teachers Count
+    const isExcludedBtAssistantV1172 = (st) => {
+      const d = String((st && st.desig) || "").trim().toUpperCase().replace(/\s+/g, " ");
+      if (!d) return false;
+      if (/\b(B\.?\s*T\.?\s*(ASST\.?|ASSISTANT|TEACHER|CADRE)|BT[\s\-]+|TGT)\b|பட்டதாரி\s*ஆசிரியர்/i.test(d)) return true;
+      if (/\bGRADUATE\s+TEACHER\b/i.test(d) && !/\bPOST\s*GRADUATE\b/i.test(d)) return true;
+      return false;
+    };
     const isGovtSchoolForHscV1170 = (sch) => {
       const m1 = String((sch && sch.mgmt1) || "").trim().toUpperCase();
       return m1.startsWith("1") || m1 === "1G" || /\bGOVT\b|GOVERNMENT/i.test(m1);
@@ -40703,6 +40711,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     let eligibleSchoolCount = 0;
     let totalCounted = 0;
     let excludedHmPrincipalCount = 0;
+    let excludedBtAssistantCount = 0;
     let excludedGovtNonRegularCount = 0;
 
     schools.forEach(sch => {
@@ -40718,6 +40727,10 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
         if (!c12 || !String(c12.sub || "").trim()) return;
         if (isExcludedHeadOrPrincipalV1170(st)) {
           excludedHmPrincipalCount++;
+          return;
+        }
+        if (isExcludedBtAssistantV1172(st)) {
+          excludedBtAssistantCount++;
           return;
         }
         if (isGovtSch && !isRegularTeacherForHscV1170(st)) {
@@ -40835,7 +40848,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     });
 
     const campNames = Object.keys(byCamp).sort((a, b) => a.localeCompare(b, "en"));
-    return { campNames, byCamp, totals, auditRows, unmappedRows, eligibleSchoolCount, totalCounted, excludedHmPrincipalCount, excludedGovtNonRegularCount, multiSubjectTeachers, multiSubjectUnresolvedCount };
+    return { campNames, byCamp, totals, auditRows, unmappedRows, eligibleSchoolCount, totalCounted, excludedHmPrincipalCount, excludedBtAssistantCount, excludedGovtNonRegularCount, multiSubjectTeachers, multiSubjectUnresolvedCount };
   }
 
   window._hsc2027PgCampDataCacheV1168 = null;
@@ -40945,7 +40958,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
         <div style="background:linear-gradient(135deg,#3b0764,#6d28d9); color:#fff; padding:12px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
           <div>
             <div style="font-size:1.02rem; font-weight:900;">📊 MARCH 2027 HSC — PG TEACHERS COUNT (முகாம் வாரியான அறிக்கை)</div>
-            <div id="admHsc2027PgSubtitleV1170" style="font-size:0.74rem; color:#e9d5ff; font-weight:700;">மாநில அரசுப் பாடத்திட்டப் பள்ளிகள் மட்டும் (${data.eligibleSchoolCount} பள்ளிகள்) • HM/Principal/Vice Principal தவிர்ப்பு (${data.excludedHmPrincipalCount || 0}) • அரசுப்பள்ளி Regular ஆசிரியர்கள் மட்டும் (ஒப்பந்த/தற்காலிகம் தவிர்ப்பு: ${data.excludedGovtNonRegularCount || 0}) • ${data.campNames.length} முகாம்கள் • மொத்தப் பதிவுகள்: ${data.totalCounted.toLocaleString("en-IN")}${data.unmappedRows.length ? ` • ⚠️ வகைப்படுத்தப்படாதவை: ${data.unmappedRows.length}` : ""}</div>
+            <div id="admHsc2027PgSubtitleV1170" style="font-size:0.74rem; color:#e9d5ff; font-weight:700;">மாநில அரசுப் பாடத்திட்டப் பள்ளிகள் மட்டும் (${data.eligibleSchoolCount} பள்ளிகள்) • HM/Principal/Vice Principal தவிர்ப்பு (${data.excludedHmPrincipalCount || 0}) • BT Asst தவிர்ப்பு (${data.excludedBtAssistantCount || 0}) • அரசுப்பள்ளி Regular ஆசிரியர்கள் மட்டும் (ஒப்பந்த/தற்காலிகம் தவிர்ப்பு: ${data.excludedGovtNonRegularCount || 0}) • ${data.campNames.length} முகாம்கள் • மொத்தப் பதிவுகள்: ${data.totalCounted.toLocaleString("en-IN")}${data.unmappedRows.length ? ` • ⚠️ வகைப்படுத்தப்படாதவை: ${data.unmappedRows.length}` : ""}</div>
           </div>
           <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('admHsc2027PgCampReportModalV1168').style.display='none'" style="font-weight:900;">✖ மூடு</button>
         </div>
@@ -41481,7 +41494,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       window._hsc2027PgCampDataCacheV1168 = freshData;
       const subEl = document.getElementById("admHsc2027PgSubtitleV1170");
       if (subEl) {
-        subEl.textContent = `மாநில அரசுப் பாடத்திட்டப் பள்ளிகள் மட்டும் (${freshData.eligibleSchoolCount} பள்ளிகள்) • HM/Principal/Vice Principal தவிர்ப்பு (${freshData.excludedHmPrincipalCount || 0}) • அரசுப்பள்ளி Regular ஆசிரியர்கள் மட்டும் (ஒப்பந்த/தற்காலிகம் தவிர்ப்பு: ${freshData.excludedGovtNonRegularCount || 0}) • ${freshData.campNames.length} முகாம்கள் • மொத்தப் பதிவுகள்: ${freshData.totalCounted.toLocaleString("en-IN")}${freshData.unmappedRows.length ? ` • ⚠️ வகைப்படுத்தப்படாதவை: ${freshData.unmappedRows.length}` : ""}`;
+        subEl.textContent = `மாநில அரசுப் பாடத்திட்டப் பள்ளிகள் மட்டும் (${freshData.eligibleSchoolCount} பள்ளிகள்) • HM/Principal/Vice Principal தவிர்ப்பு (${freshData.excludedHmPrincipalCount || 0}) • BT Asst தவிர்ப்பு (${freshData.excludedBtAssistantCount || 0}) • அரசுப்பள்ளி Regular ஆசிரியர்கள் மட்டும் (ஒப்பந்த/தற்காலிகம் தவிர்ப்பு: ${freshData.excludedGovtNonRegularCount || 0}) • ${freshData.campNames.length} முகாம்கள் • மொத்தப் பதிவுகள்: ${freshData.totalCounted.toLocaleString("en-IN")}${freshData.unmappedRows.length ? ` • ⚠️ வகைப்படுத்தப்படாதவை: ${freshData.unmappedRows.length}` : ""}`;
       }
       window.switchHsc2027PgSectionV1168(window._hsc2027ActiveSecV1168 || "GENERAL");
     }
@@ -41686,7 +41699,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       }
       const subEl = document.getElementById("admHsc2027PgSubtitleV1170");
       if (subEl) {
-        subEl.textContent = `மாநில அரசுப் பாடத்திட்டப் பள்ளிகள் மட்டும் (${freshData.eligibleSchoolCount} பள்ளிகள்) • HM/Principal/Vice Principal தவிர்ப்பு (${freshData.excludedHmPrincipalCount || 0}) • அரசுப்பள்ளி Regular ஆசிரியர்கள் மட்டும் (ஒப்பந்த/தற்காலிகம் தவிர்ப்பு: ${freshData.excludedGovtNonRegularCount || 0}) • ${freshData.campNames.length} முகாம்கள் • மொத்தப் பதிவுகள்: ${freshData.totalCounted.toLocaleString("en-IN")}${freshData.unmappedRows.length ? ` • ⚠️ வகைப்படுத்தப்படாதவை: ${freshData.unmappedRows.length}` : ""}`;
+        subEl.textContent = `மாநில அரசுப் பாடத்திட்டப் பள்ளிகள் மட்டும் (${freshData.eligibleSchoolCount} பள்ளிகள்) • HM/Principal/Vice Principal தவிர்ப்பு (${freshData.excludedHmPrincipalCount || 0}) • BT Asst தவிர்ப்பு (${freshData.excludedBtAssistantCount || 0}) • அரசுப்பள்ளி Regular ஆசிரியர்கள் மட்டும் (ஒப்பந்த/தற்காலிகம் தவிர்ப்பு: ${freshData.excludedGovtNonRegularCount || 0}) • ${freshData.campNames.length} முகாம்கள் • மொத்தப் பதிவுகள்: ${freshData.totalCounted.toLocaleString("en-IN")}${freshData.unmappedRows.length ? ` • ⚠️ வகைப்படுத்தப்படாதவை: ${freshData.unmappedRows.length}` : ""}`;
       }
       window.switchHsc2027PgSectionV1168(window._hsc2027ActiveSecV1168 || "GENERAL");
     }
