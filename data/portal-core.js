@@ -41032,7 +41032,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
             </tbody>
           </table>
         </div>
-        <div style="margin-top:24px; text-align:right; font-size:0.80rem; font-weight:900; padding-right:16px;">CHIEF EDUCATIONAL OFFICER<br>(SEAL &amp; SIGNATURE)</div>
+        ${interactive ? "" : `<div style="margin-top:24px; text-align:right; font-size:0.80rem; font-weight:900; padding-right:16px;">CHIEF EDUCATIONAL OFFICER<br>(SEAL &amp; SIGNATURE)</div>`}
       </div>
     `;
   }
@@ -41081,7 +41081,6 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
         </div>
 
         <div style="padding:14px 18px;">
-          <div style="font-size:0.75rem; font-weight:800; color:#475569; margin-bottom:8px;">💡 குறிப்பு: அட்டவணையில் உள்ள ஊதா நிற எண்ணைக் கிளிக் செய்தால் அந்தப் பிரிவில் கணக்கிடப்பட்ட 12th ஆசிரியர்களின் பட்டியலைக் கீழே காணலாம். Excel பதிவிறக்கத்தில் அரசு வழங்கிய 94-நெடுவரிசை <code>ALL</code> வடிவம் அப்படியே வரும்.</div>
           <div id="admHsc2027PgTableWrapV1168"></div>
           <div id="admHsc2027PgDrilldownWrapV1168" style="display:none; margin-top:14px;"></div>
         </div>
@@ -41110,50 +41109,171 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     wrap.innerHTML = renderHsc2027SectionTableHtmlV1168(data, sectionKey, true);
   };
 
-  window.showHsc2027PgDrilldownV1168 = function(campKey, colKey) {
+  window._hsc2027DrillStateV1175 = {
+    campKey: "",
+    colKey: "",
+    sortKey: "uNo",
+    sortDir: "asc",
+    filters: { uNo: "", school: "", staffId: "", nameDesig: "", subMed: "", camp: "" }
+  };
+
+  window.showHsc2027PgDrilldownV1168 = function(campKey, colKey, preserveFilters) {
     const data = window._hsc2027PgCampDataCacheV1168;
     const drill = document.getElementById("admHsc2027PgDrilldownWrapV1168");
     const colMeta = PG_COL_BY_KEY_V1168[colKey];
     if (!data || !drill || !colMeta) return;
+
+    const st = window._hsc2027DrillStateV1175;
+    const sameCell = (st.campKey === campKey && st.colKey === colKey);
+    st.campKey = campKey;
+    st.colKey = colKey;
+    if (!preserveFilters && !sameCell) {
+      st.sortKey = "uNo";
+      st.sortDir = "asc";
+      st.filters = { uNo: "", school: "", staffId: "", nameDesig: "", subMed: "", camp: "" };
+    }
+
     const isAll = campKey === "__ALL__";
-    const list = isAll ? (data.totals.teachers[colKey] || []) : ((data.byCamp[campKey] && data.byCamp[campKey].teachers[colKey]) || []);
+    const fullList = isAll ? (data.totals.teachers[colKey] || []) : ((data.byCamp[campKey] && data.byCamp[campKey].teachers[colKey]) || []);
     const esc = (s) => (typeof escapeHtmlAttr === "function") ? escapeHtmlAttr(String(s == null ? "" : s)) : String(s == null ? "" : s);
+
+    const sortArrow = (k) => (st.sortKey === k ? (st.sortDir === "asc" ? " ▲" : " ▼") : " ⇅");
+    const thStyle = "cursor:pointer; user-select:none; white-space:nowrap;";
 
     drill.style.display = "block";
     drill.innerHTML = `
-      <div style="background:#fff; border:1.5px solid #7c3aed; border-radius:10px; padding:12px 14px;">
+      <div style="background:#fff; border:1.5px solid #7c3aed; border-radius:10px; padding:10px 12px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-          <div style="font-size:0.86rem; font-weight:900; color:#4c1d95;">
-            👨‍🏫 12th PG ஆசிரியர் சரிபார்ப்புப் பட்டியல்: ${isAll ? "அனைத்து முகாம்கள்" : esc(campKey)} • ${esc(colMeta.shortLabel)}${colMeta.med ? " (" + esc(colMeta.med) + ")" : ""} — ${list.length} பேர்
+          <div id="hsc27DrillTitleV1175" style="font-size:0.86rem; font-weight:900; color:#4c1d95;">
+            👨‍🏫 12th PG ஆசிரியர் சரிபார்ப்புப் பட்டியல்: ${isAll ? "அனைத்து முகாம்கள்" : esc(campKey)} • ${esc(colMeta.shortLabel)}${colMeta.med ? " (" + esc(colMeta.med) + ")" : ""} — ${fullList.length} பேர்
           </div>
           <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('admHsc2027PgDrilldownWrapV1168').style.display='none'" style="padding:2px 8px; font-size:0.74rem; font-weight:800;">✖ மறை</button>
         </div>
-        <div style="max-height:280px; overflow:auto; border:1px solid #cbd5e1; border-radius:6px;">
+        <div style="max-height:360px; overflow:auto; border:1px solid #cbd5e1; border-radius:6px;">
           <table class="data-table" style="margin:0; font-size:0.76rem;">
             <thead>
-              <tr style="background:#3b0764; color:#fff;">
-                <th>வ.எண்</th><th>U.NO</th><th>பள்ளிப் பெயர் &amp; ஒன்றியம்</th><th>EMIS ID</th><th>ஆசிரியர் பெயர் &amp; பதவி</th><th>12th பாடம் / ஊடகம்</th><th>முகாம்</th><th style="text-align:center;">நடவடிக்கை</th>
+              <tr style="background:#3b0764; color:#fff; position:sticky; top:0; z-index:3;">
+                <th style="width:44px; text-align:center;">வ.எண்</th>
+                <th style="${thStyle}" onclick="window.sortHsc2027DrillV1175('uNo')">U.NO<span id="hsc27Sort_uNo">${sortArrow("uNo")}</span></th>
+                <th style="${thStyle}" onclick="window.sortHsc2027DrillV1175('school')">பள்ளிப் பெயர் &amp; ஒன்றியம்<span id="hsc27Sort_school">${sortArrow("school")}</span></th>
+                <th style="${thStyle}" onclick="window.sortHsc2027DrillV1175('staffId')">EMIS ID<span id="hsc27Sort_staffId">${sortArrow("staffId")}</span></th>
+                <th style="${thStyle}" onclick="window.sortHsc2027DrillV1175('nameDesig')">ஆசிரியர் பெயர் &amp; பதவி<span id="hsc27Sort_nameDesig">${sortArrow("nameDesig")}</span></th>
+                <th style="${thStyle}" onclick="window.sortHsc2027DrillV1175('subMed')">12th பாடம் / ஊடகம்<span id="hsc27Sort_subMed">${sortArrow("subMed")}</span></th>
+                <th style="${thStyle}" onclick="window.sortHsc2027DrillV1175('camp')">முகாம்<span id="hsc27Sort_camp">${sortArrow("camp")}</span></th>
+                <th style="text-align:center; width:90px;">நடவடிக்கை</th>
+              </tr>
+              <tr style="background:#f1f5f9; position:sticky; top:30px; z-index:2;">
+                <th style="padding:3px; text-align:center; font-size:0.68rem; color:#64748b;">🔍</th>
+                <th style="padding:3px;"><input type="text" id="hsc27Flt_uNo" value="${esc(st.filters.uNo)}" placeholder="U.No" style="width:62px; font-size:0.71rem; padding:2px 4px; border:1px solid #cbd5e1; border-radius:4px;" oninput="window.filterHsc2027DrillV1175('uNo', this.value)"></th>
+                <th style="padding:3px;"><input type="text" id="hsc27Flt_school" value="${esc(st.filters.school)}" placeholder="பள்ளி / ஒன்றியம்..." style="width:100%; min-width:130px; font-size:0.71rem; padding:2px 5px; border:1px solid #cbd5e1; border-radius:4px;" oninput="window.filterHsc2027DrillV1175('school', this.value)"></th>
+                <th style="padding:3px;"><input type="text" id="hsc27Flt_staffId" value="${esc(st.filters.staffId)}" placeholder="EMIS ID" style="width:92px; font-size:0.71rem; padding:2px 4px; border:1px solid #cbd5e1; border-radius:4px;" oninput="window.filterHsc2027DrillV1175('staffId', this.value)"></th>
+                <th style="padding:3px;"><input type="text" id="hsc27Flt_nameDesig" value="${esc(st.filters.nameDesig)}" placeholder="பெயர் / பதவி..." style="width:100%; min-width:120px; font-size:0.71rem; padding:2px 5px; border:1px solid #cbd5e1; border-radius:4px;" oninput="window.filterHsc2027DrillV1175('nameDesig', this.value)"></th>
+                <th style="padding:3px;"><input type="text" id="hsc27Flt_subMed" value="${esc(st.filters.subMed)}" placeholder="பாடம் / ஊடகம்" style="width:100%; min-width:95px; font-size:0.71rem; padding:2px 5px; border:1px solid #cbd5e1; border-radius:4px;" oninput="window.filterHsc2027DrillV1175('subMed', this.value)"></th>
+                <th style="padding:3px;"><input type="text" id="hsc27Flt_camp" value="${esc(st.filters.camp)}" placeholder="முகாம்..." style="width:100%; min-width:95px; font-size:0.71rem; padding:2px 5px; border:1px solid #cbd5e1; border-radius:4px;" oninput="window.filterHsc2027DrillV1175('camp', this.value)"></th>
+                <th style="padding:3px; text-align:center;"><button type="button" class="btn btn-outline btn-sm" style="padding:1px 6px; font-size:0.68rem; font-weight:800;" onclick="window.clearHsc2027DrillFiltersV1175()">↺ நீக்கு</button></th>
               </tr>
             </thead>
-            <tbody>
-              ${list.map((t, i) => `
-                <tr>
-                  <td style="text-align:center; font-weight:800;">${i + 1}</td>
-                  <td style="font-weight:900; color:#5b21b6;">${esc(t.uNo)}</td>
-                  <td><strong>${esc(t.schoolName)}</strong><div style="font-size:0.70rem; color:#64748b;">${esc(t.block)}</div></td>
-                  <td style="font-family:monospace; font-weight:800;">${esc(t.staffId)}</td>
-                  <td><strong>${esc(t.name)}</strong><div style="font-size:0.70rem; color:#475569;">${esc(t.desig)}</div></td>
-                  <td>${esc(t.rawSub12)} / <strong>${esc(t.rawMed12 || "-")}</strong></td>
-                  <td style="font-weight:800; color:#0369a1;">${esc(t.campName)}</td>
-                  <td style="text-align:center;"><button type="button" class="btn btn-danger btn-sm" style="padding:2px 7px; font-size:0.70rem; font-weight:900;" data-tkey="${esc(t.teacherKey || (t.uNo + '|' + t.staffId))}" data-name="${esc(t.name)}" data-uno="${esc(t.uNo)}" data-school="${esc(t.schoolName)}" data-desig="${esc(t.desig)}" data-sub="${esc(t.rawSub12)}" data-camp="${esc(t.campName)}" onclick="window.excludeTeacherFromHsc2027ClickV1174(this, '${esc(campKey)}', '${esc(colKey)}')">🚫 தவிர்க்க</button></td>
-                </tr>
-              `).join("")}
-            </tbody>
+            <tbody id="hsc27DrillTbodyV1175"></tbody>
           </table>
         </div>
       </div>
     `;
-    drill.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    window.renderHsc2027DrillRowsV1175();
+    if (!preserveFilters) drill.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  window.sortHsc2027DrillV1175 = function(key) {
+    const st = window._hsc2027DrillStateV1175;
+    if (st.sortKey === key) {
+      st.sortDir = (st.sortDir === "asc") ? "desc" : "asc";
+    } else {
+      st.sortKey = key;
+      st.sortDir = "asc";
+    }
+    ["uNo", "school", "staffId", "nameDesig", "subMed", "camp"].forEach(k => {
+      const sp = document.getElementById("hsc27Sort_" + k);
+      if (sp) sp.textContent = (st.sortKey === k) ? (st.sortDir === "asc" ? " ▲" : " ▼") : " ⇅";
+    });
+    window.renderHsc2027DrillRowsV1175();
+  };
+
+  window.filterHsc2027DrillV1175 = function(key, val) {
+    window._hsc2027DrillStateV1175.filters[key] = String(val || "");
+    window.renderHsc2027DrillRowsV1175();
+  };
+
+  window.clearHsc2027DrillFiltersV1175 = function() {
+    const st = window._hsc2027DrillStateV1175;
+    st.filters = { uNo: "", school: "", staffId: "", nameDesig: "", subMed: "", camp: "" };
+    ["uNo", "school", "staffId", "nameDesig", "subMed", "camp"].forEach(k => {
+      const el = document.getElementById("hsc27Flt_" + k);
+      if (el) el.value = "";
+    });
+    window.renderHsc2027DrillRowsV1175();
+  };
+
+  window.renderHsc2027DrillRowsV1175 = function() {
+    const data = window._hsc2027PgCampDataCacheV1168;
+    const tbody = document.getElementById("hsc27DrillTbodyV1175");
+    const titleEl = document.getElementById("hsc27DrillTitleV1175");
+    if (!data || !tbody) return;
+    const st = window._hsc2027DrillStateV1175;
+    const colMeta = PG_COL_BY_KEY_V1168[st.colKey];
+    if (!colMeta) return;
+    const isAll = st.campKey === "__ALL__";
+    const fullList = isAll ? (data.totals.teachers[st.colKey] || []) : ((data.byCamp[st.campKey] && data.byCamp[st.campKey].teachers[st.colKey]) || []);
+    const flt = st.filters;
+    const qUNo = flt.uNo.trim().toUpperCase();
+    const qSch = flt.school.trim().toUpperCase();
+    const qSid = flt.staffId.trim().toUpperCase();
+    const qNm = flt.nameDesig.trim().toUpperCase();
+    const qSub = flt.subMed.trim().toUpperCase();
+    const qCmp = flt.camp.trim().toUpperCase();
+
+    let list = fullList.filter(t => {
+      if (qUNo && !String(t.uNo || "").toUpperCase().includes(qUNo)) return false;
+      if (qSch && !`${t.schoolName || ""} ${t.block || ""}`.toUpperCase().includes(qSch)) return false;
+      if (qSid && !String(t.staffId || "").toUpperCase().includes(qSid)) return false;
+      if (qNm && !`${t.name || ""} ${t.desig || ""}`.toUpperCase().includes(qNm)) return false;
+      if (qSub && !`${t.rawSub12 || ""} ${t.rawMed12 || ""}`.toUpperCase().includes(qSub)) return false;
+      if (qCmp && !String(t.campName || "").toUpperCase().includes(qCmp)) return false;
+      return true;
+    });
+
+    const dir = st.sortDir === "desc" ? -1 : 1;
+    const valOf = (t, k) => {
+      if (k === "uNo") return Number(t.uNo) || 0;
+      if (k === "school") return String(t.schoolName || "").toLowerCase();
+      if (k === "staffId") return String(t.staffId || "").toLowerCase();
+      if (k === "nameDesig") return String(t.name || "").toLowerCase();
+      if (k === "subMed") return `${t.rawSub12 || ""} ${t.rawMed12 || ""}`.toLowerCase();
+      if (k === "camp") return String(t.campName || "").toLowerCase();
+      return "";
+    };
+    list.sort((a, b) => {
+      const va = valOf(a, st.sortKey), vb = valOf(b, st.sortKey);
+      if (typeof va === "number" && typeof vb === "number") return (va - vb) * dir;
+      return String(va).localeCompare(String(vb), "en") * dir;
+    });
+
+    const esc = (s) => (typeof escapeHtmlAttr === "function") ? escapeHtmlAttr(String(s == null ? "" : s)) : String(s == null ? "" : s);
+    if (titleEl) {
+      const countText = (list.length !== fullList.length) ? `${list.length} / ${fullList.length} பேர்` : `${fullList.length} பேர்`;
+      titleEl.textContent = `👨‍🏫 12th PG ஆசிரியர் சரிபார்ப்புப் பட்டியல்: ${isAll ? "அனைத்து முகாம்கள்" : st.campKey} • ${colMeta.shortLabel}${colMeta.med ? " (" + colMeta.med + ")" : ""} — ${countText}`;
+    }
+
+    tbody.innerHTML = list.length ? list.map((t, i) => `
+      <tr>
+        <td style="text-align:center; font-weight:800;">${i + 1}</td>
+        <td style="font-weight:900; color:#5b21b6;">${esc(t.uNo)}</td>
+        <td><strong>${esc(t.schoolName)}</strong><div style="font-size:0.70rem; color:#64748b;">${esc(t.block)}</div></td>
+        <td style="font-family:monospace; font-weight:800;">${esc(t.staffId)}</td>
+        <td><strong>${esc(t.name)}</strong><div style="font-size:0.70rem; color:#475569;">${esc(t.desig)}</div></td>
+        <td>${esc(t.rawSub12)} / <strong>${esc(t.rawMed12 || "-")}</strong></td>
+        <td style="font-weight:800; color:#0369a1;">${esc(t.campName)}</td>
+        <td style="text-align:center;"><button type="button" class="btn btn-danger btn-sm" style="padding:2px 7px; font-size:0.70rem; font-weight:900;" data-tkey="${esc(t.teacherKey || (t.uNo + '|' + t.staffId))}" data-name="${esc(t.name)}" data-uno="${esc(t.uNo)}" data-school="${esc(t.schoolName)}" data-desig="${esc(t.desig)}" data-sub="${esc(t.rawSub12)}" data-camp="${esc(t.campName)}" onclick="window.excludeTeacherFromHsc2027ClickV1174(this, '${esc(st.campKey)}', '${esc(st.colKey)}')">🚫 தவிர்க்க</button></td>
+      </tr>
+    `).join("") : `<tr><td colspan="8" style="text-align:center; padding:14px; color:#64748b; font-weight:800;">வடிகட்டிக்குப் பொருந்தும் ஆசிரியர்கள் யாரும் இல்லை</td></tr>`;
   };
 
   window.printHsc2027PgReportV1168 = function() {
@@ -42290,7 +42410,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     };
     const env = saveHsc12ExcludedTeachersLocalV1174(map);
     refreshHsc2027PgModalUiAfterChangeV1174();
-    if (campKey && colKey) window.showHsc2027PgDrilldownV1168(campKey, colKey);
+    if (campKey && colKey) window.showHsc2027PgDrilldownV1168(campKey, colKey, true);
     const ok = await pushHsc12ExcludedTeachersToCloudV1174(env.map, env.updatedAt);
     if (typeof showToast === "function") {
       showToast(ok ? `🚫 "${name}" 12th PG பட்டியலிலிருந்து தவிர்க்கப்பட்டு D1-இல் சேமிக்கப்பட்டது.` : `🚫 "${name}" 12th PG பட்டியலிலிருந்து தவிர்க்கப்பட்டது.`, "#b91c1c");
