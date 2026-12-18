@@ -40635,8 +40635,11 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     if (/HINDI|இந்தி/.test(s)) return "GEN_LANG_HIN";
     if (/503|\bENG(LISH)?\b|ஆங்கிலம்/.test(s)) return "GEN_ENG_503";
 
+    // v11.73: Explicitly exclude Physical Education / PET / Physical Director (never map to Physics!)
+    if (/PHYSICAL\s*ED(U(CATION)?)?|PHY\.?\s*ED(N|U)?|PHYSICAL\s*DIR(ECTOR)?|\bP\.?\s*E\.?\s*T\.?\b|உடற்கல்வி/i.test(s)) return "__IGNORE__";
+
     // General Core subjects
-    if (/505|PHY(SICS)?|இயற்பியல்/.test(s)) return pick("GEN_PHY_505", "RARE_PHY");
+    if (/505|\bPHYSICS\b|\bPHY\b|இயற்பியல்/.test(s)) return pick("GEN_PHY_505", "RARE_PHY");
     if (/507|CHEM(ISTRY)?|வேதியியல்/.test(s)) return pick("GEN_CHE_507", "RARE_CHE");
     if (/511|BOT(ANY)?|தாவரவியல்/.test(s)) return pick("GEN_BOT_511", "RARE_BOT");
     if (/513|ZOO(LOGY)?|விலங்கியல்/.test(s)) return pick("GEN_ZOO_513", "RARE_ZOO");
