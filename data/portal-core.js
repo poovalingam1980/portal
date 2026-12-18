@@ -40321,6 +40321,127 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
   const PG_COL_BY_KEY_V1168 = {};
   PG_COLS_V1168.forEach((c, idx) => { PG_COL_BY_KEY_V1168[c.key] = { ...c, idx }; });
 
+  // v11.69: Official DGE Subject Code Master & Admin Custom Subject Code Mapping
+  const HSC_SUB_CODE_MAP_KEY_V1169 = "CEOSVG_HSC_12TH_SUBJECT_CODE_MAP_V1169";
+  const HSC_OFFICIAL_SUBJECT_CODES_V1169 = [
+    { key: "GEN_LANG_TAM", code: "501", name: "Tamil (Language)", group: "LANGUAGE", rarePrefix: "" },
+    { key: "GEN_LANG_TEL", code: "TEL", name: "Telugu (Language)", group: "LANGUAGE", rarePrefix: "" },
+    { key: "GEN_LANG_URD", code: "URD", name: "Urdu (Language)", group: "LANGUAGE", rarePrefix: "" },
+    { key: "GEN_LANG_KAN", code: "KAN", name: "Kannada (Language)", group: "LANGUAGE", rarePrefix: "" },
+    { key: "GEN_LANG_GER", code: "GER", name: "German (Language)", group: "LANGUAGE", rarePrefix: "" },
+    { key: "GEN_LANG_MAL", code: "MAL", name: "Malayalam (Language)", group: "LANGUAGE", rarePrefix: "" },
+    { key: "GEN_LANG_SAN", code: "SAN", name: "Sanskrit (Language)", group: "LANGUAGE", rarePrefix: "" },
+    { key: "GEN_LANG_FRE", code: "FRE", name: "French (Language)", group: "LANGUAGE", rarePrefix: "" },
+    { key: "GEN_LANG_ARA", code: "ARA", name: "Arabic (Language)", group: "LANGUAGE", rarePrefix: "" },
+    { key: "GEN_LANG_HIN", code: "HIN", name: "Hindi (Language)", group: "LANGUAGE", rarePrefix: "" },
+    { key: "GEN_ENG_503", code: "503", name: "English", group: "GENERAL", rarePrefix: "" },
+    { key: "GEN_PHY_505", code: "505", name: "Physics", group: "GENERAL", rarePrefix: "RARE_PHY" },
+    { key: "GEN_CHE_507", code: "507", name: "Chemistry", group: "GENERAL", rarePrefix: "RARE_CHE" },
+    { key: "GEN_BOT_511", code: "511", name: "Botany", group: "GENERAL", rarePrefix: "RARE_BOT" },
+    { key: "GEN_ZOO_513", code: "513", name: "Zoology", group: "GENERAL", rarePrefix: "RARE_ZOO" },
+    { key: "GEN_STA_517", code: "517", name: "Statistics", group: "GENERAL", rarePrefix: "" },
+    { key: "GEN_CS_519_579", code: "519/579", name: "Computer Science & Computer Applications", group: "GENERAL", rarePrefix: "RARE_CS" },
+    { key: "GEN_GEO_521", code: "521", name: "Geography", group: "GENERAL", rarePrefix: "RARE_GEO" },
+    { key: "GEN_MIC_531", code: "531", name: "MicroBiology", group: "GENERAL", rarePrefix: "" },
+    { key: "GEN_BIOCHE_533", code: "533", name: "Bio-Chemistry", group: "GENERAL", rarePrefix: "" },
+    { key: "GEN_NURS_535", code: "535", name: "Nursing (Gen)", group: "GENERAL", rarePrefix: "" },
+    { key: "GEN_NUTR_537", code: "537", name: "Nutrition and Dietetics", group: "GENERAL", rarePrefix: "" },
+    { key: "GEN_COMMENG_539", code: "539", name: "Communicative English", group: "GENERAL", rarePrefix: "" },
+    { key: "GEN_MAT_541", code: "541", name: "Mathematics", group: "GENERAL", rarePrefix: "RARE_MAT" },
+    { key: "GEN_HOME_543", code: "543", name: "Home Science", group: "GENERAL", rarePrefix: "" },
+    { key: "GEN_HIS_545", code: "545", name: "History", group: "GENERAL", rarePrefix: "RARE_HIS" },
+    { key: "GEN_ECO_549", code: "549", name: "Economics", group: "GENERAL", rarePrefix: "RARE_ECO" },
+    { key: "GEN_POL_551", code: "551", name: "Political Science", group: "GENERAL", rarePrefix: "RARE_POL" },
+    { key: "GEN_COM_555_557", code: "555/557", name: "Commerce & Accountancy", group: "GENERAL", rarePrefix: "RARE_COM" },
+    { key: "GEN_ETH_565", code: "565", name: "Ethics & Indian Culture", group: "GENERAL", rarePrefix: "RARE_ETH" },
+    { key: "GEN_ADVTAM_569", code: "569", name: "Advanced Language (Tamil)", group: "GENERAL", rarePrefix: "" },
+    { key: "GEN_BM_577", code: "577", name: "Business Maths & Statistics", group: "GENERAL", rarePrefix: "RARE_BM" },
+    { key: "VOC_BME_701", code: "701", name: "Basic Mechanical Engineering Theory", group: "VOCATIONAL", rarePrefix: "" },
+    { key: "VOC_BEE_707", code: "707", name: "Basic Electrical Engineering Theory", group: "VOCATIONAL", rarePrefix: "" },
+    { key: "VOC_BEL_713", code: "713", name: "Basic Electronics Engineering Theory", group: "VOCATIONAL", rarePrefix: "" },
+    { key: "VOC_BCE_719", code: "719", name: "Basic Civil Engineering Theory", group: "VOCATIONAL", rarePrefix: "" },
+    { key: "VOC_BAE_725", code: "725", name: "Basic Automobile Engineering Theory", group: "VOCATIONAL", rarePrefix: "" },
+    { key: "VOC_TEX_731", code: "731", name: "Textile Technology", group: "VOCATIONAL", rarePrefix: "" },
+    { key: "VOC_NUR_751", code: "751", name: "Nursing Theory (Voc)", group: "VOCATIONAL", rarePrefix: "" },
+    { key: "VOC_TDD_761", code: "761", name: "Textiles & Dress Designing Theory", group: "VOCATIONAL", rarePrefix: "" },
+    { key: "VOC_FSM_767", code: "767", name: "Food Service Management", group: "VOCATIONAL", rarePrefix: "" },
+    { key: "VOC_EMP_775", code: "775", name: "Employability Skills", group: "VOCATIONAL", rarePrefix: "RARE_EMP" },
+    { key: "VOC_AGR_781", code: "781", name: "Agricultural Sciences", group: "VOCATIONAL", rarePrefix: "" },
+    { key: "VOC_OMS_787", code: "787", name: "Office Management & Secretaryship Theory", group: "VOCATIONAL", rarePrefix: "" }
+  ];
+
+  const HSC_CODE_INFO_BY_KEY_V1169 = {};
+  HSC_OFFICIAL_SUBJECT_CODES_V1169.forEach(item => { HSC_CODE_INFO_BY_KEY_V1169[item.key] = item; });
+
+  function getDgeCodeForColKeyV1169(colKey) {
+    if (!colKey) return "";
+    if (HSC_CODE_INFO_BY_KEY_V1169[colKey]) return HSC_CODE_INFO_BY_KEY_V1169[colKey].code;
+    const m = String(colKey).match(/^RARE_([A-Z]+)_/);
+    if (m) {
+      const pref = "RARE_" + m[1];
+      const found = HSC_OFFICIAL_SUBJECT_CODES_V1169.find(x => x.rarePrefix === pref);
+      if (found) return found.code;
+    }
+    return "";
+  }
+
+  function normHscSubMapKeyV1169(rawToken) {
+    return String(rawToken || "").trim().replace(/\s+/g, " ").toUpperCase();
+  }
+
+  function loadHsc12SubjectCodeMapV1169() {
+    try {
+      const raw = localStorage.getItem(HSC_SUB_CODE_MAP_KEY_V1169);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === "object" && !Array.isArray(parsed)) ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveHsc12SubjectCodeMapLocalV1169(mapObj) {
+    try {
+      if (typeof safeSetStorage === "function") {
+        safeSetStorage(HSC_SUB_CODE_MAP_KEY_V1169, mapObj, true);
+      } else {
+        localStorage.setItem(HSC_SUB_CODE_MAP_KEY_V1169, JSON.stringify(mapObj));
+      }
+    } catch (e) {}
+  }
+
+  async function syncHsc12SubjectCodeMapFromCloudV1169() {
+    try {
+      if (typeof buildFirebaseEndpoint !== "function") return null;
+      const tok = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") || "";
+      const hdrs = tok ? { "Authorization": "Bearer " + tok, "X-CEOSVG-Token": tok } : {};
+      const r = await fetch(buildFirebaseEndpoint("ceosvg_live/stores/" + HSC_SUB_CODE_MAP_KEY_V1169), { headers: hdrs });
+      if (!r.ok) return null;
+      const cloudMap = await r.json().catch(() => null);
+      if (cloudMap && typeof cloudMap === "object" && !Array.isArray(cloudMap)) {
+        saveHsc12SubjectCodeMapLocalV1169(cloudMap);
+        return cloudMap;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  async function pushHsc12SubjectCodeMapToCloudV1169(mapObj) {
+    try {
+      if (typeof buildFirebaseEndpoint !== "function") return false;
+      const tok = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") || "";
+      const hdrs = { "Content-Type": "application/json", ...(tok ? { "Authorization": "Bearer " + tok, "X-CEOSVG-Token": tok } : {}) };
+      const r = await fetch(buildFirebaseEndpoint("ceosvg_live/stores/" + HSC_SUB_CODE_MAP_KEY_V1169), {
+        method: "PUT",
+        headers: hdrs,
+        body: JSON.stringify(mapObj)
+      });
+      return !!(r && r.ok);
+    } catch (e) {
+      return false;
+    }
+  }
+
   function isStateBoardEligibleForHsc2027V1168(sch) {
     if (!sch || !sch.uNo) return false;
     if (typeof isNonStateBoardSchool === "function" && isNonStateBoardSchool(sch)) return false;
@@ -40343,8 +40464,8 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     return "";
   }
 
-  function resolveHsc2027ColKeyV1168(rawSubToken, rawMed, staffMainSub) {
-    const s = String(rawSubToken || "").trim().toUpperCase();
+  function resolveHsc2027ColKeyV1168(rawSubToken, rawMed, staffMainSub, customMapOverride) {
+    const s = normHscSubMapKeyV1169(rawSubToken);
     if (!s || s === "-" || s === "NONE" || s === "NIL" || s === "N/A" || s === "NOT APPLICABLE") return "";
     const rare = detectRareMedSuffixV1168(rawMed);
     const pick = (genKey, rarePrefix) => {
@@ -40353,6 +40474,16 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       }
       return genKey;
     };
+
+    // v11.69: Admin Custom Subject Code Mapping takes highest priority
+    const adminMap = (customMapOverride !== undefined) ? customMapOverride : loadHsc12SubjectCodeMapV1169();
+    if (adminMap && Object.prototype.hasOwnProperty.call(adminMap, s)) {
+      const mappedTarget = adminMap[s];
+      if (mappedTarget === "__IGNORE__") return "__IGNORE__";
+      if (mappedTarget && HSC_CODE_INFO_BY_KEY_V1169[mappedTarget]) {
+        return pick(mappedTarget, HSC_CODE_INFO_BY_KEY_V1169[mappedTarget].rarePrefix);
+      }
+    }
 
     // Vocational subjects (check before general to avoid collisions like Nursing/Textile/Employability)
     if (/701|BASIC\s*MECHANICAL|MECHANICAL\s*ENG/.test(s)) return "VOC_BME_701";
@@ -40432,6 +40563,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     const auditRows = [];
     const unmappedRows = [];
     const seenCampTeacherCol = new Set();
+    const customMap = loadHsc12SubjectCodeMapV1169();
     let eligibleSchoolCount = 0;
     let totalCounted = 0;
 
@@ -40454,12 +40586,16 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
         if (!tokens.length) return;
 
         const matchedCols = [];
+        let allIgnored = true;
         tokens.forEach(tok => {
-          const ck = resolveHsc2027ColKeyV1168(tok, rawMedStr, st.subject || "");
+          const ck = resolveHsc2027ColKeyV1168(tok, rawMedStr, st.subject || "", customMap);
+          if (ck === "__IGNORE__") return;
+          allIgnored = false;
           if (ck && !matchedCols.includes(ck)) matchedCols.push(ck);
         });
 
         if (!matchedCols.length) {
+          if (allIgnored) return;
           unmappedRows.push({
             uNo,
             schoolName: sch.nameTa || sch.nameEn || "",
@@ -40495,6 +40631,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
             rawSub12: rawSubStr,
             rawMed12: rawMedStr,
             colKey: ck,
+            dgeCode: getDgeCodeForColKeyV1169(ck),
             colGroup: colMeta.group,
             colLabel: colMeta.label,
             colMed: colMeta.med,
@@ -40605,7 +40742,8 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     `;
   }
 
-  window.openAdminHsc2027PgCampwiseModalV1168 = function() {
+  window.openAdminHsc2027PgCampwiseModalV1168 = async function() {
+    await syncHsc12SubjectCodeMapFromCloudV1169();
     const data = buildHsc2027PgCampDataV1168();
     window._hsc2027PgCampDataCacheV1168 = data;
 
@@ -40635,6 +40773,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
             <button type="button" class="btn btn-sm btn-outline hsc27-tab-v1168" data-sec="ALL" onclick="window.switchHsc2027PgSectionV1168('ALL')" style="font-weight:900;">ALL (94 நெடுவரிசைகள்)</button>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.openAdminHsc12SubjectCodeMapModalV1169()" style="background:#0f766e; border-color:#0d9488; font-weight:900;">🔗 Subject Code Mapping</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="window.printHsc2027PgReportV1168()" style="background:#0369a1; border-color:#0369a1; font-weight:900;">🖨️ A4 Landscape Print / PDF</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="window.exportHsc2027PgExcelV1168()" style="background:#15803d; border-color:#15803d; font-weight:900;">📥 Excel (.xlsx) — 94-Column Official Format</button>
           </div>
@@ -40856,6 +40995,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       "12th Subject (Raw)": t.rawSub12,
       "12th Medium (Raw)": t.rawMed12,
       "Section": t.colGroup,
+      "DGE Subject Code": t.dgeCode || "",
       "Mapped Column": t.colLabel,
       "Mapped Medium": t.colMed || "-",
       "Mobile": t.mobile
@@ -40883,4 +41023,282 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       showToast("✅ 12th PG முகாம் வாரியான 94-நெடுவரிசை அறிக்கை Excel பதிவிறக்கம் தொடங்கியது!", "#15803d");
     }
   };
+
+  // ============================================================================
+  // v11.69: ADMIN 12TH SUBJECT CODE MAPPING MODAL (DGE OFFICIAL CODES + D1 SYNC)
+  // ============================================================================
+  function collectAll12thSubjectTokensV1169() {
+    const tokenStats = {};
+    const addToken = (rawTok, fromMaster) => {
+      const clean = String(rawTok || "").trim().replace(/\s+/g, " ");
+      const key = normHscSubMapKeyV1169(clean);
+      if (!key || key === "-" || key === "NONE" || key === "NIL" || key === "N/A" || key === "NOT APPLICABLE") return;
+      if (!tokenStats[key]) {
+        tokenStats[key] = { key, display: clean, count: 0, fromMaster: !!fromMaster };
+      }
+      if (!fromMaster) tokenStats[key].count++;
+    };
+
+    // 1. Scan all State Board schools' 12th teaching staff subjects
+    const schools = (typeof getEbs282MasterSchools === "function") ? getEbs282MasterSchools() : (typeof masterSchools !== "undefined" ? masterSchools : []);
+    schools.forEach(sch => {
+      if (!isStateBoardEligibleForHsc2027V1168(sch)) return;
+      const uNo = String(sch.uNo).trim();
+      const staffList = (typeof getSchoolFixedPortalStaffList === "function") ? getSchoolFixedPortalStaffList(uNo) : [];
+      staffList.forEach(st => {
+        if (!st || !st.isTeaching) return;
+        const c12 = (st.classesHandling && st.classesHandling["12"]) ? st.classesHandling["12"] : null;
+        if (!c12 || !String(c12.sub || "").trim()) return;
+        String(c12.sub).split(/[,\/;|&+]+/).forEach(tok => addToken(tok, false));
+      });
+    });
+
+    // 2. Include portal dropdown teachingSubjects eligible for 12th
+    try {
+      const dd = (typeof getEbsMasterDropdowns === "function") ? getEbsMasterDropdowns() : (window.EBS_MASTER_DROPDOWNS || null);
+      if (dd && Array.isArray(dd.teachingSubjects)) {
+        dd.teachingSubjects.forEach(ts => {
+          const nm = String((ts && ts.name) || "").trim();
+          const cr = String((ts && ts.classRange) || "").trim();
+          if (nm && (!cr || cr.includes("12"))) addToken(nm, true);
+        });
+      }
+    } catch (e) {}
+
+    // 3. Include any previously saved custom mapping keys
+    const saved = loadHsc12SubjectCodeMapV1169();
+    Object.keys(saved).forEach(k => addToken(k, true));
+
+    return Object.values(tokenStats).sort((a, b) => {
+      if (b.count !== a.count) return b.count - a.count;
+      return a.display.localeCompare(b.display, "en");
+    });
+  }
+
+  function buildOfficialSubjectSelectOptionsV1169(selectedVal) {
+    const groups = [
+      { id: "LANGUAGE", label: "— மொழிப் பாடங்கள் (LANGUAGE) —" },
+      { id: "GENERAL", label: "— பொதுப் பாடங்கள் (GENERAL SUBJECTS) —" },
+      { id: "VOCATIONAL", label: "— தொழிற்கல்விப் பாடங்கள் (VOCATIONAL SUBJECTS) —" }
+    ];
+    let html = `<option value="" ${!selectedVal ? "selected" : ""}>↺ தானியங்கி (Auto-Detect)</option>`;
+    groups.forEach(g => {
+      html += `<optgroup label="${g.label}">`;
+      HSC_OFFICIAL_SUBJECT_CODES_V1169.filter(x => x.group === g.id).forEach(x => {
+        const sel = (selectedVal === x.key) ? "selected" : "";
+        html += `<option value="${x.key}" ${sel}>[${x.code}] ${x.name}</option>`;
+      });
+      html += `</optgroup>`;
+    });
+    html += `<option value="__IGNORE__" ${selectedVal === "__IGNORE__" ? "selected" : ""}>🚫 தவிர்க்கவும் (Ignore / Not for 12th Camp)</option>`;
+    return html;
+  }
+
+  window._hsc12MapDraftV1169 = null;
+  window._hsc12MapTokensV1169 = [];
+
+  window.openAdminHsc12SubjectCodeMapModalV1169 = async function() {
+    await syncHsc12SubjectCodeMapFromCloudV1169();
+    window._hsc12MapDraftV1169 = Object.assign({}, loadHsc12SubjectCodeMapV1169());
+    window._hsc12MapTokensV1169 = collectAll12thSubjectTokensV1169();
+
+    let modal = document.getElementById("admHsc12SubjectCodeMapModalV1169");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "admHsc12SubjectCodeMapModalV1169";
+      modal.style.cssText = "position:fixed; inset:0; z-index:99995; background:rgba(15,23,42,0.76); display:flex; align-items:flex-start; justify-content:center; padding:14px; overflow-y:auto;";
+      document.body.appendChild(modal);
+    }
+
+    modal.innerHTML = `
+      <div style="background:#f8fafc; width:100%; max-width:1080px; border-radius:14px; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.4); margin:10px auto;">
+        <div style="background:linear-gradient(135deg,#0f766e,#0369a1); color:#fff; padding:12px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <div style="font-size:1.02rem; font-weight:900;">🔗 12th கற்பிக்கும் பாடங்கள் — DGE Subject Code Mapping (நிர்வாகி அமைப்பு)</div>
+            <div style="font-size:0.75rem; color:#ccfbf1; font-weight:700;">பள்ளிகள் உள்ளிட்ட 12th பாடப் பெயர்களை அரசுத் தேர்வுத் துறை (DGE 2027) Subject Code-உடன் இணைக்கவும் • சேமித்தவுடன் 12th PG முகாம் அறிக்கை உடனடியாகப் புதுப்பிக்கப்படும்</div>
+          </div>
+          <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('admHsc12SubjectCodeMapModalV1169').style.display='none'" style="font-weight:900;">✖ மூடு</button>
+        </div>
+
+        <div style="padding:12px 18px; background:#fff; border-bottom:1px solid #cbd5e1; display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="hsc12MapSearchV1169" class="form-control" placeholder="🔍 பாடப் பெயர் தேடு..." style="width:210px; font-size:0.80rem; font-weight:700;" oninput="window.renderHsc12SubjectCodeMapTableV1169()">
+            <select id="hsc12MapFilterV1169" class="form-control" style="width:210px; font-size:0.80rem; font-weight:800;" onchange="window.renderHsc12SubjectCodeMapTableV1169()">
+              <option value="ALL">அனைத்துப் பாடங்களும்</option>
+              <option value="UNMAPPED">⚠️ வகைப்படுத்தப்படாதவை மட்டும்</option>
+              <option value="CUSTOM">🔒 நிர்வாகி இணைத்தவை மட்டும்</option>
+              <option value="AUTO">✅ தானியங்கி இணைப்பு மட்டும்</option>
+            </select>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="window.resetAllHsc12SubjectCodeMapV1169()" style="font-weight:800; color:#dc2626; border-color:#fca5a5;">↺ அனைத்தும் Auto</button>
+            <button type="button" class="btn btn-primary btn-sm" id="hsc12MapSaveBtnV1169" onclick="window.saveAdminHsc12SubjectCodeMapV1169()" style="background:#15803d; border-color:#15803d; font-weight:900;">💾 சேமி &amp; மேகக்கணியில் ஒத்திசை (Save &amp; Sync)</button>
+          </div>
+        </div>
+
+        <div style="padding:10px 18px; background:#f0fdfa; border-bottom:1px solid #99f6e4; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+          <span style="font-size:0.78rem; font-weight:900; color:#115e59;">➕ புதிய பாடப் பெயர் சேர்க்க:</span>
+          <input type="text" id="hsc12MapNewRawV1169" class="form-control" placeholder="எ.கா: COMPUTER TECHNOLOGY / BIO-BOTANY" style="flex:1; min-width:220px; font-size:0.80rem; font-weight:700;">
+          <select id="hsc12MapNewCodeV1169" class="form-control" style="min-width:270px; font-size:0.80rem; font-weight:800;">
+            ${buildOfficialSubjectSelectOptionsV1169("")}
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.addCustomHsc12SubjectMapRowV1169()" style="background:#0f766e; border-color:#0f766e; font-weight:900;">➕ இணை</button>
+        </div>
+
+        <div style="padding:12px 18px;">
+          <div id="hsc12MapSummaryV1169" style="font-size:0.78rem; font-weight:800; color:#334155; margin-bottom:8px;"></div>
+          <div style="max-height:460px; overflow:auto; border:1px solid #cbd5e1; border-radius:8px; background:#fff;">
+            <table class="data-table" style="margin:0; font-size:0.78rem;">
+              <thead>
+                <tr style="background:#0f294a; color:#fff; position:sticky; top:0; z-index:2;">
+                  <th style="width:46px; text-align:center;">வ.எண்</th>
+                  <th>பள்ளியில் உள்ள 12th பாடப் பெயர் (Raw Subject)</th>
+                  <th style="width:82px; text-align:center;">ஆசிரியர்</th>
+                  <th style="width:155px; text-align:center;">தற்போதைய நிலை</th>
+                  <th style="width:310px;">அரசுத் தேர்வுத் துறை (DGE) Subject Code Mapping</th>
+                </tr>
+              </thead>
+              <tbody id="hsc12MapTbodyV1169"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+    modal.style.display = "flex";
+    window.renderHsc12SubjectCodeMapTableV1169();
+  };
+
+  window.renderHsc12SubjectCodeMapTableV1169 = function() {
+    const tbody = document.getElementById("hsc12MapTbodyV1169");
+    const sumEl = document.getElementById("hsc12MapSummaryV1169");
+    if (!tbody) return;
+    const q = String((document.getElementById("hsc12MapSearchV1169") || {}).value || "").trim().toUpperCase();
+    const flt = String((document.getElementById("hsc12MapFilterV1169") || {}).value || "ALL");
+    const draft = window._hsc12MapDraftV1169 || {};
+    const esc = (s) => (typeof escapeHtmlAttr === "function") ? escapeHtmlAttr(String(s == null ? "" : s)) : String(s == null ? "" : s);
+
+    let totalCnt = 0, unmappedCnt = 0, customCnt = 0, autoCnt = 0;
+    const rows = [];
+
+    (window._hsc12MapTokensV1169 || []).forEach(item => {
+      totalCnt++;
+      const hasCustom = Object.prototype.hasOwnProperty.call(draft, item.key) && !!draft[item.key];
+      const customVal = hasCustom ? draft[item.key] : "";
+      const autoCol = resolveHsc2027ColKeyV1168(item.key, "", "", {});
+      const effCol = hasCustom ? customVal : autoCol;
+
+      let statusType = "UNMAPPED";
+      if (hasCustom) { statusType = "CUSTOM"; customCnt++; }
+      else if (autoCol) { statusType = "AUTO"; autoCnt++; }
+      else { statusType = "UNMAPPED"; unmappedCnt++; }
+
+      if (q && !item.key.includes(q) && !(effCol || "").toUpperCase().includes(q)) return;
+      if (flt !== "ALL" && flt !== statusType) return;
+
+      let badgeHtml = "";
+      if (statusType === "CUSTOM") {
+        if (customVal === "__IGNORE__") {
+          badgeHtml = `<span style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; padding:2px 7px; border-radius:999px; font-weight:800; font-size:0.70rem;">🚫 Ignored</span>`;
+        } else {
+          const code = getDgeCodeForColKeyV1169(customVal);
+          badgeHtml = `<span style="background:#dcfce7; color:#166534; border:1px solid #86efac; padding:2px 7px; border-radius:999px; font-weight:900; font-size:0.70rem;">🔒 Admin [${esc(code)}]</span>`;
+        }
+      } else if (statusType === "AUTO") {
+        const code = getDgeCodeForColKeyV1169(autoCol);
+        badgeHtml = `<span style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; padding:2px 7px; border-radius:999px; font-weight:800; font-size:0.70rem;">✅ Auto [${esc(code)}]</span>`;
+      } else {
+        badgeHtml = `<span style="background:#fef2f2; color:#b91c1c; border:1px solid #fca5a5; padding:2px 7px; border-radius:999px; font-weight:900; font-size:0.70rem;">⚠️ Unmapped</span>`;
+      }
+
+      const autoHint = (!hasCustom && autoCol && HSC_CODE_INFO_BY_KEY_V1169[autoCol])
+        ? `<div style="font-size:0.68rem; color:#0369a1; margin-top:2px;">தானியங்கி: [${esc(HSC_CODE_INFO_BY_KEY_V1169[autoCol].code)}] ${esc(HSC_CODE_INFO_BY_KEY_V1169[autoCol].name)}</div>`
+        : "";
+
+      rows.push(`
+        <tr style="${statusType === "UNMAPPED" ? "background:#fff7ed;" : ""}">
+          <td style="text-align:center; font-weight:800;">${rows.length + 1}</td>
+          <td style="font-weight:900; color:#0f172a;">${esc(item.display)}</td>
+          <td style="text-align:center; font-weight:900; color:#4c1d95;">${item.count}</td>
+          <td style="text-align:center;">${badgeHtml}</td>
+          <td>
+            <select class="form-control" style="font-size:0.76rem; font-weight:800; padding:3px 6px;" onchange="window.onChangeHsc12SubjectMapSelectV1169('${esc(item.key)}', this.value)">
+              ${buildOfficialSubjectSelectOptionsV1169(customVal)}
+            </select>
+            ${autoHint}
+          </td>
+        </tr>
+      `);
+    });
+
+    if (sumEl) {
+      sumEl.innerHTML = `மொத்த 12th பாடப் பெயர்கள்: <strong>${totalCnt}</strong> &bull; 🔒 நிர்வாகி இணைத்தவை: <strong style="color:#15803d;">${customCnt}</strong> &bull; ✅ தானியங்கி: <strong style="color:#0369a1;">${autoCnt}</strong> &bull; ⚠️ வகைப்படுத்தப்படாதவை: <strong style="color:#dc2626;">${unmappedCnt}</strong>`;
+    }
+    tbody.innerHTML = rows.length ? rows.join("") : `<tr><td colspan="5" style="text-align:center; padding:16px; color:#64748b; font-weight:800;">பொருந்தும் பாடங்கள் ஏதும் இல்லை</td></tr>`;
+  };
+
+  window.onChangeHsc12SubjectMapSelectV1169 = function(normKey, targetVal) {
+    if (!window._hsc12MapDraftV1169) window._hsc12MapDraftV1169 = {};
+    if (!targetVal) delete window._hsc12MapDraftV1169[normKey];
+    else window._hsc12MapDraftV1169[normKey] = targetVal;
+    window.renderHsc12SubjectCodeMapTableV1169();
+  };
+
+  window.addCustomHsc12SubjectMapRowV1169 = function() {
+    const rawInp = document.getElementById("hsc12MapNewRawV1169");
+    const codeSel = document.getElementById("hsc12MapNewCodeV1169");
+    const rawVal = String((rawInp && rawInp.value) || "").trim();
+    const targetVal = String((codeSel && codeSel.value) || "").trim();
+    if (!rawVal) {
+      if (typeof showToast === "function") showToast("⚠️ பாடப் பெயரை உள்ளிடவும்.", "#d97706");
+      return;
+    }
+    if (!targetVal) {
+      if (typeof showToast === "function") showToast("⚠️ DGE Subject Code-ஐத் தேர்ந்தெடுக்கவும்.", "#d97706");
+      return;
+    }
+    const key = normHscSubMapKeyV1169(rawVal);
+    if (!window._hsc12MapDraftV1169) window._hsc12MapDraftV1169 = {};
+    window._hsc12MapDraftV1169[key] = targetVal;
+    if (!window._hsc12MapTokensV1169.some(x => x.key === key)) {
+      window._hsc12MapTokensV1169.unshift({ key, display: rawVal, count: 0, fromMaster: true });
+    }
+    if (rawInp) rawInp.value = "";
+    window.renderHsc12SubjectCodeMapTableV1169();
+  };
+
+  window.resetAllHsc12SubjectCodeMapV1169 = function() {
+    if (!confirm("நிர்வாகி உருவாக்கிய அனைத்து 12th Subject Code Mapping-களையும் நீக்கிவிட்டு தானியங்கி (Auto) நிலைக்கு மாற்றவா?")) return;
+    window._hsc12MapDraftV1169 = {};
+    window.renderHsc12SubjectCodeMapTableV1169();
+  };
+
+  window.saveAdminHsc12SubjectCodeMapV1169 = async function() {
+    const btn = document.getElementById("hsc12MapSaveBtnV1169");
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ சேமிக்கிறது..."; }
+    const cleanMap = {};
+    Object.entries(window._hsc12MapDraftV1169 || {}).forEach(([k, v]) => {
+      const nk = normHscSubMapKeyV1169(k);
+      if (nk && v) cleanMap[nk] = v;
+    });
+    saveHsc12SubjectCodeMapLocalV1169(cleanMap);
+    const cloudOk = await pushHsc12SubjectCodeMapToCloudV1169(cleanMap);
+    if (btn) { btn.disabled = false; btn.textContent = "💾 சேமி & மேகக்கணியில் ஒத்திசை (Save & Sync)"; }
+
+    // If the 12th PG report modal is open, immediately recalculate and refresh it
+    const repModal = document.getElementById("admHsc2027PgCampReportModalV1168");
+    if (repModal && repModal.style.display !== "none") {
+      const freshData = buildHsc2027PgCampDataV1168();
+      window._hsc2027PgCampDataCacheV1168 = freshData;
+      window.switchHsc2027PgSectionV1168(window._hsc2027ActiveSecV1168 || "GENERAL");
+    }
+
+    if (typeof showToast === "function") {
+      showToast(cloudOk
+        ? `✅ 12th Subject Code Mapping (${Object.keys(cleanMap).length} விதிகள்) சேமிக்கப்பட்டு மேகக்கணியில் ஒத்திசைக்கப்பட்டது!`
+        : `✅ 12th Subject Code Mapping (${Object.keys(cleanMap).length} விதிகள்) உள்ளூரில் சேமிக்கப்பட்டது!`,
+        "#15803d"
+      );
+    }
+  };
+
 })();
