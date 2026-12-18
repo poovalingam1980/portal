@@ -7563,10 +7563,14 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
         if (typeof renderAdminDeleteRequestsTable === "function") renderAdminDeleteRequestsTable();
         if (typeof renderAdminEbsDeleteReqsBox === "function") renderAdminEbsDeleteReqsBox();
       } else if (slice === "teachers") {
-        const [rOv, rVault, rEmisDel] = await Promise.all([
+        // v11.76 Fix: Also pull live EBS 2026-27 & school_extra so Seniority List has 100% EBS Form-3 data (incl. வசிப்பிடம் / resPlace)!
+        const [rOv, rVault, rEmisDel, rEbs27Live, rExtraLive, rOtpVaultLive] = await Promise.all([
           fetchFbSlice("ceosvg_live/stores/CEOSVG_STAFF_OVERRIDES"),
           fetchFbSlice("ceosvg_live/stores/CEOSVG_USER_EDITED_STAFF_VAULT_V1"),
-          fetchFbSlice("ceosvg_live/stores/CEOSVG_EMIS_DELETED_MAP_V1")
+          fetchFbSlice("ceosvg_live/stores/CEOSVG_EMIS_DELETED_MAP_V1"),
+          fetchFbSlice("ceosvg_live/ebs_2026_27"),
+          fetchFbSlice("ceosvg_live/school_extra"),
+          fetchFbSlice("ceosvg_live/verified_otp_vault")
         ]);
         if (rEmisDel && typeof rEmisDel === "object") {
           _cachedEmisDeletedMap = Object.assign({}, (typeof getGlobalEmisDeletedStaffMap === "function" ? getGlobalEmisDeletedStaffMap() : {}), rEmisDel);
@@ -7574,6 +7578,24 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
         }
         if (rOv && typeof rOv === "object") reloadInMemoryStoreFromKey("CEOSVG_STAFF_OVERRIDES", rOv);
         if (rVault && typeof rVault === "object") safeSetStorage("CEOSVG_USER_EDITED_STAFF_VAULT_V1", rVault, true);
+        if (rExtraLive && typeof rExtraLive === "object") {
+          Object.keys(rExtraLive).forEach(uKey => {
+            const extObj = rExtraLive[uKey];
+            if (extObj && typeof extObj === "object" && typeof deepMergeSchoolExtraPreserveOtp === "function") {
+              schoolExtraDataStore[uKey] = deepMergeSchoolExtraPreserveOtp(schoolExtraDataStore[uKey], extObj, uKey);
+            }
+          });
+        }
+        if (rEbs27Live && typeof rEbs27Live === "object" && typeof mergeSingleSchoolEbs27PacketIntoLocal === "function") {
+          Object.entries(rEbs27Live).forEach(([u, pkt]) => mergeSingleSchoolEbs27PacketIntoLocal(u, pkt));
+        }
+        if (rOtpVaultLive && typeof rOtpVaultLive === "object" && typeof harvestAndRestoreAllVerifiedOtps === "function") {
+          harvestAndRestoreAllVerifiedOtps(null, rOtpVaultLive);
+        }
+        if (typeof safeSetStorage === "function" && typeof schoolExtraDataStore !== "undefined") {
+          safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore, true);
+        }
+        if (typeof districtFlattenedStaffCache !== "undefined") districtFlattenedStaffCache = null;
         if (typeof getDistrictAllStaffList === "function") getDistrictAllStaffList(true);
         if (typeof applyAdminStaffFiltersAndRender === "function") applyAdminStaffFiltersAndRender();
       } else if (slice === "ebsSummary") {
@@ -7600,8 +7622,12 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
         if (typeof safeSetStorage === "function" && typeof schoolExtraDataStore !== "undefined") {
           safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore, true);
         }
+        if (typeof districtFlattenedStaffCache !== "undefined") districtFlattenedStaffCache = null;
         if (typeof renderAdminEbsMasterDashboard === "function") renderAdminEbsMasterDashboard();
         if (typeof renderAdminEbsDeleteReqsBox === "function") renderAdminEbsDeleteReqsBox();
+        if (document.getElementById("admPaneTeacherMaster")?.style.display !== "none" && typeof applyAdminStaffFiltersAndRender === "function") {
+          applyAdminStaffFiltersAndRender();
+        }
       } else if (slice === "resultAnalysis") {
         window._isAdminRaLoadingV1030 = true;
         if (typeof renderAdminMidTermDashboard === "function") renderAdminMidTermDashboard();

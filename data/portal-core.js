@@ -6941,7 +6941,7 @@ if (typeof requestAnimationFrame === "function") {
   // v9.37 Unified: Lazy tab loaders + D1 Admin hydration (replaces 4 stacked switchAdminTab wrappers)
   try {
     setTimeout(() => { if (typeof window.lazyLoadAdminTabDataFromFirebase === "function") window.lazyLoadAdminTabDataFromFirebase(tabKey, false); }, 30);
-    if (tabKey === "midTermMaster" || tabKey === "deleteReqs" || tabKey === "ebsMaster" || tabKey === "teacherMaster") {
+    if (tabKey === "midTermMaster" || tabKey === "deleteReqs" || tabKey === "ebsMaster" || tabKey === "teacherMaster" || tabKey === "seniorityList") {
       setTimeout(() => { if (typeof window.lazyLoadAdminTabFromFirebase === "function") window.lazyLoadAdminTabFromFirebase(tabKey, false); }, 60);
     }
     if (["teacherMaster", "seniorityList", "ebsMaster", "examDutyAllotment", "directory", "studentsMaster", "hssGroups"].includes(String(tabKey || ""))) {
@@ -11715,6 +11715,7 @@ async function testAppsScriptOtpAndSheet() {
 let districtFlattenedStaffCache = null;
 let _districtStaffCacheEmisSchoolCount = -1;
 let _districtStaffCacheExtraSchoolCount = -1;
+let _districtStaffCacheEbsProfCountV1176 = -1;
 let adminStaffFilteredList = [];
 let adminStaffCurrentPage = 1;
 let adminStaffPageSize = 50;
@@ -11725,7 +11726,15 @@ let selectedMgmts = [];
 function getDistrictAllStaffList(forceRefresh) {
   const _curEmisCnt = (typeof EMIS_STAFF_DATA !== "undefined" && EMIS_STAFF_DATA && EMIS_STAFF_DATA.byUNo) ? Object.keys(EMIS_STAFF_DATA.byUNo).length : 0;
   const _curExtraCnt = (typeof schoolExtraDataStore !== "undefined" && schoolExtraDataStore) ? Object.keys(schoolExtraDataStore).length : 0;
-  if (districtFlattenedStaffCache && !forceRefresh && _curEmisCnt === _districtStaffCacheEmisSchoolCount && _curExtraCnt === _districtStaffCacheExtraSchoolCount) {
+  let _curEbsProfCntV1176 = 0;
+  if (typeof schoolExtraDataStore !== "undefined" && schoolExtraDataStore) {
+    Object.values(schoolExtraDataStore).forEach(ext => {
+      if (ext && ext.ebs2026 && ext.ebs2026.staffProfiles) {
+        _curEbsProfCntV1176 += Object.keys(ext.ebs2026.staffProfiles).length;
+      }
+    });
+  }
+  if (districtFlattenedStaffCache && !forceRefresh && _curEmisCnt === _districtStaffCacheEmisSchoolCount && _curExtraCnt === _districtStaffCacheExtraSchoolCount && _curEbsProfCntV1176 === _districtStaffCacheEbsProfCountV1176) {
     return districtFlattenedStaffCache;
   }
   const emis = getEmisStaffData();
@@ -11890,6 +11899,7 @@ function getDistrictAllStaffList(forceRefresh) {
       const pracParts = [ebsProf.pracSslc1, ebsProf.pracHsc1, ebsProf.pracHsc2].filter(x => x && x !== "Not Applicable" && x !== "None");
       const practicalSubjects = pracParts.length > 0 ? pracParts.join(" | ") : "-";
       const desigCode = (typeof getEbsDesignationCodeNum === "function") ? getEbsDesignationCodeNum(desig, sch.level === "HSS") : "";
+      const hasEbsProfile = Boolean(ebsProf && Object.keys(ebsProf).length > 0 && (ebsProf.resPlace || ebsProf.dojService || ebsProf.dojPresPost || ebsProf.mobile || ebsProf.email || ebsProf.desig || ebsProf.name || ebsProf.updatedAt || ebsProf.classesHandling));
       const ebsComplete = Boolean(cleanMob.length === 10 && email && dob && resPlace);
 
       return {
@@ -11950,6 +11960,7 @@ function getDistrictAllStaffList(forceRefresh) {
         exemptionOtherSpec: exemptionOtherSpec || "",
         exemptionCertUrl: exemptionCertUrl || "",
         exemptionCertName: exemptionCertName || "",
+        hasEbsProfile: hasEbsProfile,
         ebsComplete: ebsComplete,
         examDuty: dutyHseWork || dutySslcWork || ov.examDuty || (isHm ? "Chief Superintendent" : ((desig.toUpperCase().includes("PG ") || desig.toUpperCase().includes("P.G")) ? "Hall Superintendent / AE" : "Hall Superintendent")),
         campDuty: dutyCampWork || ov.campDuty || (isHm ? "Camp Officer / CE" : ((desig.toUpperCase().includes("PG ") || desig.toUpperCase().includes("P.G")) ? "AE / Tabulator" : "Examiner")),
@@ -11993,6 +12004,7 @@ function getDistrictAllStaffList(forceRefresh) {
   districtFlattenedStaffCache = allStaff;
   _districtStaffCacheEmisSchoolCount = _curEmisCnt;
   _districtStaffCacheExtraSchoolCount = _curExtraCnt;
+  _districtStaffCacheEbsProfCountV1176 = _curEbsProfCntV1176;
   return allStaff;
 }
 function initAdminTeacherMasterFilters() {
@@ -12716,7 +12728,10 @@ function applyAdminStaffFiltersAndRender() {
   if (cfg.minStationYears === "1") minStationCutoff = "2025-10-23";
   else if (cfg.minStationYears === "2") minStationCutoff = "2024-10-23";
   else if (cfg.minStationYears === "3") minStationCutoff = "2023-10-23";
+  const _hasAnyEbsProfilesLoadedV1176 = allStaff.some(x => x && x.hasEbsProfile);
   adminStaffFilteredList = allStaff.filter(st => {
+    // v11.76: பணியாளர் முன்னுரிமைப் பட்டியல் தயாரித்தலில் EBS விவரங்கள் மட்டும் கணக்கில் கொள்ளப்படும்
+    if (isSeniorityMode && _hasAnyEbsProfilesLoadedV1176 && !st.hasEbsProfile) return false;
     if (selectedBlocks.length > 0 && !selectedBlocks.includes(st.block)) return false;
     if (selectedDesigs.length > 0 && !selectedDesigs.includes(st.desig)) return false;
     if (selectedSubjects.length > 0 && !selectedSubjects.includes(st.subject)) return false;
@@ -13530,6 +13545,12 @@ function formatAdminStaffFieldPlainText(st, fieldKey, overallRank) {
     case "dutyCampWork": return st.dutyCampWork || "-";
     case "dutyCampCentre": return st.dutyCampCentre || "-";
     case "childCentres": return st.childCentres || "None";
+    case "resPlace": {
+      const rp = (st.resPlace && st.resPlace !== "-") ? st.resPlace : "";
+      const rd = (st.resDistrict && st.resDistrict !== "-") ? st.resDistrict : "";
+      if (!rp && !rd) return totalFieldsInCol === 1 ? "-" : "";
+      return `<div style="font-size:0.92em; color:#0f294a; font-weight:800;">${lblPrefix}${rp || rd}${rp && rd && rp.toUpperCase() !== rd.toUpperCase() ? `<div style="font-size:0.82em; color:#64748b; font-weight:700;">${rd}</div>` : ""}</div>`;
+    }
     case "exemptionGround": return st.exemptionGround || "None";
     case "exemptionCert": return st.exemptionCertUrl ? "இணைக்கப்பட்டுள்ளது" : "இல்லை";
     case "ebsProfileStatus": return st.ebsComplete ? "100% பூர்த்தி" : "நிலுவை (Pending)";
