@@ -41958,27 +41958,81 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
   };
 
   // ============================================================================
-  // v11.71: ADMIN EBS FORM 3 DIRECT RAW DATA EXCEL-STYLE EDITOR + XLSX ROUND-TRIP
+  // v11.77: ADMIN EBS FORM 3 DIRECT RAW DATA EXCEL-STYLE EDITOR (ALL 53 FORM-3 FIELDS + XLSX ROUND-TRIP)
   // ============================================================================
   window._ebsF3RawRowsV1171 = [];
   window._ebsF3RawDirtyV1171 = {}; // key: "uNo|staffId" -> { uNo, staffId, changes: { field: val } }
   window._ebsF3RawPageV1171 = 1;
   window._ebsF3RawShowAllV1171 = false;
+  window._ebsF3RawColGrpV1177 = "ALL";
 
   const EBS_F3_RAW_FIELDS_V1171 = [
-    { key: "name", label: "ஆசிரியர் பெயர் (Name)", width: 155, xlsCol: "Name" },
-    { key: "desig", label: "பதவி (Designation)", width: 150, xlsCol: "Designation" },
-    { key: "nature", label: "நியமனத் தன்மை (Nature)", width: 135, xlsCol: "Nature", type: "select", opts: ["Regular (Govt.Salaried )", "Regular (Aided)", "Contract", "Management"] },
-    { key: "typeOfContract", label: "ஒப்பந்த வகை (Contract)", width: 135, xlsCol: "Contract_Type" },
-    { key: "subject", label: "முதன்மைப் பாடம் (Main Sub)", width: 130, xlsCol: "Main_Subject" },
-    { key: "sub10", label: "10th பாடம்", width: 120, xlsCol: "Class10_Sub" },
-    { key: "med10", label: "10th ஊடகம்", width: 85, xlsCol: "Class10_Med" },
-    { key: "sub12", label: "12th பாடம்", width: 135, xlsCol: "Class12_Sub" },
-    { key: "med12", label: "12th ஊடகம்", width: 85, xlsCol: "Class12_Med" },
-    { key: "prefCamp", label: "மதிப்பீட்டு முகாம் (2026-27)", width: 155, xlsCol: "Preferred_Camp" },
-    { key: "mobile", label: "அலைபேசி (Mobile)", width: 105, xlsCol: "Mobile" },
-    { key: "email", label: "மின்னஞ்சல் (Email)", width: 155, xlsCol: "Email" }
+    // Group 1: Basic, Contact & Residence (17)
+    { key: "prefix", grp: "BASIC", label: "பெயர் முன்னொட்டு", width: 85, xlsCol: "Prefix", type: "select", opts: ["திரு.", "திருமதி.", "செல்வி.", "முனைவர்."] },
+    { key: "name", grp: "BASIC", label: "ஆசிரியர் பெயர் (English)", width: 155, xlsCol: "Name" },
+    { key: "nameTa", grp: "BASIC", label: "ஆசிரியர் பெயர் (தமிழ்)", width: 155, xlsCol: "Name_Tamil" },
+    { key: "ifhrmsId", grp: "BASIC", label: "IFHRMS ID", width: 115, xlsCol: "IFHRMS_ID" },
+    { key: "gender", grp: "BASIC", label: "பாலினம்", width: 82, xlsCol: "Gender", type: "select", opts: ["Male", "Female", "Other"] },
+    { key: "dob", grp: "BASIC", label: "பிறந்த தேதி (DOB)", width: 105, xlsCol: "DOB" },
+    { key: "age", grp: "BASIC", label: "வயது", width: 62, xlsCol: "Age" },
+    { key: "dor", grp: "BASIC", label: "ஓய்வு தேதி (DOR)", width: 105, xlsCol: "DOR" },
+    { key: "desig", grp: "BASIC", label: "பதவி (Designation)", width: 150, xlsCol: "Designation" },
+    { key: "qualification", grp: "BASIC", label: "கல்வித் தகுதி", width: 130, xlsCol: "Qualification" },
+    { key: "subject", grp: "BASIC", label: "முதன்மைப் பாடம்", width: 130, xlsCol: "Main_Subject" },
+    { key: "mobile", grp: "BASIC", label: "அலைபேசி (Mobile)", width: 105, xlsCol: "Mobile" },
+    { key: "altMobile", grp: "BASIC", label: "மாற்று அலைபேசி", width: 105, xlsCol: "Alt_Mobile" },
+    { key: "email", grp: "BASIC", label: "மின்னஞ்சல் (Email)", width: 155, xlsCol: "Email" },
+    { key: "resPlace", grp: "BASIC", label: "வசிப்பிடம் (Res. Place)", width: 130, xlsCol: "Res_Place" },
+    { key: "resDistrict", grp: "BASIC", label: "சொந்த மாவட்டம்", width: 115, xlsCol: "Res_District" },
+    { key: "prefCamp", grp: "BASIC", label: "மதிப்பீட்டு முகாம் (2026-27)", width: 155, xlsCol: "Preferred_Camp" },
+
+    // Group 2: Appointment & Service (9)
+    { key: "nature", grp: "SERVICE", label: "நியமனத் தன்மை (Nature)", width: 145, xlsCol: "Nature", type: "select", opts: ["Regular (Govt.Salaried )", "Regular (Aided)", "Contract", "Management"] },
+    { key: "typeOfContract", grp: "SERVICE", label: "ஒப்பந்த வகை", width: 140, xlsCol: "Contract_Type" },
+    { key: "modeFirstApp", grp: "SERVICE", label: "முதல் நியமன முறை", width: 120, xlsCol: "Mode_First_App" },
+    { key: "dojService", grp: "SERVICE", label: "பணியில் சேர்ந்த நாள்", width: 110, xlsCol: "DOJ_Service" },
+    { key: "firstJoinPost", grp: "SERVICE", label: "முதல் நியமனப் பதவி", width: 135, xlsCol: "First_Join_Post" },
+    { key: "modePresPost", grp: "SERVICE", label: "தற்போதைய பதவி முறை", width: 130, xlsCol: "Mode_Pres_Post" },
+    { key: "dojPresPost", grp: "SERVICE", label: "தற்போதைய பதவி நாள்", width: 110, xlsCol: "DOJ_Pres_Post" },
+    { key: "dojSchool", grp: "SERVICE", label: "பள்ளியில் சேர்ந்த நாள்", width: 110, xlsCol: "DOJ_School" },
+    { key: "unitTransferDate", grp: "SERVICE", label: "அலகு மாறுதல் தேதி", width: 110, xlsCol: "Unit_Transfer_Date" },
+
+    // Group 3: Classes Handling 6th to 12th (14)
+    { key: "sub6", grp: "CLASSES", label: "6th பாடம்", width: 110, xlsCol: "Class6_Sub" },
+    { key: "med6", grp: "CLASSES", label: "6th ஊடகம்", width: 78, xlsCol: "Class6_Med" },
+    { key: "sub7", grp: "CLASSES", label: "7th பாடம்", width: 110, xlsCol: "Class7_Sub" },
+    { key: "med7", grp: "CLASSES", label: "7th ஊடகம்", width: 78, xlsCol: "Class7_Med" },
+    { key: "sub8", grp: "CLASSES", label: "8th பாடம்", width: 110, xlsCol: "Class8_Sub" },
+    { key: "med8", grp: "CLASSES", label: "8th ஊடகம்", width: 78, xlsCol: "Class8_Med" },
+    { key: "sub9", grp: "CLASSES", label: "9th பாடம்", width: 110, xlsCol: "Class9_Sub" },
+    { key: "med9", grp: "CLASSES", label: "9th ஊடகம்", width: 78, xlsCol: "Class9_Med" },
+    { key: "sub10", grp: "CLASSES", label: "10th பாடம்", width: 120, xlsCol: "Class10_Sub" },
+    { key: "med10", grp: "CLASSES", label: "10th ஊடகம்", width: 82, xlsCol: "Class10_Med" },
+    { key: "sub11", grp: "CLASSES", label: "11th பாடம்", width: 125, xlsCol: "Class11_Sub" },
+    { key: "med11", grp: "CLASSES", label: "11th ஊடகம்", width: 82, xlsCol: "Class11_Med" },
+    { key: "sub12", grp: "CLASSES", label: "12th பாடம்", width: 135, xlsCol: "Class12_Sub" },
+    { key: "med12", grp: "CLASSES", label: "12th ஊடகம்", width: 82, xlsCol: "Class12_Med" },
+
+    // Group 4: Practicals, Exam Duties & Exemptions (13)
+    { key: "pracSslc1", grp: "DUTY", label: "SSLC செய்முறை", width: 115, xlsCol: "Prac_SSLC" },
+    { key: "pracHsc1", grp: "DUTY", label: "HSC +1 செய்முறை", width: 115, xlsCol: "Prac_HSC1" },
+    { key: "pracHsc2", grp: "DUTY", label: "HSC +2 செய்முறை", width: 115, xlsCol: "Prac_HSC2" },
+    { key: "dutySslcWork", grp: "DUTY", label: "SSLC தேர்வுப் பணி", width: 125, xlsCol: "Duty_SSLC_Work" },
+    { key: "dutySslcCentre", grp: "DUTY", label: "SSLC தேர்வு மையம்", width: 130, xlsCol: "Duty_SSLC_Centre" },
+    { key: "dutyHseWork", grp: "DUTY", label: "HSE தேர்வுப் பணி", width: 125, xlsCol: "Duty_HSE_Work" },
+    { key: "dutyHseCentre", grp: "DUTY", label: "HSE தேர்வு மையம்", width: 130, xlsCol: "Duty_HSE_Centre" },
+    { key: "dutyCampWork", grp: "DUTY", label: "மதிப்பீட்டு முகாம் பணி", width: 125, xlsCol: "Duty_Camp_Work" },
+    { key: "dutyCampCentre", grp: "DUTY", label: "மதிப்பீட்டு முகாம் மையம்", width: 130, xlsCol: "Duty_Camp_Centre" },
+    { key: "childCentre1", grp: "DUTY", label: "குழந்தை மையம் (10th)", width: 125, xlsCol: "Child_Centre_10th" },
+    { key: "childCentre2", grp: "DUTY", label: "குழந்தை மையம் (+2)", width: 125, xlsCol: "Child_Centre_12th" },
+    { key: "exemptionGround", grp: "DUTY", label: "விலக்குக் காரணம்", width: 135, xlsCol: "Exemption_Ground" },
+    { key: "exemptionOtherSpec", grp: "DUTY", label: "விலக்கு விளக்கம்", width: 140, xlsCol: "Exemption_Spec" }
   ];
+
+  function getVisibleEbsF3RawFieldsV1177() {
+    const g = window._ebsF3RawColGrpV1177 || "ALL";
+    return g === "ALL" ? EBS_F3_RAW_FIELDS_V1171 : EBS_F3_RAW_FIELDS_V1171.filter(f => f.grp === g);
+  }
 
   function buildEbsF3RawRowsV1171() {
     const schools = (typeof getEbs282MasterSchools === "function") ? getEbs282MasterSchools() : (typeof masterSchools !== "undefined" ? masterSchools : []);
@@ -41991,8 +42045,8 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
         if (!st) return;
         const sid = String(st.staffId || st.id || "").trim();
         if (!sid) return;
-        const c10 = (st.classesHandling && st.classesHandling["10"]) ? st.classesHandling["10"] : {};
-        const c12 = (st.classesHandling && st.classesHandling["12"]) ? st.classesHandling["12"] : {};
+        const ch = st.classesHandling || {};
+        const c = (n) => (ch[n] && typeof ch[n] === "object") ? ch[n] : {};
         rows.push({
           rowKey: `${uNo}|${sid}`,
           uNo,
@@ -42001,18 +42055,52 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
           mgmt1: String(sch.mgmt1 || "").trim().toUpperCase(),
           staffId: sid,
           isTeaching: !!st.isTeaching,
+          prefix: String(st.prefix || "").trim(),
           name: String(st.name || st.nameEn || "").trim(),
+          nameTa: String(st.nameTa || "").trim(),
+          ifhrmsId: String(st.ifhrmsId || "").trim(),
+          gender: String(st.gender || "").trim(),
+          dob: String(st.dob || "").trim(),
+          age: String(st.age || "").trim(),
+          dor: String(st.dor || "").trim(),
           desig: String(st.desig || "").trim(),
+          qualification: String(st.qualification || "").trim(),
+          subject: String(st.subject || "").trim(),
+          mobile: String(st.mobile || "").trim(),
+          altMobile: String(st.altMobile || "").trim(),
+          email: String(st.email || "").trim(),
+          resPlace: String(st.resPlace || "").trim(),
+          resDistrict: String(st.resDistrict || "").trim(),
+          prefCamp: String(st.prefCamp || "").trim(),
           nature: String(st.nature || "").trim(),
           typeOfContract: String(st.typeOfContract || "").trim(),
-          subject: String(st.subject || "").trim(),
-          sub10: String(c10.sub || "").trim(),
-          med10: String(c10.med || "").trim(),
-          sub12: String(c12.sub || "").trim(),
-          med12: String(c12.med || "").trim(),
-          prefCamp: String(st.prefCamp || "").trim(),
-          mobile: String(st.mobile || "").trim(),
-          email: String(st.email || "").trim()
+          modeFirstApp: String(st.modeFirstApp || "").trim(),
+          dojService: String(st.dojService || "").trim(),
+          firstJoinPost: String(st.firstJoinPost || "").trim(),
+          modePresPost: String(st.modePresPost || "").trim(),
+          dojPresPost: String(st.dojPresPost || "").trim(),
+          dojSchool: String(st.dojSchool || "").trim(),
+          unitTransferDate: String(st.unitTransferDate || "").trim(),
+          sub6: String(c("6").sub || "").trim(), med6: String(c("6").med || "").trim(),
+          sub7: String(c("7").sub || "").trim(), med7: String(c("7").med || "").trim(),
+          sub8: String(c("8").sub || "").trim(), med8: String(c("8").med || "").trim(),
+          sub9: String(c("9").sub || "").trim(), med9: String(c("9").med || "").trim(),
+          sub10: String(c("10").sub || "").trim(), med10: String(c("10").med || "").trim(),
+          sub11: String(c("11").sub || "").trim(), med11: String(c("11").med || "").trim(),
+          sub12: String(c("12").sub || "").trim(), med12: String(c("12").med || "").trim(),
+          pracSslc1: String(st.pracSslc1 || "").trim(),
+          pracHsc1: String(st.pracHsc1 || "").trim(),
+          pracHsc2: String(st.pracHsc2 || "").trim(),
+          dutySslcWork: String(st.dutySslcWork || "").trim(),
+          dutySslcCentre: String(st.dutySslcCentre || "").trim(),
+          dutyHseWork: String(st.dutyHseWork || "").trim(),
+          dutyHseCentre: String(st.dutyHseCentre || "").trim(),
+          dutyCampWork: String(st.dutyCampWork || "").trim(),
+          dutyCampCentre: String(st.dutyCampCentre || "").trim(),
+          childCentre1: String(st.childCentre1 || "").trim(),
+          childCentre2: String(st.childCentre2 || "").trim(),
+          exemptionGround: String(st.exemptionGround || "").trim(),
+          exemptionOtherSpec: String(st.exemptionOtherSpec || "").trim()
         });
       });
     });
@@ -42038,18 +42126,30 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       if (clsFlt === "C10" && !r.sub10) return false;
       if (clsFlt === "DIRTY" && !dirty[r.rowKey]) return false;
       if (q) {
-        const hay = `${r.uNo} ${r.schoolName} ${r.block} ${r.staffId} ${r.name} ${r.desig} ${r.subject} ${r.sub10} ${r.sub12} ${r.prefCamp} ${r.mobile}`.toUpperCase();
+        const hay = `${r.uNo} ${r.schoolName} ${r.block} ${r.staffId} ${r.ifhrmsId} ${r.name} ${r.nameTa} ${r.desig} ${r.subject} ${r.sub10} ${r.sub12} ${r.resPlace} ${r.prefCamp} ${r.mobile}`.toUpperCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
   }
 
+  window.switchEbsF3RawColGrpV1177 = function(grpKey) {
+    window._ebsF3RawColGrpV1177 = grpKey || "ALL";
+    document.querySelectorAll(".ebsf3-colgrp-tab-v1177").forEach(btn => {
+      const active = btn.getAttribute("data-grp") === window._ebsF3RawColGrpV1177;
+      btn.style.background = active ? "#b45309" : "#fff";
+      btn.style.color = active ? "#fff" : "#334155";
+      btn.style.borderColor = active ? "#b45309" : "#cbd5e1";
+    });
+    window.renderAdminEbsF3RawGridV1171();
+  };
+
   window.openAdminEbsForm3RawEditorModalV1171 = function() {
     window._ebsF3RawRowsV1171 = buildEbsF3RawRowsV1171();
     window._ebsF3RawDirtyV1171 = {};
     window._ebsF3RawPageV1171 = 1;
     window._ebsF3RawShowAllV1171 = false;
+    window._ebsF3RawColGrpV1177 = "ALL";
 
     const schools = (typeof getEbs282MasterSchools === "function") ? getEbs282MasterSchools() : [];
     const blocks = Array.from(new Set(schools.map(s => s && s.block).filter(Boolean))).sort();
@@ -42064,42 +42164,51 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     }
 
     modal.innerHTML = `
-      <div style="background:#f8fafc; width:100%; max-width:1420px; border-radius:14px; overflow:hidden; box-shadow:0 20px 55px rgba(0,0,0,0.45); margin:6px auto;">
+      <div style="background:#f8fafc; width:100%; max-width:1460px; border-radius:14px; overflow:hidden; box-shadow:0 20px 55px rgba(0,0,0,0.45); margin:6px auto;">
         <div style="background:linear-gradient(135deg,#78350f,#b45309); color:#fff; padding:11px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div>
-            <div style="font-size:1.02rem; font-weight:900;">📝 EBS படிவம் 3 — நிர்வாகி நேரடி Raw Data Excel திருத்தி (Direct Spreadsheet Editor)</div>
-            <div style="font-size:0.74rem; color:#fef3c7; font-weight:700;">பள்ளிகள் பதிவு செய்த Form 3 விவரங்களை நேரடியாகக் கட்டங்களில் திருத்தலாம் அல்லது Excel (.xlsx) பதிவிறக்கித் திருத்தி மீண்டும் பதிவேற்றி D1-இல் சேமிக்கலாம்.</div>
+            <div style="font-size:1.02rem; font-weight:900;">📝 EBS படிவம் 3 — நிர்வாகி நேரடி Raw Data Excel திருத்தி (அனைத்து ${EBS_F3_RAW_FIELDS_V1171.length} புலங்கள்)</div>
+            <div style="font-size:0.74rem; color:#fef3c7; font-weight:700;">பள்ளி முகப்பு EBS படிவம் 3-இன் அனைத்து ${EBS_F3_RAW_FIELDS_V1171.length} புலங்களையும் நேரடியாகக் கட்டங்களில் திருத்தலாம் அல்லது Excel (.xlsx) பதிவிறக்கித் திருத்தி மீண்டும் பதிவேற்றி D1-இல் சேமிக்கலாம்.</div>
           </div>
           <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('admEbsF3RawEditorModalV1171').style.display='none'" style="font-weight:900;">✖ மூடு</button>
         </div>
 
+        <div style="padding:8px 16px; background:#fffbeb; border-bottom:1px solid #fde68a; display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+          <span style="font-size:0.74rem; font-weight:900; color:#78350f;">புலப் பிரிவுகள்:</span>
+          <button type="button" class="btn btn-sm ebsf3-colgrp-tab-v1177" data-grp="ALL" onclick="window.switchEbsF3RawColGrpV1177('ALL')" style="font-size:0.73rem; font-weight:900; background:#b45309; color:#fff; padding:3px 9px;">📋 அனைத்தும் (${EBS_F3_RAW_FIELDS_V1171.length})</button>
+          <button type="button" class="btn btn-sm btn-outline ebsf3-colgrp-tab-v1177" data-grp="BASIC" onclick="window.switchEbsF3RawColGrpV1177('BASIC')" style="font-size:0.73rem; font-weight:800; padding:3px 9px;">👤 அடிப்படை &amp; வசிப்பிடம் (17)</button>
+          <button type="button" class="btn btn-sm btn-outline ebsf3-colgrp-tab-v1177" data-grp="SERVICE" onclick="window.switchEbsF3RawColGrpV1177('SERVICE')" style="font-size:0.73rem; font-weight:800; padding:3px 9px;">📅 நியமனம் &amp; பணி (9)</button>
+          <button type="button" class="btn btn-sm btn-outline ebsf3-colgrp-tab-v1177" data-grp="CLASSES" onclick="window.switchEbsF3RawColGrpV1177('CLASSES')" style="font-size:0.73rem; font-weight:800; padding:3px 9px;">📚 வகுப்புகள் 6–12 (14)</button>
+          <button type="button" class="btn btn-sm btn-outline ebsf3-colgrp-tab-v1177" data-grp="DUTY" onclick="window.switchEbsF3RawColGrpV1177('DUTY')" style="font-size:0.73rem; font-weight:800; padding:3px 9px;">🎯 செய்முறை, தேர்வுப் பணி &amp; விலக்கு (13)</button>
+        </div>
+
         <div style="padding:10px 16px; background:#fff; border-bottom:1px solid #cbd5e1; display:flex; flex-wrap:wrap; gap:6px; align-items:center; justify-content:space-between;">
           <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-            <select id="ebsF3RawSchoolSelV1171" class="form-control" style="max-width:220px; font-size:0.76rem; font-weight:800;" onchange="window._ebsF3RawPageV1171=1; window.renderAdminEbsF3RawGridV1171()">
+            <select id="ebsF3RawSchoolSelV1171" class="form-control" style="max-width:215px; font-size:0.76rem; font-weight:800;" onchange="window._ebsF3RawPageV1171=1; window.renderAdminEbsF3RawGridV1171()">
               <option value="ALL">🏫 அனைத்துப் பள்ளிகள் (${schools.length})</option>
               ${schools.map(s => `<option value="${esc(s.uNo)}">${esc(s.uNo)} — ${esc(s.nameEn || s.nameTa || "")}</option>`).join("")}
             </select>
-            <select id="ebsF3RawBlockSelV1171" class="form-control" style="max-width:140px; font-size:0.76rem; font-weight:800;" onchange="window._ebsF3RawPageV1171=1; window.renderAdminEbsF3RawGridV1171()">
+            <select id="ebsF3RawBlockSelV1171" class="form-control" style="max-width:135px; font-size:0.76rem; font-weight:800;" onchange="window._ebsF3RawPageV1171=1; window.renderAdminEbsF3RawGridV1171()">
               <option value="ALL">அனைத்து ஒன்றியம்</option>
               ${blocks.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("")}
             </select>
-            <select id="ebsF3RawMgmtSelV1171" class="form-control" style="max-width:125px; font-size:0.76rem; font-weight:800;" onchange="window._ebsF3RawPageV1171=1; window.renderAdminEbsF3RawGridV1171()">
+            <select id="ebsF3RawMgmtSelV1171" class="form-control" style="max-width:120px; font-size:0.76rem; font-weight:800;" onchange="window._ebsF3RawPageV1171=1; window.renderAdminEbsF3RawGridV1171()">
               <option value="ALL">அனைத்து நிர்வாகம்</option>
               <option value="GOVT">அரசு (1G)</option>
               <option value="AIDED">உதவிபெறும் (2A)</option>
               <option value="MATRIC">மெட்ரிக் (3P)</option>
             </select>
-            <select id="ebsF3RawClsSelV1171" class="form-control" style="max-width:155px; font-size:0.76rem; font-weight:800;" onchange="window._ebsF3RawPageV1171=1; window.renderAdminEbsF3RawGridV1171()">
+            <select id="ebsF3RawClsSelV1171" class="form-control" style="max-width:150px; font-size:0.76rem; font-weight:800;" onchange="window._ebsF3RawPageV1171=1; window.renderAdminEbsF3RawGridV1171()">
               <option value="TEACH">ஆசிரியர்கள் மட்டும்</option>
               <option value="C12">12th கற்பிப்போர் மட்டும்</option>
               <option value="C10">10th கற்பிப்போர் மட்டும்</option>
               <option value="ALL">அனைத்துப் பணியாளர்கள்</option>
               <option value="DIRTY">✏️ திருத்தப்பட்டவை மட்டும்</option>
             </select>
-            <input type="text" id="ebsF3RawSearchV1171" class="form-control" placeholder="🔍 பெயர் / EMIS / பாடம்..." style="width:170px; font-size:0.76rem; font-weight:700;" oninput="window._ebsF3RawPageV1171=1; window.renderAdminEbsF3RawGridV1171()">
+            <input type="text" id="ebsF3RawSearchV1171" class="form-control" placeholder="🔍 பெயர் / EMIS / IFHRMS / பாடம்..." style="width:185px; font-size:0.76rem; font-weight:700;" oninput="window._ebsF3RawPageV1171=1; window.renderAdminEbsF3RawGridV1171()">
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="window.exportAdminEbsF3RawExcelV1171()" style="background:#0369a1; border-color:#0369a1; font-weight:900;">📥 Excel பதிவிறக்கம்</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.exportAdminEbsF3RawExcelV1171()" style="background:#0369a1; border-color:#0369a1; font-weight:900;">📥 Excel பதிவிறக்கம் (53 புலங்கள்)</button>
             <label class="btn btn-primary btn-sm" style="background:#6d28d9; border-color:#6d28d9; font-weight:900; margin:0; cursor:pointer;">
               📤 Excel பதிவேற்றம்
               <input type="file" id="ebsF3RawImportInpV1171" accept=".xlsx,.xls" style="display:none;" onchange="window.importAdminEbsF3RawExcelV1171(this)">
@@ -42112,15 +42221,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
           <div id="ebsF3RawStatusBarV1171" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px; font-size:0.76rem; font-weight:800; color:#334155;"></div>
           <div style="max-height:500px; overflow:auto; border:1px solid #94a3b8; border-radius:6px; background:#fff;">
             <table style="border-collapse:collapse; width:max-content; min-width:100%; font-size:0.74rem;">
-              <thead>
-                <tr style="background:#0f294a; color:#fff; position:sticky; top:0; z-index:3;">
-                  <th style="border:1px solid #334155; padding:5px 6px; text-align:center; width:40px;">#</th>
-                  <th style="border:1px solid #334155; padding:5px 6px; width:54px;">U.No</th>
-                  <th style="border:1px solid #334155; padding:5px 6px; width:155px;">பள்ளி (School)</th>
-                  <th style="border:1px solid #334155; padding:5px 6px; width:100px;">EMIS ID</th>
-                  ${EBS_F3_RAW_FIELDS_V1171.map(f => `<th style="border:1px solid #334155; padding:5px 6px; min-width:${f.width}px;">${f.label}</th>`).join("")}
-                </tr>
-              </thead>
+              <thead id="ebsF3RawTheadV1177"></thead>
               <tbody id="ebsF3RawTbodyV1171"></tbody>
             </table>
           </div>
@@ -42132,10 +42233,24 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
   };
 
   window.renderAdminEbsF3RawGridV1171 = function() {
+    const thead = document.getElementById("ebsF3RawTheadV1177");
     const tbody = document.getElementById("ebsF3RawTbodyV1171");
     const bar = document.getElementById("ebsF3RawStatusBarV1171");
     const saveBtn = document.getElementById("ebsF3RawSaveBtnV1171");
     if (!tbody) return;
+
+    const visFields = getVisibleEbsF3RawFieldsV1177();
+    if (thead) {
+      thead.innerHTML = `
+        <tr style="background:#0f294a; color:#fff; position:sticky; top:0; z-index:4;">
+          <th style="border:1px solid #334155; padding:5px 6px; text-align:center; width:40px; position:sticky; left:0; z-index:5; background:#0f294a;">#</th>
+          <th style="border:1px solid #334155; padding:5px 6px; width:54px; position:sticky; left:40px; z-index:5; background:#0f294a;">U.No</th>
+          <th style="border:1px solid #334155; padding:5px 6px; width:145px; position:sticky; left:94px; z-index:5; background:#0f294a;">பள்ளி (School)</th>
+          <th style="border:1px solid #334155; padding:5px 6px; width:96px; position:sticky; left:239px; z-index:5; background:#0f294a;">EMIS ID</th>
+          ${visFields.map(f => `<th style="border:1px solid #334155; padding:5px 6px; min-width:${f.width}px; white-space:nowrap;">${f.label}</th>`).join("")}
+        </tr>
+      `;
+    }
 
     const filtered = getFilteredEbsF3RawRowsV1171();
     const dirty = window._ebsF3RawDirtyV1171 || {};
@@ -42156,7 +42271,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
 
     if (bar) {
       bar.innerHTML = `
-        <div>காட்டப்படுபவை: <strong>${slice.length}</strong> / மொத்தம் <strong>${filtered.length}</strong> வரிசைகள் &bull; ✏️ திருத்தப்பட்டவை: <strong style="color:#15803d;">${dirtyKeys.length} வரிசைகள் (${dirtySchools.size} பள்ளிகள்)</strong></div>
+        <div>காட்டப்படுபவை: <strong>${slice.length}</strong> / மொத்தம் <strong>${filtered.length}</strong> வரிசைகள் (${visFields.length} புலங்கள்) &bull; ✏️ திருத்தப்பட்டவை: <strong style="color:#15803d;">${dirtyKeys.length} வரிசைகள் (${dirtySchools.size} பள்ளிகள்)</strong></div>
         <div style="display:flex; gap:6px; align-items:center;">
           ${!window._ebsF3RawShowAllV1171 && totalPages > 1 ? `
             <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px; font-size:0.72rem;" ${window._ebsF3RawPageV1171 <= 1 ? "disabled" : ""} onclick="window._ebsF3RawPageV1171--; window.renderAdminEbsF3RawGridV1171()">◀ முந்தைய</button>
@@ -42171,10 +42286,11 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     tbody.innerHTML = slice.length ? slice.map((r, i) => {
       const dRec = dirty[r.rowKey];
       const isDirty = !!dRec;
-      const cells = EBS_F3_RAW_FIELDS_V1171.map(f => {
+      const rowBg = isDirty ? "#f0fdf4" : (i % 2 ? "#f8fafc" : "#fff");
+      const cells = visFields.map(f => {
         const curVal = (dRec && Object.prototype.hasOwnProperty.call(dRec.changes, f.key)) ? dRec.changes[f.key] : r[f.key];
         const cellEdited = !!(dRec && Object.prototype.hasOwnProperty.call(dRec.changes, f.key));
-        const bg = cellEdited ? "#dcfce7" : "#fff";
+        const bg = cellEdited ? "#dcfce7" : rowBg;
         if (f.type === "select") {
           const opts = f.opts.includes(curVal) ? f.opts : (curVal ? [curVal, ...f.opts] : ["", ...f.opts]);
           return `<td style="border:1px solid #cbd5e1; padding:1px; background:${bg};">
@@ -42188,14 +42304,14 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
         </td>`;
       }).join("");
 
-      return `<tr style="background:${isDirty ? "#f0fdf4" : (i % 2 ? "#f8fafc" : "#fff")};">
-        <td style="border:1px solid #cbd5e1; padding:3px 5px; text-align:center; font-weight:800; color:#64748b;">${startIdx + i + 1}</td>
-        <td style="border:1px solid #cbd5e1; padding:3px 5px; font-weight:900; color:#4c1d95;">${esc(r.uNo)}</td>
-        <td style="border:1px solid #cbd5e1; padding:3px 5px; font-weight:700; max-width:165px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${esc(r.schoolName)}">${esc(r.schoolName)}</td>
-        <td style="border:1px solid #cbd5e1; padding:3px 5px; font-family:monospace; font-weight:800;">${esc(r.staffId)}</td>
+      return `<tr style="background:${rowBg};">
+        <td style="border:1px solid #cbd5e1; padding:3px 5px; text-align:center; font-weight:800; color:#64748b; position:sticky; left:0; z-index:2; background:${rowBg};">${startIdx + i + 1}</td>
+        <td style="border:1px solid #cbd5e1; padding:3px 5px; font-weight:900; color:#4c1d95; position:sticky; left:40px; z-index:2; background:${rowBg};">${esc(r.uNo)}</td>
+        <td style="border:1px solid #cbd5e1; padding:3px 5px; font-weight:700; max-width:145px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; position:sticky; left:94px; z-index:2; background:${rowBg};" title="${esc(r.schoolName)}">${esc(r.schoolName)}</td>
+        <td style="border:1px solid #cbd5e1; padding:3px 5px; font-family:monospace; font-weight:800; position:sticky; left:239px; z-index:2; background:${rowBg};">${esc(r.staffId)}</td>
         ${cells}
       </tr>`;
-    }).join("") : `<tr><td colspan="${EBS_F3_RAW_FIELDS_V1171.length + 4}" style="text-align:center; padding:18px; color:#64748b; font-weight:800;">பொருந்தும் தரவுகள் ஏதும் இல்லை</td></tr>`;
+    }).join("") : `<tr><td colspan="${visFields.length + 4}" style="text-align:center; padding:18px; color:#64748b; font-weight:800;">பொருந்தும் தரவுகள் ஏதும் இல்லை</td></tr>`;
   };
 
   window.onEditEbsF3RawCellV1171 = function(rowKey, fieldKey, newVal) {
@@ -42240,8 +42356,8 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     });
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(out), "EBS_Form3_RawData");
-    XLSX.writeFile(wb, "EBS_FORM3_RAW_DATA_EDITABLE.xlsx");
-    if (typeof showToast === "function") showToast(`✅ ${out.length} வரிசைகள் Excel (.xlsx) கோப்பாகப் பதிவிறக்கப்பட்டன!`, "#15803d");
+    XLSX.writeFile(wb, "EBS_FORM3_ALL_53_FIELDS_EDITABLE.xlsx");
+    if (typeof showToast === "function") showToast(`✅ ${out.length} வரிசைகள் (அனைத்து ${EBS_F3_RAW_FIELDS_V1171.length} புலங்கள்) Excel (.xlsx) பதிவிறக்கப்பட்டன!`, "#15803d");
   };
 
   window.importAdminEbsF3RawExcelV1171 = function(inputEl) {
@@ -42305,6 +42421,17 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
 
     const touchedSchools = new Set();
     const staffOverrides = (typeof safeGetStorage === "function" ? safeGetStorage("CEOSVG_STAFF_OVERRIDES", {}) : {}) || {};
+    const DIRECT_KEYS = [
+      "prefix", "name", "nameTa", "ifhrmsId", "gender", "dob", "age", "dor",
+      "desig", "qualification", "subject", "mobile", "altMobile", "email",
+      "resPlace", "resDistrict", "prefCamp", "nature", "typeOfContract",
+      "modeFirstApp", "dojService", "firstJoinPost", "modePresPost",
+      "dojPresPost", "dojSchool", "unitTransferDate",
+      "pracSslc1", "pracHsc1", "pracHsc2",
+      "dutySslcWork", "dutySslcCentre", "dutyHseWork", "dutyHseCentre",
+      "dutyCampWork", "dutyCampCentre", "childCentre1", "childCentre2",
+      "exemptionGround", "exemptionOtherSpec"
+    ];
 
     entries.forEach(ent => {
       const { uNo, staffId, changes } = ent;
@@ -42316,23 +42443,25 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       const existingProf = extra.ebs2026.staffProfiles[staffId] || {};
       const rowOrig = (window._ebsF3RawRowsV1171 || []).find(r => r.uNo === uNo && r.staffId === staffId) || {};
       const ch = Object.assign({}, existingProf.classesHandling || {});
-      if ("sub10" in changes || "med10" in changes) {
-        ch["10"] = Object.assign({}, ch["10"] || { sub: rowOrig.sub10 || "", med: rowOrig.med10 || "" });
-        if ("sub10" in changes) ch["10"].sub = changes.sub10;
-        if ("med10" in changes) ch["10"].med = changes.med10;
-      }
-      if ("sub12" in changes || "med12" in changes) {
-        ch["12"] = Object.assign({}, ch["12"] || { sub: rowOrig.sub12 || "", med: rowOrig.med12 || "" });
-        if ("sub12" in changes) ch["12"].sub = changes.sub12;
-        if ("med12" in changes) ch["12"].med = changes.med12;
-      }
+      ["6", "7", "8", "9", "10", "11", "12"].forEach(cls => {
+        const sk = "sub" + cls, mk = "med" + cls;
+        if (sk in changes || mk in changes) {
+          ch[cls] = Object.assign({}, ch[cls] || { sub: rowOrig[sk] || "", med: rowOrig[mk] || "" });
+          if (sk in changes) ch[cls].sub = changes[sk];
+          if (mk in changes) ch[cls].med = changes[mk];
+        }
+      });
 
       const directUpdates = {};
-      ["name", "desig", "nature", "typeOfContract", "subject", "prefCamp", "mobile", "email"].forEach(k => {
-        if (k in changes) directUpdates[k] = changes[k];
-      });
+      DIRECT_KEYS.forEach(k => { if (k in changes) directUpdates[k] = changes[k]; });
       if ("desig" in directUpdates && typeof normalizeCanonicalStaffDesignation === "function") {
         directUpdates.desig = normalizeCanonicalStaffDesignation(directUpdates.desig);
+      }
+      if ("exemptionGround" in directUpdates || "exemptionOtherSpec" in directUpdates) {
+        directUpdates.userSavedExemptionV44 = true;
+      }
+      if ("dutySslcWork" in directUpdates || "dutySslcCentre" in directUpdates) {
+        directUpdates.userSavedSslcDutyV46 = true;
       }
 
       extra.ebs2026.staffProfiles[staffId] = Object.assign({}, existingProf, directUpdates, {
@@ -42384,7 +42513,6 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       showToast(`✅ ${entries.length} ஆசிரியர்களின் EBS படிவம் 3 Raw Data திருத்தங்கள் (${syncedOk}/${touchedSchools.size} பள்ளிகள்) D1-இல் சேமிக்கப்பட்டன!`, "#15803d");
     }
   };
-
 
   // ============================================================================
   // v11.74: ADMIN 12TH PG TEACHER EXCLUDE / RESTORE MANAGER (1-CLICK + SEARCH)
