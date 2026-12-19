@@ -41958,77 +41958,76 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
   };
 
   // ============================================================================
-  // v11.78: ADMIN EBS FORM 1–4 UNIFIED DIRECT INLINE & EXCEL RAW DATA EDITOR
+  // v11.79: FULL-SCREEN ADMIN EBS (F1–F4) & 10th/12th MARKS RAW DATA EDITOR/VIEWER
   // ============================================================================
-  window._ebsRawActiveFormV1178 = "F3"; // "F1" | "F2" | "F3" | "F4"
-  window._ebsRawRowsByFormV1178 = { F1: [], F2: [], F3: [], F4: [] };
+  window._ebsRawActiveFormV1178 = "F3"; // "F1" | "F2" | "F3" | "F4" | "M10" | "M12"
+  window._ebsRawRowsByFormV1178 = { F1: [], F2: [], F3: [], F4: [], M10: [], M12: [] };
   window._ebsRawDirtyByFormV1178 = { F1: {}, F2: {}, F3: {}, F4: {} };
   window._ebsRawPageV1178 = 1;
   window._ebsRawShowAllV1178 = false;
   window._ebsRawColGrpV1178 = "ALL";
+  window._ebsRawColFiltersV1179 = {};
+  window._ebsRawSortColV1179 = "";
+  window._ebsRawSortDirV1179 = 1;
+  window._ebsRawMarksTermV1179 = "";
 
   const EBS_F1_RAW_FIELDS_V1178 = [
-    // Group: INFO (11)
-    { key: "pincode", grp: "INFO", label: "அஞ்சல் குறியீடு (Pincode)", width: 95, xlsCol: "Pincode" },
-    { key: "hmName", grp: "INFO", label: "தலைமையாசிரியர் பெயர் (HM)", width: 155, xlsCol: "HM_Name" },
-    { key: "hmMobile", grp: "INFO", label: "HM அலைபேசி", width: 110, xlsCol: "HM_Mobile" },
-    { key: "ahmName", grp: "INFO", label: "உதவித் தலைமையாசிரியர் (AHM)", width: 155, xlsCol: "AHM_Name" },
-    { key: "ahmMobile", grp: "INFO", label: "AHM அலைபேசி", width: 110, xlsCol: "AHM_Mobile" },
-    { key: "gmail", grp: "INFO", label: "பள்ளி Gmail", width: 165, xlsCol: "School_Gmail" },
-    { key: "email2", grp: "INFO", label: "மாற்று Email", width: 155, xlsCol: "Alt_Email" },
-    { key: "landline", grp: "INFO", label: "தொலைபேசி (Landline)", width: 115, xlsCol: "Landline" },
-    { key: "totalClassrooms", grp: "INFO", label: "மொத்த வகுப்பறைகள்", width: 95, xlsCol: "Total_Classrooms", num: true },
-    { key: "eligibleExamRooms", grp: "INFO", label: "தேர்வுக்குரிய அறைகள்", width: 95, xlsCol: "Eligible_Exam_Rooms", num: true },
-    { key: "benchDeskPairs", grp: "INFO", label: "மேசை-நாற்காலி இணைகள்", width: 95, xlsCol: "Bench_Desk_Pairs", num: true },
-    // Group: TEACH (22)
-    { key: "tr_hm", grp: "TEACH", label: "Reg: HM", width: 72, xlsCol: "TeachReg_HM", num: true },
-    { key: "tr_pg", grp: "TEACH", label: "Reg: PG", width: 72, xlsCol: "TeachReg_PG", num: true },
-    { key: "tr_comp", grp: "TEACH", label: "Reg: Comp", width: 76, xlsCol: "TeachReg_Comp", num: true },
-    { key: "tr_phd1", grp: "TEACH", label: "Reg: PD-I", width: 76, xlsCol: "TeachReg_PD1", num: true },
-    { key: "tr_voc_hss", grp: "TEACH", label: "Reg: Voc(HSS)", width: 85, xlsCol: "TeachReg_VocHSS", num: true },
-    { key: "tr_bt", grp: "TEACH", label: "Reg: BT", width: 72, xlsCol: "TeachReg_BT", num: true },
-    { key: "tr_phd2", grp: "TEACH", label: "Reg: PD-II", width: 76, xlsCol: "TeachReg_PD2", num: true },
-    { key: "tr_sgt", grp: "TEACH", label: "Reg: SGT", width: 72, xlsCol: "TeachReg_SGT", num: true },
-    { key: "tr_pet", grp: "TEACH", label: "Reg: PET", width: 72, xlsCol: "TeachReg_PET", num: true },
-    { key: "tr_spl", grp: "TEACH", label: "Reg: Spl", width: 72, xlsCol: "TeachReg_Spl", num: true },
-    { key: "tr_voc_hs", grp: "TEACH", label: "Reg: Voc(HS)", width: 85, xlsCol: "TeachReg_VocHS", num: true },
-    { key: "tc_hm", grp: "TEACH", label: "Con: HM", width: 72, xlsCol: "TeachCon_HM", num: true },
-    { key: "tc_pg", grp: "TEACH", label: "Con: PG", width: 72, xlsCol: "TeachCon_PG", num: true },
-    { key: "tc_comp", grp: "TEACH", label: "Con: Comp", width: 76, xlsCol: "TeachCon_Comp", num: true },
-    { key: "tc_phd1", grp: "TEACH", label: "Con: PD-I", width: 76, xlsCol: "TeachCon_PD1", num: true },
-    { key: "tc_voc_hss", grp: "TEACH", label: "Con: Voc(HSS)", width: 85, xlsCol: "TeachCon_VocHSS", num: true },
-    { key: "tc_bt", grp: "TEACH", label: "Con: BT", width: 72, xlsCol: "TeachCon_BT", num: true },
-    { key: "tc_phd2", grp: "TEACH", label: "Con: PD-II", width: 76, xlsCol: "TeachCon_PD2", num: true },
-    { key: "tc_sgt", grp: "TEACH", label: "Con: SGT", width: 72, xlsCol: "TeachCon_SGT", num: true },
-    { key: "tc_pet", grp: "TEACH", label: "Con: PET", width: 72, xlsCol: "TeachCon_PET", num: true },
-    { key: "tc_spl", grp: "TEACH", label: "Con: Spl", width: 72, xlsCol: "TeachCon_Spl", num: true },
-    { key: "tc_voc_hs", grp: "TEACH", label: "Con: Voc(HS)", width: 85, xlsCol: "TeachCon_VocHS", num: true },
-    // Group: NONTEACH (12)
-    { key: "nr_asst", grp: "NONTEACH", label: "Reg: Asst", width: 76, xlsCol: "NonTeachReg_Asst", num: true },
-    { key: "nr_jr_asst", grp: "NONTEACH", label: "Reg: Jr.Asst", width: 82, xlsCol: "NonTeachReg_JrAsst", num: true },
-    { key: "nr_lab_asst", grp: "NONTEACH", label: "Reg: Lab.Asst", width: 85, xlsCol: "NonTeachReg_LabAsst", num: true },
-    { key: "nr_rc", grp: "NONTEACH", label: "Reg: Rec.Clk", width: 82, xlsCol: "NonTeachReg_RC", num: true },
-    { key: "nr_watchman", grp: "NONTEACH", label: "Reg: Watchman", width: 90, xlsCol: "NonTeachReg_Watchman", num: true },
-    { key: "nr_others", grp: "NONTEACH", label: "Reg: Others", width: 80, xlsCol: "NonTeachReg_Others", num: true },
-    { key: "nc_asst", grp: "NONTEACH", label: "Con: Asst", width: 76, xlsCol: "NonTeachCon_Asst", num: true },
-    { key: "nc_jr_asst", grp: "NONTEACH", label: "Con: Jr.Asst", width: 82, xlsCol: "NonTeachCon_JrAsst", num: true },
-    { key: "nc_lab_asst", grp: "NONTEACH", label: "Con: Lab.Asst", width: 85, xlsCol: "NonTeachCon_LabAsst", num: true },
-    { key: "nc_rc", grp: "NONTEACH", label: "Con: Rec.Clk", width: 82, xlsCol: "NonTeachCon_RC", num: true },
-    { key: "nc_watchman", grp: "NONTEACH", label: "Con: Watchman", width: 90, xlsCol: "NonTeachCon_Watchman", num: true },
-    { key: "nc_others", grp: "NONTEACH", label: "Con: Others", width: 80, xlsCol: "NonTeachCon_Others", num: true },
-    // Group: LANG (8)
-    { key: "sslcPart4Boys", grp: "LANG", label: "10th Part-IV (B)", width: 88, xlsCol: "SSLC_Part4_Boys", num: true },
-    { key: "sslcPart4Girls", grp: "LANG", label: "10th Part-IV (G)", width: 88, xlsCol: "SSLC_Part4_Girls", num: true },
-    { key: "hscHindiBoys", grp: "LANG", label: "+2 Hindi (B)", width: 82, xlsCol: "HSC_Hindi_Boys", num: true },
-    { key: "hscHindiGirls", grp: "LANG", label: "+2 Hindi (G)", width: 82, xlsCol: "HSC_Hindi_Girls", num: true },
-    { key: "hscFrenchBoys", grp: "LANG", label: "+2 French (B)", width: 84, xlsCol: "HSC_French_Boys", num: true },
-    { key: "hscFrenchGirls", grp: "LANG", label: "+2 French (G)", width: 84, xlsCol: "HSC_French_Girls", num: true },
-    { key: "hscSanskritBoys", grp: "LANG", label: "+2 Sanskrit (B)", width: 88, xlsCol: "HSC_Sanskrit_Boys", num: true },
-    { key: "hscSanskritGirls", grp: "LANG", label: "+2 Sanskrit (G)", width: 88, xlsCol: "HSC_Sanskrit_Girls", num: true }
+    { key: "pincode", grp: "INFO", label: "அஞ்சல் குறியீடு", width: 92, xlsCol: "Pincode" },
+    { key: "hmName", grp: "INFO", label: "தலைமையாசிரியர் (HM)", width: 150, xlsCol: "HM_Name" },
+    { key: "hmMobile", grp: "INFO", label: "HM அலைபேசி", width: 105, xlsCol: "HM_Mobile" },
+    { key: "ahmName", grp: "INFO", label: "உதவித் த.ஆ (AHM)", width: 150, xlsCol: "AHM_Name" },
+    { key: "ahmMobile", grp: "INFO", label: "AHM அலைபேசி", width: 105, xlsCol: "AHM_Mobile" },
+    { key: "gmail", grp: "INFO", label: "பள்ளி Gmail", width: 160, xlsCol: "School_Gmail" },
+    { key: "email2", grp: "INFO", label: "மாற்று Email", width: 150, xlsCol: "Alt_Email" },
+    { key: "landline", grp: "INFO", label: "தொலைபேசி", width: 108, xlsCol: "Landline" },
+    { key: "totalClassrooms", grp: "INFO", label: "மொத்த வகுப்பறைகள்", width: 90, xlsCol: "Total_Classrooms", num: true },
+    { key: "eligibleExamRooms", grp: "INFO", label: "தேர்வு அறைகள்", width: 90, xlsCol: "Eligible_Exam_Rooms", num: true },
+    { key: "benchDeskPairs", grp: "INFO", label: "மேசை-நாற்காலி", width: 90, xlsCol: "Bench_Desk_Pairs", num: true },
+    { key: "tr_hm", grp: "TEACH", label: "Reg: HM", width: 70, xlsCol: "TeachReg_HM", num: true },
+    { key: "tr_pg", grp: "TEACH", label: "Reg: PG", width: 70, xlsCol: "TeachReg_PG", num: true },
+    { key: "tr_comp", grp: "TEACH", label: "Reg: Comp", width: 74, xlsCol: "TeachReg_Comp", num: true },
+    { key: "tr_phd1", grp: "TEACH", label: "Reg: PD-I", width: 74, xlsCol: "TeachReg_PD1", num: true },
+    { key: "tr_voc_hss", grp: "TEACH", label: "Reg: Voc(HSS)", width: 82, xlsCol: "TeachReg_VocHSS", num: true },
+    { key: "tr_bt", grp: "TEACH", label: "Reg: BT", width: 70, xlsCol: "TeachReg_BT", num: true },
+    { key: "tr_phd2", grp: "TEACH", label: "Reg: PD-II", width: 74, xlsCol: "TeachReg_PD2", num: true },
+    { key: "tr_sgt", grp: "TEACH", label: "Reg: SGT", width: 70, xlsCol: "TeachReg_SGT", num: true },
+    { key: "tr_pet", grp: "TEACH", label: "Reg: PET", width: 70, xlsCol: "TeachReg_PET", num: true },
+    { key: "tr_spl", grp: "TEACH", label: "Reg: Spl", width: 70, xlsCol: "TeachReg_Spl", num: true },
+    { key: "tr_voc_hs", grp: "TEACH", label: "Reg: Voc(HS)", width: 82, xlsCol: "TeachReg_VocHS", num: true },
+    { key: "tc_hm", grp: "TEACH", label: "Con: HM", width: 70, xlsCol: "TeachCon_HM", num: true },
+    { key: "tc_pg", grp: "TEACH", label: "Con: PG", width: 70, xlsCol: "TeachCon_PG", num: true },
+    { key: "tc_comp", grp: "TEACH", label: "Con: Comp", width: 74, xlsCol: "TeachCon_Comp", num: true },
+    { key: "tc_phd1", grp: "TEACH", label: "Con: PD-I", width: 74, xlsCol: "TeachCon_PD1", num: true },
+    { key: "tc_voc_hss", grp: "TEACH", label: "Con: Voc(HSS)", width: 82, xlsCol: "TeachCon_VocHSS", num: true },
+    { key: "tc_bt", grp: "TEACH", label: "Con: BT", width: 70, xlsCol: "TeachCon_BT", num: true },
+    { key: "tc_phd2", grp: "TEACH", label: "Con: PD-II", width: 74, xlsCol: "TeachCon_PD2", num: true },
+    { key: "tc_sgt", grp: "TEACH", label: "Con: SGT", width: 70, xlsCol: "TeachCon_SGT", num: true },
+    { key: "tc_pet", grp: "TEACH", label: "Con: PET", width: 70, xlsCol: "TeachCon_PET", num: true },
+    { key: "tc_spl", grp: "TEACH", label: "Con: Spl", width: 70, xlsCol: "TeachCon_Spl", num: true },
+    { key: "tc_voc_hs", grp: "TEACH", label: "Con: Voc(HS)", width: 82, xlsCol: "TeachCon_VocHS", num: true },
+    { key: "nr_asst", grp: "NONTEACH", label: "Reg: Asst", width: 74, xlsCol: "NonTeachReg_Asst", num: true },
+    { key: "nr_jr_asst", grp: "NONTEACH", label: "Reg: Jr.Asst", width: 80, xlsCol: "NonTeachReg_JrAsst", num: true },
+    { key: "nr_lab_asst", grp: "NONTEACH", label: "Reg: Lab.Asst", width: 82, xlsCol: "NonTeachReg_LabAsst", num: true },
+    { key: "nr_rc", grp: "NONTEACH", label: "Reg: Rec.Clk", width: 80, xlsCol: "NonTeachReg_RC", num: true },
+    { key: "nr_watchman", grp: "NONTEACH", label: "Reg: Watchman", width: 88, xlsCol: "NonTeachReg_Watchman", num: true },
+    { key: "nr_others", grp: "NONTEACH", label: "Reg: Others", width: 78, xlsCol: "NonTeachReg_Others", num: true },
+    { key: "nc_asst", grp: "NONTEACH", label: "Con: Asst", width: 74, xlsCol: "NonTeachCon_Asst", num: true },
+    { key: "nc_jr_asst", grp: "NONTEACH", label: "Con: Jr.Asst", width: 80, xlsCol: "NonTeachCon_JrAsst", num: true },
+    { key: "nc_lab_asst", grp: "NONTEACH", label: "Con: Lab.Asst", width: 82, xlsCol: "NonTeachCon_LabAsst", num: true },
+    { key: "nc_rc", grp: "NONTEACH", label: "Con: Rec.Clk", width: 80, xlsCol: "NonTeachCon_RC", num: true },
+    { key: "nc_watchman", grp: "NONTEACH", label: "Con: Watchman", width: 88, xlsCol: "NonTeachCon_Watchman", num: true },
+    { key: "nc_others", grp: "NONTEACH", label: "Con: Others", width: 78, xlsCol: "NonTeachCon_Others", num: true },
+    { key: "sslcPart4Boys", grp: "LANG", label: "10th Part-IV (B)", width: 86, xlsCol: "SSLC_Part4_Boys", num: true },
+    { key: "sslcPart4Girls", grp: "LANG", label: "10th Part-IV (G)", width: 86, xlsCol: "SSLC_Part4_Girls", num: true },
+    { key: "hscHindiBoys", grp: "LANG", label: "+2 Hindi (B)", width: 80, xlsCol: "HSC_Hindi_Boys", num: true },
+    { key: "hscHindiGirls", grp: "LANG", label: "+2 Hindi (G)", width: 80, xlsCol: "HSC_Hindi_Girls", num: true },
+    { key: "hscFrenchBoys", grp: "LANG", label: "+2 French (B)", width: 82, xlsCol: "HSC_French_Boys", num: true },
+    { key: "hscFrenchGirls", grp: "LANG", label: "+2 French (G)", width: 82, xlsCol: "HSC_French_Girls", num: true },
+    { key: "hscSanskritBoys", grp: "LANG", label: "+2 Sanskrit (B)", width: 86, xlsCol: "HSC_Sanskrit_Boys", num: true },
+    { key: "hscSanskritGirls", grp: "LANG", label: "+2 Sanskrit (G)", width: 86, xlsCol: "HSC_Sanskrit_Girls", num: true }
   ];
 
   const EBS_F2_SUBJS_V1178 = [
-    // Group: SCI (5 lang tot + 7 science tm/em = 19)
     { sub: "lang_tamil", grp: "SCI", label: "Tamil (Tot)", singleTot: true },
     { sub: "lang_hindi", grp: "SCI", label: "Hindi (Tot)", singleTot: true },
     { sub: "lang_french", grp: "SCI", label: "French (Tot)", singleTot: true },
@@ -42041,7 +42040,6 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     { sub: "botany", grp: "SCI", label: "Botany" },
     { sub: "zoology", grp: "SCI", label: "Zoology" },
     { sub: "comp_sci", grp: "SCI", label: "Comp.Sci" },
-    // Group: ARTS (10 subjects * 2 = 20)
     { sub: "history", grp: "ARTS", label: "History" },
     { sub: "economics", grp: "ARTS", label: "Economics" },
     { sub: "commerce", grp: "ARTS", label: "Commerce" },
@@ -42052,7 +42050,6 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     { sub: "geography", grp: "ARTS", label: "Geography" },
     { sub: "pol_sci", grp: "ARTS", label: "Pol.Sci" },
     { sub: "statistics", grp: "ARTS", label: "Statistics" },
-    // Group: VOC (12 subjects * 2 = 24)
     { sub: "micro_bio", grp: "VOC", label: "Micro.Bio" },
     { sub: "nursing", grp: "VOC", label: "Nursing" },
     { sub: "agri", grp: "VOC", label: "Agri" },
@@ -42070,83 +42067,117 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
   const EBS_F2_RAW_FIELDS_V1178 = [];
   EBS_F2_SUBJS_V1178.forEach(s => {
     if (s.singleTot) {
-      EBS_F2_RAW_FIELDS_V1178.push({ key: s.sub + "__tot", sub: s.sub, part: "tot", grp: s.grp, label: s.label, width: 82, xlsCol: s.sub + "_Tot", num: true });
+      EBS_F2_RAW_FIELDS_V1178.push({ key: s.sub + "__tot", sub: s.sub, part: "tot", grp: s.grp, label: s.label, width: 78, xlsCol: s.sub + "_Tot", num: true });
     } else {
-      EBS_F2_RAW_FIELDS_V1178.push({ key: s.sub + "__tm", sub: s.sub, part: "tm", grp: s.grp, label: s.label + " (TM)", width: 82, xlsCol: s.sub + "_TM", num: true });
-      EBS_F2_RAW_FIELDS_V1178.push({ key: s.sub + "__em", sub: s.sub, part: "em", grp: s.grp, label: s.label + " (EM)", width: 82, xlsCol: s.sub + "_EM", num: true });
+      EBS_F2_RAW_FIELDS_V1178.push({ key: s.sub + "__tm", sub: s.sub, part: "tm", grp: s.grp, label: s.label + " (TM)", width: 78, xlsCol: s.sub + "_TM", num: true });
+      EBS_F2_RAW_FIELDS_V1178.push({ key: s.sub + "__em", sub: s.sub, part: "em", grp: s.grp, label: s.label + " (EM)", width: 78, xlsCol: s.sub + "_EM", num: true });
     }
   });
 
+  // Note: "name" (English) is pinned right after School Name for F3 & F4, so scrollable fields omit duplicate "name"
   const EBS_F3_RAW_FIELDS_V1171 = [
-    // Group 1: Basic, Contact & Residence (17)
-    { key: "prefix", grp: "BASIC", label: "பெயர் முன்னொட்டு", width: 85, xlsCol: "Prefix", type: "select", opts: ["திரு.", "திருமதி.", "செல்வி.", "முனைவர்."] },
-    { key: "name", grp: "BASIC", label: "ஆசிரியர் பெயர் (English)", width: 155, xlsCol: "Name" },
-    { key: "nameTa", grp: "BASIC", label: "ஆசிரியர் பெயர் (தமிழ்)", width: 155, xlsCol: "Name_Tamil" },
-    { key: "ifhrmsId", grp: "BASIC", label: "IFHRMS ID", width: 115, xlsCol: "IFHRMS_ID" },
-    { key: "gender", grp: "BASIC", label: "பாலினம்", width: 82, xlsCol: "Gender", type: "select", opts: ["Male", "Female", "Other"] },
-    { key: "dob", grp: "BASIC", label: "பிறந்த தேதி (DOB)", width: 105, xlsCol: "DOB" },
-    { key: "age", grp: "BASIC", label: "வயது", width: 62, xlsCol: "Age" },
-    { key: "dor", grp: "BASIC", label: "ஓய்வு தேதி (DOR)", width: 105, xlsCol: "DOR" },
-    { key: "desig", grp: "BASIC", label: "பதவி (Designation)", width: 150, xlsCol: "Designation" },
-    { key: "qualification", grp: "BASIC", label: "கல்வித் தகுதி", width: 130, xlsCol: "Qualification" },
-    { key: "subject", grp: "BASIC", label: "முதன்மைப் பாடம்", width: 130, xlsCol: "Main_Subject" },
-    { key: "mobile", grp: "BASIC", label: "அலைபேசி (Mobile)", width: 105, xlsCol: "Mobile" },
-    { key: "altMobile", grp: "BASIC", label: "மாற்று அலைபேசி", width: 105, xlsCol: "Alt_Mobile" },
-    { key: "email", grp: "BASIC", label: "மின்னஞ்சல் (Email)", width: 155, xlsCol: "Email" },
-    { key: "resPlace", grp: "BASIC", label: "வசிப்பிடம் (Res. Place)", width: 130, xlsCol: "Res_Place" },
-    { key: "resDistrict", grp: "BASIC", label: "வசிப்பிட மாவட்டம்", width: 115, xlsCol: "Res_District" },
-    { key: "prefCamp", grp: "BASIC", label: "விருப்ப முகாம் (Camp)", width: 135, xlsCol: "Pref_Camp" },
-    // Group 2: Appointment & Service (9)
-    { key: "nature", grp: "SERVICE", label: "நியமன வகை (Nature)", width: 155, xlsCol: "Nature", type: "select", opts: ["Regular (Govt.Salaried )", "Contract / Temporary", "Management / Private", "PTA / Consolidated"] },
-    { key: "typeOfContract", grp: "SERVICE", label: "ஒப்பந்த வகை", width: 120, xlsCol: "Type_Of_Contract" },
-    { key: "modeFirstApp", grp: "SERVICE", label: "முதல் நியமன முறை", width: 125, xlsCol: "Mode_First_App" },
-    { key: "dojService", grp: "SERVICE", label: "பணியில் சேர்ந்த நாள்", width: 108, xlsCol: "DOJ_Service" },
-    { key: "firstJoinPost", grp: "SERVICE", label: "முதல் பதவி", width: 135, xlsCol: "First_Join_Post" },
-    { key: "modePresPost", grp: "SERVICE", label: "தற்போதைய நியமன முறை", width: 135, xlsCol: "Mode_Present_Post" },
-    { key: "dojPresPost", grp: "SERVICE", label: "தற்போதைய பதவி நாள்", width: 108, xlsCol: "DOJ_Present_Post" },
-    { key: "dojSchool", grp: "SERVICE", label: "பள்ளியில் சேர்ந்த நாள்", width: 108, xlsCol: "DOJ_School" },
-    { key: "unitTransferDate", grp: "SERVICE", label: "அலகு மாறுதல் தேதி", width: 108, xlsCol: "Unit_Transfer_Date" },
-    // Group 3: Classes Handling 6th to 12th (14)
-    { key: "sub6", grp: "CLASSES", label: "6th பாடம்", width: 110, xlsCol: "Class6_Subject" },
-    { key: "med6", grp: "CLASSES", label: "6th ஊடகம்", width: 78, xlsCol: "Class6_Medium", type: "select", opts: ["", "TM", "EM", "Both"] },
-    { key: "sub7", grp: "CLASSES", label: "7th பாடம்", width: 110, xlsCol: "Class7_Subject" },
-    { key: "med7", grp: "CLASSES", label: "7th ஊடகம்", width: 78, xlsCol: "Class7_Medium", type: "select", opts: ["", "TM", "EM", "Both"] },
-    { key: "sub8", grp: "CLASSES", label: "8th பாடம்", width: 110, xlsCol: "Class8_Subject" },
-    { key: "med8", grp: "CLASSES", label: "8th ஊடகம்", width: 78, xlsCol: "Class8_Medium", type: "select", opts: ["", "TM", "EM", "Both"] },
-    { key: "sub9", grp: "CLASSES", label: "9th பாடம்", width: 110, xlsCol: "Class9_Subject" },
-    { key: "med9", grp: "CLASSES", label: "9th ஊடகம்", width: 78, xlsCol: "Class9_Medium", type: "select", opts: ["", "TM", "EM", "Both"] },
-    { key: "sub10", grp: "CLASSES", label: "10th பாடம்", width: 120, xlsCol: "Class10_Subject" },
-    { key: "med10", grp: "CLASSES", label: "10th ஊடகம்", width: 78, xlsCol: "Class10_Medium", type: "select", opts: ["", "TM", "EM", "Both"] },
-    { key: "sub11", grp: "CLASSES", label: "11th பாடம்", width: 120, xlsCol: "Class11_Subject" },
-    { key: "med11", grp: "CLASSES", label: "11th ஊடகம்", width: 78, xlsCol: "Class11_Medium", type: "select", opts: ["", "TM", "EM", "Both"] },
-    { key: "sub12", grp: "CLASSES", label: "12th பாடம்", width: 145, xlsCol: "Class12_Subject" },
-    { key: "med12", grp: "CLASSES", label: "12th ஊடகம்", width: 78, xlsCol: "Class12_Medium", type: "select", opts: ["", "TM", "EM", "Both"] },
-    // Group 4: Practicals, Exam Duties & Exemptions (13)
-    { key: "pracSslc1", grp: "DUTY", label: "SSLC செய்முறை", width: 115, xlsCol: "Prac_SSLC" },
-    { key: "pracHsc1", grp: "DUTY", label: "+1 செய்முறை", width: 115, xlsCol: "Prac_HSC1" },
-    { key: "pracHsc2", grp: "DUTY", label: "+2 செய்முறை", width: 115, xlsCol: "Prac_HSC2" },
-    { key: "dutySslcWork", grp: "DUTY", label: "SSLC தேர்வுப் பணி", width: 125, xlsCol: "Duty_SSLC_Work" },
-    { key: "dutySslcCentre", grp: "DUTY", label: "SSLC தேர்வு மையம்", width: 130, xlsCol: "Duty_SSLC_Centre" },
-    { key: "dutyHseWork", grp: "DUTY", label: "HSE தேர்வுப் பணி", width: 125, xlsCol: "Duty_HSE_Work" },
-    { key: "dutyHseCentre", grp: "DUTY", label: "HSE தேர்வு மையம்", width: 130, xlsCol: "Duty_HSE_Centre" },
-    { key: "dutyCampWork", grp: "DUTY", label: "மதிப்பீட்டு முகாம் பணி", width: 125, xlsCol: "Duty_Camp_Work" },
-    { key: "dutyCampCentre", grp: "DUTY", label: "மதிப்பீட்டு முகாம் மையம்", width: 130, xlsCol: "Duty_Camp_Centre" },
-    { key: "childCentre1", grp: "DUTY", label: "குழந்தை மையம் (10th)", width: 125, xlsCol: "Child_Centre_10th" },
-    { key: "childCentre2", grp: "DUTY", label: "குழந்தை மையம் (+2)", width: 125, xlsCol: "Child_Centre_12th" },
-    { key: "exemptionGround", grp: "DUTY", label: "விலக்குக் காரணம்", width: 135, xlsCol: "Exemption_Ground" },
-    { key: "exemptionOtherSpec", grp: "DUTY", label: "விலக்கு விளக்கம்", width: 140, xlsCol: "Exemption_Spec" }
+    { key: "prefix", grp: "BASIC", label: "முன்னொட்டு", width: 82, xlsCol: "Prefix", type: "select", opts: ["திரு.", "திருமதி.", "செல்வி.", "முனைவர்."] },
+    { key: "name", grp: "BASIC", label: "ஆசிரியர் பெயர் (English)", width: 165, xlsCol: "Name", isPinnedName: true },
+    { key: "nameTa", grp: "BASIC", label: "பெயர் (தமிழ்)", width: 150, xlsCol: "Name_Tamil" },
+    { key: "ifhrmsId", grp: "BASIC", label: "IFHRMS ID", width: 112, xlsCol: "IFHRMS_ID" },
+    { key: "gender", grp: "BASIC", label: "பாலினம்", width: 78, xlsCol: "Gender", type: "select", opts: ["Male", "Female", "Other"] },
+    { key: "dob", grp: "BASIC", label: "பிறந்த தேதி", width: 100, xlsCol: "DOB" },
+    { key: "age", grp: "BASIC", label: "வயது", width: 58, xlsCol: "Age" },
+    { key: "dor", grp: "BASIC", label: "ஓய்வு தேதி", width: 100, xlsCol: "DOR" },
+    { key: "desig", grp: "BASIC", label: "பதவி (Designation)", width: 148, xlsCol: "Designation" },
+    { key: "qualification", grp: "BASIC", label: "கல்வித் தகுதி", width: 125, xlsCol: "Qualification" },
+    { key: "subject", grp: "BASIC", label: "முதன்மைப் பாடம்", width: 125, xlsCol: "Main_Subject" },
+    { key: "mobile", grp: "BASIC", label: "அலைபேசி", width: 102, xlsCol: "Mobile" },
+    { key: "altMobile", grp: "BASIC", label: "மாற்று அலைபேசி", width: 102, xlsCol: "Alt_Mobile" },
+    { key: "email", grp: "BASIC", label: "மின்னஞ்சல்", width: 150, xlsCol: "Email" },
+    { key: "resPlace", grp: "BASIC", label: "வசிப்பிடம்", width: 125, xlsCol: "Res_Place" },
+    { key: "resDistrict", grp: "BASIC", label: "வசிப்பிட மாவட்டம்", width: 112, xlsCol: "Res_District" },
+    { key: "prefCamp", grp: "BASIC", label: "விருப்ப முகாம்", width: 132, xlsCol: "Pref_Camp" },
+    { key: "nature", grp: "SERVICE", label: "நியமன வகை", width: 152, xlsCol: "Nature", type: "select", opts: ["Regular (Govt.Salaried )", "Contract / Temporary", "Management / Private", "PTA / Consolidated"] },
+    { key: "typeOfContract", grp: "SERVICE", label: "ஒப்பந்த வகை", width: 118, xlsCol: "Type_Of_Contract" },
+    { key: "modeFirstApp", grp: "SERVICE", label: "முதல் நியமன முறை", width: 122, xlsCol: "Mode_First_App" },
+    { key: "dojService", grp: "SERVICE", label: "பணியில் சேர்ந்த நாள்", width: 104, xlsCol: "DOJ_Service" },
+    { key: "firstJoinPost", grp: "SERVICE", label: "முதல் பதவி", width: 130, xlsCol: "First_Join_Post" },
+    { key: "modePresPost", grp: "SERVICE", label: "தற்போதைய நியமன முறை", width: 132, xlsCol: "Mode_Present_Post" },
+    { key: "dojPresPost", grp: "SERVICE", label: "தற்போதைய பதவி நாள்", width: 104, xlsCol: "DOJ_Present_Post" },
+    { key: "dojSchool", grp: "SERVICE", label: "பள்ளியில் சேர்ந்த நாள்", width: 104, xlsCol: "DOJ_School" },
+    { key: "unitTransferDate", grp: "SERVICE", label: "அலகு மாறுதல் தேதி", width: 104, xlsCol: "Unit_Transfer_Date" },
+    { key: "sub6", grp: "CLASSES", label: "6th பாடம்", width: 105, xlsCol: "Class6_Subject" },
+    { key: "med6", grp: "CLASSES", label: "6th ஊடகம்", width: 74, xlsCol: "Class6_Medium", type: "select", opts: ["", "TM", "EM", "Both"] },
+    { key: "sub7", grp: "CLASSES", label: "7th பாடம்", width: 105, xlsCol: "Class7_Subject" },
+    { key: "med7", grp: "CLASSES", label: "7th ஊடகம்", width: 74, xlsCol: "Class7_Medium", type: "select", opts: ["", "TM", "EM", "Both"] },
+    { key: "sub8", grp: "CLASSES", label: "8th பாடம்", width: 105, xlsCol: "Class8_Subject" },
+    { key: "med8", grp: "CLASSES", label: "8th ஊடகம்", width: 74, xlsCol: "Class8_Medium", type: "select", opts: ["", "TM", "EM", "Both"] },
+    { key: "sub9", grp: "CLASSES", label: "9th பாடம்", width: 105, xlsCol: "Class9_Subject" },
+    { key: "med9", grp: "CLASSES", label: "9th ஊடகம்", width: 74, xlsCol: "Class9_Medium", type: "select", opts: ["", "TM", "EM", "Both"] },
+    { key: "sub10", grp: "CLASSES", label: "10th பாடம்", width: 115, xlsCol: "Class10_Subject" },
+    { key: "med10", grp: "CLASSES", label: "10th ஊடகம்", width: 74, xlsCol: "Class10_Medium", type: "select", opts: ["", "TM", "EM", "Both"] },
+    { key: "sub11", grp: "CLASSES", label: "11th பாடம்", width: 115, xlsCol: "Class11_Subject" },
+    { key: "med11", grp: "CLASSES", label: "11th ஊடகம்", width: 74, xlsCol: "Class11_Medium", type: "select", opts: ["", "TM", "EM", "Both"] },
+    { key: "sub12", grp: "CLASSES", label: "12th பாடம்", width: 140, xlsCol: "Class12_Subject" },
+    { key: "med12", grp: "CLASSES", label: "12th ஊடகம்", width: 74, xlsCol: "Class12_Medium", type: "select", opts: ["", "TM", "EM", "Both"] },
+    { key: "pracSslc1", grp: "DUTY", label: "SSLC செய்முறை", width: 112, xlsCol: "Prac_SSLC" },
+    { key: "pracHsc1", grp: "DUTY", label: "+1 செய்முறை", width: 112, xlsCol: "Prac_HSC1" },
+    { key: "pracHsc2", grp: "DUTY", label: "+2 செய்முறை", width: 112, xlsCol: "Prac_HSC2" },
+    { key: "dutySslcWork", grp: "DUTY", label: "SSLC தேர்வுப் பணி", width: 122, xlsCol: "Duty_SSLC_Work" },
+    { key: "dutySslcCentre", grp: "DUTY", label: "SSLC தேர்வு மையம்", width: 125, xlsCol: "Duty_SSLC_Centre" },
+    { key: "dutyHseWork", grp: "DUTY", label: "HSE தேர்வுப் பணி", width: 122, xlsCol: "Duty_HSE_Work" },
+    { key: "dutyHseCentre", grp: "DUTY", label: "HSE தேர்வு மையம்", width: 125, xlsCol: "Duty_HSE_Centre" },
+    { key: "dutyCampWork", grp: "DUTY", label: "முகாம் பணி", width: 122, xlsCol: "Duty_Camp_Work" },
+    { key: "dutyCampCentre", grp: "DUTY", label: "முகாம் மையம்", width: 125, xlsCol: "Duty_Camp_Centre" },
+    { key: "childCentre1", grp: "DUTY", label: "குழந்தை மையம் (10th)", width: 120, xlsCol: "Child_Centre_10th" },
+    { key: "childCentre2", grp: "DUTY", label: "குழந்தை மையம் (+2)", width: 120, xlsCol: "Child_Centre_12th" },
+    { key: "exemptionGround", grp: "DUTY", label: "விலக்குக் காரணம்", width: 132, xlsCol: "Exemption_Ground" },
+    { key: "exemptionOtherSpec", grp: "DUTY", label: "விலக்கு விளக்கம்", width: 136, xlsCol: "Exemption_Spec" }
   ];
 
-  // Form-4: Non-Teaching Staff (35 fields — excludes main subject, classes 6-12, practicals)
   const EBS_F4_RAW_FIELDS_V1178 = EBS_F3_RAW_FIELDS_V1171.filter(f =>
     f.grp !== "CLASSES" && f.key !== "subject" && f.key !== "pracSslc1" && f.key !== "pracHsc1" && f.key !== "pracHsc2"
   );
 
+  const EBS_M10_RAW_FIELDS_V1179 = [
+    { key: "block", grp: "ALL", label: "ஒன்றியம்", width: 105, xlsCol: "Block" },
+    { key: "mgmt1", grp: "ALL", label: "நிர்வாகம்", width: 72, xlsCol: "Mgmt" },
+    { key: "section", grp: "ALL", label: "பிரிவு", width: 65, xlsCol: "Section" },
+    { key: "medium", grp: "ALL", label: "ஊடகம்", width: 65, xlsCol: "Medium" },
+    { key: "gender", grp: "ALL", label: "பாலினம்", width: 68, xlsCol: "Gender" },
+    { key: "mTamil", grp: "ALL", label: "தமிழ்", width: 72, xlsCol: "Tamil", num: true },
+    { key: "mEnglish", grp: "ALL", label: "ஆங்கிலம்", width: 74, xlsCol: "English", num: true },
+    { key: "mMaths", grp: "ALL", label: "கணிதம்", width: 72, xlsCol: "Maths", num: true },
+    { key: "mScience", grp: "ALL", label: "அறிவியல்", width: 76, xlsCol: "Science", num: true },
+    { key: "mSocial", grp: "ALL", label: "சமூக அறிவியல்", width: 88, xlsCol: "Social", num: true },
+    { key: "total", grp: "ALL", label: "மொத்தம் (/500)", width: 92, xlsCol: "Total_500", num: true },
+    { key: "avgPct", grp: "ALL", label: "சராசரி %", width: 78, xlsCol: "Avg_Pct", num: true },
+    { key: "resultType", grp: "ALL", label: "முடிவு", width: 84, xlsCol: "Result_Code" },
+    { key: "resultBadge", grp: "ALL", label: "தேர்ச்சி விவரம்", width: 170, xlsCol: "Result_Detail" }
+  ];
+
+  const EBS_M12_RAW_FIELDS_V1179 = [
+    { key: "block", grp: "ALL", label: "ஒன்றியம்", width: 105, xlsCol: "Block" },
+    { key: "mgmt1", grp: "ALL", label: "நிர்வாகம்", width: 72, xlsCol: "Mgmt" },
+    { key: "section", grp: "ALL", label: "பிரிவு", width: 68, xlsCol: "Section" },
+    { key: "groupCode", grp: "ALL", label: "பிரிவுக் குறியீடு", width: 92, xlsCol: "Group_Code" },
+    { key: "gender", grp: "ALL", label: "பாலினம்", width: 68, xlsCol: "Gender" },
+    { key: "m1", grp: "ALL", label: "பாடம் 1 (Lang)", width: 82, xlsCol: "Sub1_Lang", num: true },
+    { key: "m2", grp: "ALL", label: "பாடம் 2 (Eng)", width: 82, xlsCol: "Sub2_Eng", num: true },
+    { key: "m3", grp: "ALL", label: "பாடம் 3", width: 74, xlsCol: "Sub3", num: true },
+    { key: "m4", grp: "ALL", label: "பாடம் 4", width: 74, xlsCol: "Sub4", num: true },
+    { key: "m5", grp: "ALL", label: "பாடம் 5", width: 74, xlsCol: "Sub5", num: true },
+    { key: "m6", grp: "ALL", label: "பாடம் 6", width: 74, xlsCol: "Sub6", num: true },
+    { key: "subsLabel", grp: "ALL", label: "6 பாடங்கள்", width: 175, xlsCol: "Subjects_List" },
+    { key: "total", grp: "ALL", label: "மொத்தம் (/600)", width: 92, xlsCol: "Total_600", num: true },
+    { key: "avgPct", grp: "ALL", label: "சராசரி %", width: 78, xlsCol: "Avg_Pct", num: true },
+    { key: "resultType", grp: "ALL", label: "முடிவு", width: 84, xlsCol: "Result_Code" },
+    { key: "resultBadge", grp: "ALL", label: "தேர்ச்சி விவரம்", width: 175, xlsCol: "Result_Detail" }
+  ];
+
   const EBS_RAW_FORM_META_V1178 = {
     F1: {
-      title: "படிவம் 1 — பள்ளி அடிப்படை & எண்ணிக்கை",
+      title: "படிவம் 1 — பள்ளி & எண்ணிக்கை",
       fields: EBS_F1_RAW_FIELDS_V1178,
       isStaffForm: false,
+      isMarksForm: false,
+      readOnly: false,
       xlsName: "EBS_FORM1_SCHOOL_RAW_EDITABLE.xlsx",
       sheetName: "EBS_Form1_RawData",
       groups: [
@@ -42158,9 +42189,11 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       ]
     },
     F2: {
-      title: "படிவம் 2 — +2 பாடவாரியான மாணவர் எண்ணிக்கை",
+      title: "படிவம் 2 — +2 பாடவாரியான மாணவர்",
       fields: EBS_F2_RAW_FIELDS_V1178,
       isStaffForm: false,
+      isMarksForm: false,
+      readOnly: false,
       xlsName: "EBS_FORM2_HSC_SUBJECTS_EDITABLE.xlsx",
       sheetName: "EBS_Form2_RawData",
       groups: [
@@ -42171,9 +42204,12 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       ]
     },
     F3: {
-      title: "படிவம் 3 — ஆசிரியர்கள் விவரம்",
+      title: "படிவம் 3 — ஆசிரியர்கள்",
       fields: EBS_F3_RAW_FIELDS_V1171,
       isStaffForm: true,
+      isMarksForm: false,
+      readOnly: false,
+      pinnedNameLabel: "ஆசிரியர் பெயர் (English)",
       xlsName: "EBS_FORM3_ALL_53_FIELDS_EDITABLE.xlsx",
       sheetName: "EBS_Form3_RawData",
       groups: [
@@ -42185,9 +42221,12 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       ]
     },
     F4: {
-      title: "படிவம் 4 — அலுவலகப் பணியாளர்கள் (Non-Teaching)",
+      title: "படிவம் 4 — அலுவலகப் பணியாளர்கள்",
       fields: EBS_F4_RAW_FIELDS_V1178,
       isStaffForm: true,
+      isMarksForm: false,
+      readOnly: false,
+      pinnedNameLabel: "பணியாளர் பெயர் (English)",
       xlsName: "EBS_FORM4_NONTEACHING_EDITABLE.xlsx",
       sheetName: "EBS_Form4_RawData",
       groups: [
@@ -42196,8 +42235,117 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
         { key: "SERVICE", label: "📅 நியமனம் & பணி (9)" },
         { key: "DUTY", label: "🎯 தேர்வுப் பணி & விலக்கு (10)" }
       ]
+    },
+    M10: {
+      title: "10 ஆம் வகுப்பு மதிப்பெண் விவரங்கள்",
+      fields: EBS_M10_RAW_FIELDS_V1179,
+      isStaffForm: false,
+      isMarksForm: true,
+      readOnly: true,
+      pinnedNameLabel: "மாணவர் பெயர் (English)",
+      xlsName: "SSLC_10TH_MARKS_RAW_LIST.xlsx",
+      sheetName: "10th_Marks_Raw",
+      groups: [{ key: "ALL", label: "📋 அனைத்து 10th புலங்கள்" }]
+    },
+    M12: {
+      title: "12 ஆம் வகுப்பு மதிப்பெண் விவரங்கள்",
+      fields: EBS_M12_RAW_FIELDS_V1179,
+      isStaffForm: false,
+      isMarksForm: true,
+      readOnly: true,
+      pinnedNameLabel: "மாணவர் பெயர் (English)",
+      xlsName: "HSC_12TH_MARKS_RAW_LIST.xlsx",
+      sheetName: "12th_Marks_Raw",
+      groups: [{ key: "ALL", label: "📋 அனைத்து 12th புலங்கள்" }]
     }
   };
+
+  function getExamTermsListV1179() {
+    if (typeof EXAM_RESULT_TERMS_META !== "undefined" && EXAM_RESULT_TERMS_META) {
+      return Object.values(EXAM_RESULT_TERMS_META).sort((a, b) => (a.num || 0) - (b.num || 0));
+    }
+    return [
+      { key: "2026_MIDTERM_1", shortName: "1. முதல் இடைப்பருவத்தேர்வு" },
+      { key: "2026_QUARTERLY", shortName: "2. காலாண்டுத்தேர்வு" },
+      { key: "2026_MIDTERM_2", shortName: "3. இரண்டாம் இடைப்பருவத்தேர்வு" },
+      { key: "2026_HALF_YEARLY", shortName: "4. அரையாண்டுத்தேர்வு" }
+    ];
+  }
+
+  function buildMarksRawRowsV1179(stdStr, termKey) {
+    const schools = (typeof getEbs282MasterSchools === "function") ? getEbs282MasterSchools() : (typeof masterSchools !== "undefined" ? masterSchools : []);
+    const is12 = String(stdStr) === "12";
+    const rows = [];
+    if (typeof computeSchoolExamResultAnalysis !== "function") return rows;
+
+    schools.forEach(sch => {
+      if (!sch || !sch.uNo) return;
+      const uNo = String(sch.uNo).trim();
+      if (is12 && !/HSS|HR\s*SEC|HIGHER/i.test(sch.level || "")) return;
+      let calc = null;
+      try { calc = computeSchoolExamResultAnalysis(uNo, termKey, stdStr); } catch (e) { calc = null; }
+      if (!calc || !Array.isArray(calc.evaluatedStudents) || !calc.evaluatedStudents.length) return;
+      const secMap = {};
+      if (calc.rec && Array.isArray(calc.rec.sections)) {
+        calc.rec.sections.forEach(s => { if (s && s.secId) secMap[String(s.secId)] = s; });
+      }
+      calc.evaluatedStudents.forEach((stu, idx) => {
+        if (!stu) return;
+        const sid = String(stu.emisId || stu.rollNo || (idx + 1)).trim();
+        const secId = String(stu.section || "A").trim();
+        const secObj = secMap[secId] || {};
+        const mk = stu.marks || {};
+        if (!is12) {
+          rows.push({
+            rowKey: `${uNo}|${sid}|${idx}`,
+            uNo,
+            schoolName: sch.nameEn || sch.nameTa || "",
+            name: String(stu.name || "").trim(),
+            staffId: sid,
+            block: sch.block || "",
+            mgmt1: String(sch.mgmt1 || "").trim().toUpperCase(),
+            section: secId,
+            medium: String(stu.medium || secObj.medium || "TM"),
+            gender: String(stu.gender || "").trim(),
+            mTamil: String(mk.TAMIL != null ? mk.TAMIL : "").trim(),
+            mEnglish: String(mk.ENGLISH != null ? mk.ENGLISH : "").trim(),
+            mMaths: String(mk.MATHS != null ? mk.MATHS : "").trim(),
+            mScience: String(mk.SCIENCE != null ? mk.SCIENCE : "").trim(),
+            mSocial: String(mk.SOCIAL != null ? mk.SOCIAL : "").trim(),
+            total: String(stu.total500 != null ? stu.total500 : "-"),
+            avgPct: String(stu.avgPct != null ? stu.avgPct : "-"),
+            resultType: String(stu.resultType || ""),
+            resultBadge: String(stu.resultBadge || "")
+          });
+        } else {
+          const subs = Array.isArray(stu.stu6Subs) && stu.stu6Subs.length ? stu.stu6Subs : ["LANG", "ENG", "PHY", "CHE", "BIO", "MAT"];
+          const mv = (i) => {
+            const sk = subs[i];
+            return sk ? String(mk[sk] != null ? mk[sk] : "").trim() : "";
+          };
+          rows.push({
+            rowKey: `${uNo}|${sid}|${idx}`,
+            uNo,
+            schoolName: sch.nameEn || sch.nameTa || "",
+            name: String(stu.name || "").trim(),
+            staffId: sid,
+            block: sch.block || "",
+            mgmt1: String(sch.mgmt1 || "").trim().toUpperCase(),
+            section: secId,
+            groupCode: String(secObj.groupCode || secObj.groupName || stu.groupCode || "").trim(),
+            gender: String(stu.gender || "").trim(),
+            m1: mv(0), m2: mv(1), m3: mv(2), m4: mv(3), m5: mv(4), m6: mv(5),
+            subsLabel: subs.join(", "),
+            total: String(stu.total600 != null ? stu.total600 : "-"),
+            avgPct: String(stu.avgPct != null ? stu.avgPct : "-"),
+            resultType: String(stu.resultType || ""),
+            resultBadge: String(stu.resultBadge || "")
+          });
+        }
+      });
+    });
+    return rows;
+  }
 
   function buildAllEbsRawRowsV1178() {
     const schools = (typeof getEbs282MasterSchools === "function") ? getEbs282MasterSchools() : (typeof masterSchools !== "undefined" ? masterSchools : []);
@@ -42221,7 +42369,6 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
         mgmt1: String(sch.mgmt1 || "").trim().toUpperCase()
       };
 
-      // F1 row (every school)
       f1Rows.push(Object.assign({ rowKey: uNo, staffId: sch.udiseNo || "" }, baseSch, {
         pincode: String(f1.pincode || "").trim(),
         hmName: String(f1.hmName || sch.hmName || "").trim(),
@@ -42246,7 +42393,6 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
         hscSanskritBoys: nStr(f1.hscSanskritBoys), hscSanskritGirls: nStr(f1.hscSanskritGirls)
       }));
 
-      // F2 row (HSS schools)
       const isHss = (ctx && ctx.isHSS) || /HSS|HR\s*SEC|HIGHER/i.test(sch.level || "");
       if (isHss) {
         const r2 = Object.assign({ rowKey: uNo, staffId: sch.udiseNo || "" }, baseSch);
@@ -42257,7 +42403,6 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
         f2Rows.push(r2);
       }
 
-      // F3 & F4 rows (Staff)
       const staffList = (typeof getSchoolFixedPortalStaffList === "function") ? getSchoolFixedPortalStaffList(uNo) : [];
       staffList.forEach(st => {
         if (!st) return;
@@ -42318,17 +42463,23 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       });
     });
 
-    return { F1: f1Rows, F2: f2Rows, F3: f3Rows, F4: f4Rows };
+    const terms = getExamTermsListV1179();
+    if (!window._ebsRawMarksTermV1179) {
+      window._ebsRawMarksTermV1179 = (typeof _activeMidTermTermKey !== "undefined" && _activeMidTermTermKey) || (terms[0] && terms[0].key) || "2026_QUARTERLY";
+    }
+    return { F1: f1Rows, F2: f2Rows, F3: f3Rows, F4: f4Rows, M10: [], M12: [] };
   }
 
   function getActiveEbsRawMetaV1178() {
     return EBS_RAW_FORM_META_V1178[window._ebsRawActiveFormV1178 || "F3"] || EBS_RAW_FORM_META_V1178.F3;
   }
 
-  function getVisibleEbsRawFieldsV1178() {
+  function getScrollableEbsRawFieldsV1179() {
     const meta = getActiveEbsRawMetaV1178();
     const g = window._ebsRawColGrpV1178 || "ALL";
-    return g === "ALL" ? meta.fields : meta.fields.filter(f => f.grp === g);
+    const list = g === "ALL" ? meta.fields : meta.fields.filter(f => f.grp === g);
+    // For F3 & F4, "name" is already rendered as the pinned frozen column right after School
+    return meta.isStaffForm ? list.filter(f => !f.isPinnedName) : list;
   }
 
   function getTotalDirtyCountAllFormsV1178() {
@@ -42345,37 +42496,55 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     return { rows, schools: schSet.size };
   }
 
+  function matchesHeaderFilterValV1179(cellVal, filterRaw) {
+    const q = String(filterRaw || "").trim();
+    if (!q) return true;
+    const sVal = String(cellVal == null ? "" : cellVal).trim();
+    // Support numeric comparison operators like >=450, >35, <=34, <35, =100
+    const numOp = q.match(/^(>=|<=|>|<|=)\s*(-?\d+(?:\.\d+)?)$/);
+    if (numOp) {
+      const nCell = parseFloat(sVal);
+      if (isNaN(nCell)) return false;
+      const target = parseFloat(numOp[2]);
+      if (numOp[1] === ">=") return nCell >= target;
+      if (numOp[1] === "<=") return nCell <= target;
+      if (numOp[1] === ">") return nCell > target;
+      if (numOp[1] === "<") return nCell < target;
+      return nCell === target;
+    }
+    return sVal.toUpperCase().includes(q.toUpperCase());
+  }
+
   function getFilteredEbsRawRowsV1178() {
     const fk = window._ebsRawActiveFormV1178 || "F3";
     const rows = (window._ebsRawRowsByFormV1178 && window._ebsRawRowsByFormV1178[fk]) || [];
     const dirty = (window._ebsRawDirtyByFormV1178 && window._ebsRawDirtyByFormV1178[fk]) || {};
-    const uNoFlt = String((document.getElementById("ebsF3RawSchoolSelV1171") || {}).value || "ALL");
-    const blkFlt = String((document.getElementById("ebsF3RawBlockSelV1171") || {}).value || "ALL");
-    const mgmtFlt = String((document.getElementById("ebsF3RawMgmtSelV1171") || {}).value || "ALL");
-    const clsFlt = String((document.getElementById("ebsF3RawClsSelV1171") || {}).value || "ALL");
-    const q = String((document.getElementById("ebsF3RawSearchV1171") || {}).value || "").trim().toUpperCase();
+    const flts = window._ebsRawColFiltersV1179 || {};
+    const fltKeys = Object.keys(flts).filter(k => String(flts[k] || "").trim() !== "");
 
-    return rows.filter(r => {
-      if (uNoFlt !== "ALL" && r.uNo !== uNoFlt) return false;
-      if (blkFlt !== "ALL" && r.block !== blkFlt) return false;
-      if (mgmtFlt === "GOVT" && !r.mgmt1.startsWith("1")) return false;
-      if (mgmtFlt === "AIDED" && !r.mgmt1.startsWith("2")) return false;
-      if (mgmtFlt === "MATRIC" && !r.mgmt1.startsWith("3")) return false;
-      if (clsFlt === "DIRTY" && !dirty[r.rowKey]) return false;
-      if (fk === "F3") {
-        if (clsFlt === "C12" && !r.sub12) return false;
-        if (clsFlt === "C10" && !r.sub10) return false;
-      }
-      if (q) {
-        const hay = fk === "F1"
-          ? `${r.uNo} ${r.schoolName} ${r.block} ${r.staffId} ${r.hmName} ${r.hmMobile} ${r.ahmName} ${r.gmail} ${r.pincode}`.toUpperCase()
-          : (fk === "F2"
-            ? `${r.uNo} ${r.schoolName} ${r.block} ${r.staffId}`.toUpperCase()
-            : `${r.uNo} ${r.schoolName} ${r.block} ${r.staffId} ${r.ifhrmsId} ${r.name} ${r.nameTa} ${r.desig} ${r.subject || ""} ${r.sub10 || ""} ${r.sub12 || ""} ${r.resPlace} ${r.prefCamp} ${r.mobile}`.toUpperCase());
-        if (!hay.includes(q)) return false;
+    let out = fltKeys.length ? rows.filter(r => {
+      const dRec = dirty[r.rowKey];
+      for (let i = 0; i < fltKeys.length; i++) {
+        const ck = fltKeys[i];
+        const v = (dRec && Object.prototype.hasOwnProperty.call(dRec.changes, ck)) ? dRec.changes[ck] : r[ck];
+        if (!matchesHeaderFilterValV1179(v, flts[ck])) return false;
       }
       return true;
-    });
+    }) : rows.slice();
+
+    const sCol = window._ebsRawSortColV1179;
+    if (sCol) {
+      const dir = window._ebsRawSortDirV1179 || 1;
+      out.sort((a, b) => {
+        const dA = dirty[a.rowKey], dB = dirty[b.rowKey];
+        const vA = String((dA && Object.prototype.hasOwnProperty.call(dA.changes, sCol)) ? dA.changes[sCol] : (a[sCol] == null ? "" : a[sCol])).trim();
+        const vB = String((dB && Object.prototype.hasOwnProperty.call(dB.changes, sCol)) ? dB.changes[sCol] : (b[sCol] == null ? "" : b[sCol])).trim();
+        const nA = parseFloat(vA), nB = parseFloat(vB);
+        if (!isNaN(nA) && !isNaN(nB) && String(nA) === vA && String(nB) === vB) return (nA - nB) * dir;
+        return vA.localeCompare(vB, "en", { numeric: true, sensitivity: "base" }) * dir;
+      });
+    }
+    return out;
   }
 
   function updateEbsRawLiveIndicatorsV1178() {
@@ -42384,89 +42553,130 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     const curDirty = (window._ebsRawDirtyByFormV1178 && window._ebsRawDirtyByFormV1178[fk]) || {};
     const curDirtyCnt = Object.keys(curDirty).length;
     const allTot = getTotalDirtyCountAllFormsV1178();
+    const activeFltCnt = Object.keys(window._ebsRawColFiltersV1179 || {}).filter(k => String(window._ebsRawColFiltersV1179[k] || "").trim() !== "").length;
 
+    const clrFltBtn = document.getElementById("ebsRawClearFltBtnV1179");
+    if (clrFltBtn) {
+      clrFltBtn.style.display = activeFltCnt ? "inline-flex" : "none";
+      clrFltBtn.textContent = `🧹 வடிப்பான் அழி (${activeFltCnt})`;
+    }
     const saveBtn = document.getElementById("ebsF3RawSaveBtnV1171");
     if (saveBtn) {
-      saveBtn.textContent = `💾 அனைத்து திருத்தங்களையும் சேமி & D1-இல் ஒத்திசை (${allTot.rows})`;
+      saveBtn.style.display = meta.readOnly ? "none" : "inline-flex";
+      saveBtn.textContent = `💾 சேமி & D1 (${allTot.rows})`;
       saveBtn.style.background = allTot.rows ? "#15803d" : "#475569";
       saveBtn.style.borderColor = allTot.rows ? "#15803d" : "#475569";
     }
+    const impLbl = document.getElementById("ebsRawImportLblV1179");
+    if (impLbl) impLbl.style.display = meta.readOnly ? "none" : "inline-flex";
     const resetBtn = document.getElementById("ebsRawResetFormBtnV1178");
     if (resetBtn) {
-      resetBtn.style.display = curDirtyCnt ? "inline-flex" : "none";
-      resetBtn.textContent = `↩️ ${fk} திருத்தங்களை ரத்து (${curDirtyCnt})`;
+      resetBtn.style.display = (!meta.readOnly && curDirtyCnt) ? "inline-flex" : "none";
+      resetBtn.textContent = `↩️ ரத்து (${curDirtyCnt})`;
     }
     const dirtySpan = document.getElementById("ebsRawDirtyCounterSpanV1178");
     if (dirtySpan) {
-      dirtySpan.textContent = `${curDirtyCnt} வரிசைகள் (மொத்தம் F1–F4: ${allTot.rows} வரிசைகள் / ${allTot.schools} பள்ளிகள்)`;
+      dirtySpan.textContent = meta.readOnly
+        ? "பார்வை & Excel பதிவிறக்கம் மட்டும்"
+        : `✏️ ${curDirtyCnt} வரிசைகள் (மொத்தம் F1–F4: ${allTot.rows} / ${allTot.schools} பள்ளிகள்)`;
     }
     document.querySelectorAll(".ebs-raw-form-tab-v1178").forEach(btn => {
       const bFk = btn.getAttribute("data-form");
       const cnt = Object.keys((window._ebsRawDirtyByFormV1178 && window._ebsRawDirtyByFormV1178[bFk]) || {}).length;
       const badge = btn.querySelector(".ebs-dirty-badge");
-      if (badge) {
-        badge.textContent = cnt ? ` ✏️${cnt}` : "";
-      }
+      if (badge) badge.textContent = cnt ? ` ✏️${cnt}` : "";
     });
   }
+
+  window.onChangeEbsRawMarksTermV1179 = function(termKey) {
+    window._ebsRawMarksTermV1179 = termKey;
+    const fk = window._ebsRawActiveFormV1178;
+    if (fk === "M10" || fk === "M12") {
+      window._ebsRawRowsByFormV1178[fk] = buildMarksRawRowsV1179(fk === "M12" ? "12" : "10", termKey);
+      window._ebsRawPageV1178 = 1;
+      window.renderAdminEbsF3RawGridV1171(true);
+    }
+  };
+
+  window.onHeaderFilterEbsRawV1179 = function(colKey, val) {
+    if (!window._ebsRawColFiltersV1179) window._ebsRawColFiltersV1179 = {};
+    if (String(val || "").trim() === "") delete window._ebsRawColFiltersV1179[colKey];
+    else window._ebsRawColFiltersV1179[colKey] = val;
+    window._ebsRawPageV1178 = 1;
+    // Re-render ONLY tbody + status bar so header input never loses focus!
+    window.renderAdminEbsF3RawGridV1171(false);
+  };
+
+  window.clearAllEbsRawHeaderFiltersV1179 = function() {
+    window._ebsRawColFiltersV1179 = {};
+    window._ebsRawPageV1178 = 1;
+    window.renderAdminEbsF3RawGridV1171(true);
+  };
+
+  window.sortEbsRawByColV1179 = function(colKey) {
+    if (window._ebsRawSortColV1179 === colKey) {
+      window._ebsRawSortDirV1179 = -window._ebsRawSortDirV1179;
+    } else {
+      window._ebsRawSortColV1179 = colKey;
+      window._ebsRawSortDirV1179 = 1;
+    }
+    window._ebsRawPageV1178 = 1;
+    window.renderAdminEbsF3RawGridV1171(true);
+  };
 
   window.switchEbsRawFormTabV1178 = function(formKey) {
     if (!EBS_RAW_FORM_META_V1178[formKey]) return;
     window._ebsRawActiveFormV1178 = formKey;
     window._ebsRawColGrpV1178 = "ALL";
+    window._ebsRawColFiltersV1179 = {};
+    window._ebsRawSortColV1179 = "";
+    window._ebsRawSortDirV1179 = 1;
     window._ebsRawPageV1178 = 1;
     window._ebsRawShowAllV1178 = false;
 
-    document.querySelectorAll(".ebs-raw-form-tab-v1178").forEach(btn => {
-      const active = btn.getAttribute("data-form") === formKey;
-      btn.style.background = active ? "#1e3a8a" : "#fff";
-      btn.style.color = active ? "#fff" : "#1e293b";
-      btn.style.borderColor = active ? "#1e3a8a" : "#cbd5e1";
-    });
-
-    // Update sub-group tabs
-    const meta = getActiveEbsRawMetaV1178();
-    const grpBar = document.getElementById("ebsRawColGrpBarV1178");
-    if (grpBar) {
-      grpBar.innerHTML = `<span style="font-size:0.74rem; font-weight:900; color:#78350f;">புலப் பிரிவுகள் (${formKey}):</span>` +
-        meta.groups.map((g, idx) => `<button type="button" class="btn btn-sm ebsf3-colgrp-tab-v1177" data-grp="${g.key}" onclick="window.switchEbsF3RawColGrpV1177('${g.key}')" style="font-size:0.73rem; font-weight:${idx === 0 ? "900" : "800"}; background:${idx === 0 ? "#b45309" : "#fff"}; color:${idx === 0 ? "#fff" : "#334155"}; border-color:${idx === 0 ? "#b45309" : "#cbd5e1"}; padding:3px 9px;">${g.label}</button>`).join("");
+    if (formKey === "M10" || formKey === "M12") {
+      window._ebsRawRowsByFormV1178[formKey] = buildMarksRawRowsV1179(formKey === "M12" ? "12" : "10", window._ebsRawMarksTermV1179);
     }
 
-    // Update class/dirty filter dropdown
-    const clsSel = document.getElementById("ebsF3RawClsSelV1171");
-    if (clsSel) {
-      if (formKey === "F3") {
-        clsSel.innerHTML = `<option value="ALL">அனைத்து ஆசிரியர்கள்</option><option value="C12">12th கற்பிப்போர் மட்டும்</option><option value="C10">10th கற்பிப்போர் மட்டும்</option><option value="DIRTY">✏️ திருத்தப்பட்டவை மட்டும்</option>`;
+    document.querySelectorAll(".ebs-raw-form-tab-v1178").forEach(btn => {
+      const active = btn.getAttribute("data-form") === formKey;
+      btn.style.background = active ? "#f59e0b" : "rgba(255,255,255,0.14)";
+      btn.style.color = active ? "#111827" : "#fff";
+      btn.style.borderColor = active ? "#fde68a" : "rgba(255,255,255,0.3)";
+    });
+
+    const meta = getActiveEbsRawMetaV1178();
+    const grpSel = document.getElementById("ebsRawColGrpSelV1179");
+    const termSel = document.getElementById("ebsRawExamTermSelV1179");
+    if (grpSel && termSel) {
+      if (meta.isMarksForm) {
+        grpSel.style.display = "none";
+        termSel.style.display = "inline-block";
+        termSel.value = window._ebsRawMarksTermV1179;
       } else {
-        clsSel.innerHTML = `<option value="ALL">அனைத்துப் பதிவுகள்</option><option value="DIRTY">✏️ திருத்தப்பட்டவை மட்டும்</option>`;
+        termSel.style.display = "none";
+        grpSel.style.display = "inline-block";
+        grpSel.innerHTML = meta.groups.map(g => `<option value="${g.key}">${g.label}</option>`).join("");
+        grpSel.value = "ALL";
       }
     }
 
-    // Update export button label
     const expBtn = document.getElementById("ebsRawExportBtnV1178");
-    if (expBtn) {
-      expBtn.textContent = `📥 ${formKey} Excel பதிவிறக்கம் (${meta.fields.length} புலங்கள்)`;
-    }
+    if (expBtn) expBtn.textContent = `📥 ${formKey} Excel`;
 
-    window.renderAdminEbsF3RawGridV1171();
+    window.renderAdminEbsF3RawGridV1171(true);
   };
 
   window.switchEbsF3RawColGrpV1177 = function(grpKey) {
     window._ebsRawColGrpV1178 = grpKey || "ALL";
-    document.querySelectorAll(".ebsf3-colgrp-tab-v1177").forEach(btn => {
-      const active = btn.getAttribute("data-grp") === window._ebsRawColGrpV1178;
-      btn.style.background = active ? "#b45309" : "#fff";
-      btn.style.color = active ? "#fff" : "#334155";
-      btn.style.borderColor = active ? "#b45309" : "#cbd5e1";
-    });
-    window.renderAdminEbsF3RawGridV1171();
+    window.renderAdminEbsF3RawGridV1171(true);
   };
 
   window.resetCurrentEbsRawFormDirtyV1178 = function() {
     const fk = window._ebsRawActiveFormV1178 || "F3";
     if (!confirm(`${fk} படிவத்தில் சேமிக்கப்படாத திருத்தங்கள் அனைத்தையும் ரத்து செய்யவா?`)) return;
     window._ebsRawDirtyByFormV1178[fk] = {};
-    window.renderAdminEbsF3RawGridV1171();
+    window.renderAdminEbsF3RawGridV1171(false);
     if (typeof showToast === "function") showToast(`↩️ ${fk} படிவத் திருத்தங்கள் ரத்து செய்யப்பட்டன.`, "#0369a1");
   };
 
@@ -42477,95 +42687,80 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     window._ebsRawPageV1178 = 1;
     window._ebsRawShowAllV1178 = false;
     window._ebsRawColGrpV1178 = "ALL";
+    window._ebsRawColFiltersV1179 = {};
+    window._ebsRawSortColV1179 = "";
 
-    const schools = (typeof getEbs282MasterSchools === "function") ? getEbs282MasterSchools() : [];
-    const blocks = Array.from(new Set(schools.map(s => s && s.block).filter(Boolean))).sort();
     const esc = (s) => (typeof escapeHtmlAttr === "function") ? escapeHtmlAttr(String(s == null ? "" : s)) : String(s == null ? "" : s);
     const counts = window._ebsRawRowsByFormV1178;
+    const terms = getExamTermsListV1179();
 
     let modal = document.getElementById("admEbsF3RawEditorModalV1171");
     if (!modal) {
       modal = document.createElement("div");
       modal.id = "admEbsF3RawEditorModalV1171";
-      modal.style.cssText = "position:fixed; inset:0; z-index:99994; background:rgba(15,23,42,0.82); display:flex; align-items:flex-start; justify-content:center; padding:8px; overflow-y:auto;";
       document.body.appendChild(modal);
     }
+    modal.style.cssText = "position:fixed; inset:0; z-index:99994; background:#f8fafc; display:flex; flex-direction:column; width:100vw; height:100vh; overflow:hidden;";
 
     modal.innerHTML = `
       <style>
-        .ebs-raw-cell-inp-v1178 { width:100%; border:1px solid transparent; background:transparent; font-size:0.73rem; font-weight:700; padding:4px 5px; outline:none; color:#0f172a; transition:background 0.12s, border-color 0.12s; }
+        .ebs-raw-cell-inp-v1178 { width:100%; border:1px solid transparent; background:transparent; font-size:0.74rem; font-weight:700; padding:3px 5px; outline:none; color:#0f172a; transition:background 0.1s, border-color 0.1s; }
         .ebs-raw-cell-inp-v1178:hover { background:#f1f5f9; border-color:#cbd5e1; }
         .ebs-raw-cell-inp-v1178:focus { background:#eff6ff !important; border-color:#2563eb !important; box-shadow:inset 0 0 0 1px #2563eb; }
         td.ebs-cell-dirty-v1178 { background:#dcfce7 !important; border-left:3px solid #16a34a !important; }
+        .ebs-hdr-flt-v1179 { width:100%; box-sizing:border-box; border:1px solid #475569; border-radius:3px; background:#fff; color:#0f172a; font-size:0.69rem; font-weight:700; padding:2px 4px; outline:none; }
+        .ebs-hdr-flt-v1179:focus { border-color:#f59e0b; box-shadow:0 0 0 1px #f59e0b; }
+        .ebs-th-sort-v1179 { cursor:pointer; user-select:none; }
+        .ebs-th-sort-v1179:hover { background:#1e3a8a !important; }
+        .ebs-pin-shadow-v1179 { box-shadow:3px 0 5px -2px rgba(15,23,42,0.22); }
       </style>
-      <div style="background:#f8fafc; width:100%; max-width:1480px; border-radius:14px; overflow:hidden; box-shadow:0 20px 55px rgba(0,0,0,0.45); margin:4px auto;">
-        <div style="background:linear-gradient(135deg,#1e3a8a,#b45309); color:#fff; padding:10px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-          <div>
-            <div style="font-size:1.02rem; font-weight:900;">📝 EBS படிவம் 1, 2, 3 &amp; 4 — நிர்வாகி நேரடி அட்டவணை &amp; Excel Raw Data திருத்தி (v11.78)</div>
-            <div style="font-size:0.74rem; color:#fef3c7; font-weight:700;">✏️ எந்தக் கட்டத்தையும் கிளிக் செய்து நேரடியாகத் திருத்தலாம் (Enter / ↓ அடுத்த வரிசை • Esc பழைய மதிப்பு) — அல்லது Excel பதிவிறக்கி மொத்தமாகத் திருத்தி பதிவேற்றி D1-இல் சேமிக்கலாம்.</div>
-          </div>
-          <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('admEbsF3RawEditorModalV1171').style.display='none'" style="font-weight:900;">✖ மூடு</button>
+      <!-- Single Compact Top Toolbar (Maximized Working Area) -->
+      <div style="background:linear-gradient(135deg,#0f294a,#1e3a8a); color:#fff; padding:6px 12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; flex-shrink:0; border-bottom:2px solid #f59e0b;">
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:5px;">
+          <span style="font-size:0.84rem; font-weight:900; margin-right:4px;">📝 Raw Data</span>
+          <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F1" onclick="window.switchEbsRawFormTabV1178('F1')" style="font-size:0.72rem; font-weight:900; padding:3px 8px; border:1px solid rgba(255,255,255,0.3);">F1 (${counts.F1.length})<span class="ebs-dirty-badge"></span></button>
+          <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F2" onclick="window.switchEbsRawFormTabV1178('F2')" style="font-size:0.72rem; font-weight:900; padding:3px 8px; border:1px solid rgba(255,255,255,0.3);">F2 (${counts.F2.length})<span class="ebs-dirty-badge"></span></button>
+          <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F3" onclick="window.switchEbsRawFormTabV1178('F3')" style="font-size:0.72rem; font-weight:900; padding:3px 8px; border:1px solid rgba(255,255,255,0.3);">F3 (${counts.F3.length})<span class="ebs-dirty-badge"></span></button>
+          <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F4" onclick="window.switchEbsRawFormTabV1178('F4')" style="font-size:0.72rem; font-weight:900; padding:3px 8px; border:1px solid rgba(255,255,255,0.3);">F4 (${counts.F4.length})<span class="ebs-dirty-badge"></span></button>
+          <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="M10" onclick="window.switchEbsRawFormTabV1178('M10')" style="font-size:0.72rem; font-weight:900; padding:3px 8px; border:1px solid rgba(255,255,255,0.3);">🎓 10th மதிப்பெண்</button>
+          <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="M12" onclick="window.switchEbsRawFormTabV1178('M12')" style="font-size:0.72rem; font-weight:900; padding:3px 8px; border:1px solid rgba(255,255,255,0.3);">🎓 12th மதிப்பெண்</button>
+          <!-- Single Combined Dropdown for Column Groups (F1-F4) -->
+          <select id="ebsRawColGrpSelV1179" onchange="window.switchEbsF3RawColGrpV1177(this.value)" style="background:#fffbeb; color:#78350f; border:1px solid #f59e0b; border-radius:6px; font-size:0.73rem; font-weight:900; padding:3px 8px; cursor:pointer; max-width:240px;"></select>
+          <!-- Exam Term Dropdown (M10 / M12) -->
+          <select id="ebsRawExamTermSelV1179" onchange="window.onChangeEbsRawMarksTermV1179(this.value)" style="display:none; background:#ecfdf5; color:#065f46; border:1px solid #34d399; border-radius:6px; font-size:0.73rem; font-weight:900; padding:3px 8px; cursor:pointer; max-width:230px;">
+            ${terms.map(t => `<option value="${esc(t.key)}">${esc(t.shortName || t.key)}</option>`).join("")}
+          </select>
         </div>
 
-        <!-- Form 1 / 2 / 3 / 4 Primary Switcher -->
-        <div style="padding:8px 16px; background:#eff6ff; border-bottom:1px solid #bfdbfe; display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-          <span style="font-size:0.75rem; font-weight:900; color:#1e3a8a;">EBS படிவம் தேர்வு:</span>
-          <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F1" onclick="window.switchEbsRawFormTabV1178('F1')" style="font-size:0.76rem; font-weight:900; background:#fff; color:#1e293b; border:1px solid #cbd5e1; padding:4px 11px;">🏫 படிவம் 1 — பள்ளி &amp; எண்ணிக்கை (${counts.F1.length})<span class="ebs-dirty-badge"></span></button>
-          <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F2" onclick="window.switchEbsRawFormTabV1178('F2')" style="font-size:0.76rem; font-weight:900; background:#fff; color:#1e293b; border:1px solid #cbd5e1; padding:4px 11px;">📊 படிவம் 2 — +2 பாடவாரியான மாணவர் (${counts.F2.length})<span class="ebs-dirty-badge"></span></button>
-          <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F3" onclick="window.switchEbsRawFormTabV1178('F3')" style="font-size:0.76rem; font-weight:900; background:#1e3a8a; color:#fff; border:1px solid #1e3a8a; padding:4px 11px;">👨‍🏫 படிவம் 3 — ஆசிரியர்கள் (${counts.F3.length})<span class="ebs-dirty-badge"></span></button>
-          <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F4" onclick="window.switchEbsRawFormTabV1178('F4')" style="font-size:0.76rem; font-weight:900; background:#fff; color:#1e293b; border:1px solid #cbd5e1; padding:4px 11px;">🏢 படிவம் 4 — அலுவலகப் பணியாளர்கள் (${counts.F4.length})<span class="ebs-dirty-badge"></span></button>
-        </div>
-
-        <!-- Column Group Sub-Tabs -->
-        <div id="ebsRawColGrpBarV1178" style="padding:7px 16px; background:#fffbeb; border-bottom:1px solid #fde68a; display:flex; flex-wrap:wrap; gap:6px; align-items:center;"></div>
-
-        <!-- Filters & Actions -->
-        <div style="padding:9px 16px; background:#fff; border-bottom:1px solid #cbd5e1; display:flex; flex-wrap:wrap; gap:6px; align-items:center; justify-content:space-between;">
-          <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-            <select id="ebsF3RawSchoolSelV1171" class="form-control" style="max-width:210px; font-size:0.75rem; font-weight:800;" onchange="window._ebsRawPageV1178=1; window.renderAdminEbsF3RawGridV1171()">
-              <option value="ALL">🏫 அனைத்துப் பள்ளிகள் (${schools.length})</option>
-              ${schools.map(s => `<option value="${esc(s.uNo)}">${esc(s.uNo)} — ${esc(s.nameEn || s.nameTa || "")}</option>`).join("")}
-            </select>
-            <select id="ebsF3RawBlockSelV1171" class="form-control" style="max-width:130px; font-size:0.75rem; font-weight:800;" onchange="window._ebsRawPageV1178=1; window.renderAdminEbsF3RawGridV1171()">
-              <option value="ALL">அனைத்து ஒன்றியம்</option>
-              ${blocks.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("")}
-            </select>
-            <select id="ebsF3RawMgmtSelV1171" class="form-control" style="max-width:118px; font-size:0.75rem; font-weight:800;" onchange="window._ebsRawPageV1178=1; window.renderAdminEbsF3RawGridV1171()">
-              <option value="ALL">அனைத்து நிர்வாகம்</option>
-              <option value="GOVT">அரசு (1G)</option>
-              <option value="AIDED">உதவிபெறும் (2A)</option>
-              <option value="MATRIC">மெட்ரிக் (3P)</option>
-            </select>
-            <select id="ebsF3RawClsSelV1171" class="form-control" style="max-width:148px; font-size:0.75rem; font-weight:800;" onchange="window._ebsRawPageV1178=1; window.renderAdminEbsF3RawGridV1171()"></select>
-            <input type="text" id="ebsF3RawSearchV1171" class="form-control" placeholder="🔍 U.No / பள்ளி / பெயர் / EMIS..." style="width:185px; font-size:0.75rem; font-weight:700;" oninput="window._ebsRawPageV1178=1; window.renderAdminEbsF3RawGridV1171()">
-          </div>
-          <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-            <button type="button" id="ebsRawResetFormBtnV1178" class="btn btn-outline btn-sm" onclick="window.resetCurrentEbsRawFormDirtyV1178()" style="display:none; font-weight:800; color:#b91c1c; border-color:#fca5a5;">↩️ திருத்தங்களை ரத்து</button>
-            <button type="button" id="ebsRawExportBtnV1178" class="btn btn-primary btn-sm" onclick="window.exportAdminEbsF3RawExcelV1171()" style="background:#0369a1; border-color:#0369a1; font-weight:900;">📥 F3 Excel பதிவிறக்கம்</button>
-            <label class="btn btn-primary btn-sm" style="background:#6d28d9; border-color:#6d28d9; font-weight:900; margin:0; cursor:pointer;">
-              📤 Excel பதிவேற்றம்
-              <input type="file" id="ebsF3RawImportInpV1171" accept=".xlsx,.xls" style="display:none;" onchange="window.importAdminEbsF3RawExcelV1171(this)">
-            </label>
-            <button type="button" id="ebsF3RawSaveBtnV1171" class="btn btn-primary btn-sm" onclick="window.saveAdminEbsF3RawChangesV1171()" style="background:#475569; border-color:#475569; font-weight:900;">💾 அனைத்து திருத்தங்களையும் சேமி &amp; D1-இல் ஒத்திசை (0)</button>
-          </div>
-        </div>
-
-        <div style="padding:10px 16px;">
-          <div id="ebsF3RawStatusBarV1171" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px; font-size:0.76rem; font-weight:800; color:#334155;"></div>
-          <div style="max-height:500px; overflow:auto; border:1px solid #94a3b8; border-radius:6px; background:#fff;">
-            <table style="border-collapse:collapse; width:max-content; min-width:100%; font-size:0.74rem;">
-              <thead id="ebsF3RawTheadV1177"></thead>
-              <tbody id="ebsF3RawTbodyV1171"></tbody>
-            </table>
-          </div>
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:5px;">
+          <button type="button" id="ebsRawClearFltBtnV1179" class="btn btn-sm" onclick="window.clearAllEbsRawHeaderFiltersV1179()" style="display:none; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; font-size:0.72rem; font-weight:900; padding:3px 8px;">🧹 வடிப்பான் அழி</button>
+          <button type="button" id="ebsRawResetFormBtnV1178" class="btn btn-sm" onclick="window.resetCurrentEbsRawFormDirtyV1178()" style="display:none; background:#fee2e2; color:#991b1b; border:1px solid #f87171; font-size:0.72rem; font-weight:900; padding:3px 8px;">↩️ ரத்து</button>
+          <button type="button" id="ebsRawExportBtnV1178" class="btn btn-primary btn-sm" onclick="window.exportAdminEbsF3RawExcelV1171()" style="background:#0284c7; border-color:#38bdf8; font-size:0.72rem; font-weight:900; padding:3px 9px;">📥 F3 Excel</button>
+          <label id="ebsRawImportLblV1179" class="btn btn-primary btn-sm" style="background:#7c3aed; border-color:#a78bfa; font-size:0.72rem; font-weight:900; padding:3px 9px; margin:0; cursor:pointer;">
+            📤 பதிவேற்று
+            <input type="file" id="ebsF3RawImportInpV1171" accept=".xlsx,.xls" style="display:none;" onchange="window.importAdminEbsF3RawExcelV1171(this)">
+          </label>
+          <button type="button" id="ebsF3RawSaveBtnV1171" class="btn btn-primary btn-sm" onclick="window.saveAdminEbsF3RawChangesV1171()" style="background:#475569; border-color:#94a3b8; font-size:0.72rem; font-weight:900; padding:3px 9px;">💾 சேமி &amp; D1 (0)</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('admEbsF3RawEditorModalV1171').style.display='none'" style="font-size:0.72rem; font-weight:900; padding:3px 9px;">✖ மூடு</button>
         </div>
       </div>
+
+      <!-- Maximized Full-Height Spreadsheet Working Area -->
+      <div style="flex:1; min-height:0; overflow:auto; background:#fff; position:relative;">
+        <table style="border-collapse:collapse; width:max-content; min-width:100%; font-size:0.74rem;">
+          <thead id="ebsF3RawTheadV1177"></thead>
+          <tbody id="ebsF3RawTbodyV1171"></tbody>
+        </table>
+      </div>
+
+      <!-- Slim Bottom Status & Pagination Bar -->
+      <div id="ebsF3RawStatusBarV1171" style="flex-shrink:0; padding:5px 12px; background:#f1f5f9; border-top:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-size:0.73rem; font-weight:800; color:#334155;"></div>
     `;
     modal.style.display = "flex";
     window.switchEbsRawFormTabV1178("F3");
   };
 
-  window.renderAdminEbsF3RawGridV1171 = function() {
+  window.renderAdminEbsF3RawGridV1171 = function(rebuildHeader) {
     const thead = document.getElementById("ebsF3RawTheadV1177");
     const tbody = document.getElementById("ebsF3RawTbodyV1171");
     const bar = document.getElementById("ebsF3RawStatusBarV1171");
@@ -42573,17 +42768,39 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
 
     const fk = window._ebsRawActiveFormV1178 || "F3";
     const meta = getActiveEbsRawMetaV1178();
-    const visFields = getVisibleEbsRawFieldsV1178();
-    const idColLabel = meta.isStaffForm ? "EMIS ID" : "UDISE No";
+    const visFields = getScrollableEbsRawFieldsV1179();
+    const hasPinnedName = meta.isStaffForm || meta.isMarksForm;
+    const idColLabel = (meta.isStaffForm || meta.isMarksForm) ? "EMIS / ID" : "UDISE No";
+    const esc = (s) => (typeof escapeHtmlAttr === "function") ? escapeHtmlAttr(String(s == null ? "" : s)) : String(s == null ? "" : s);
+    const flts = window._ebsRawColFiltersV1179 || {};
+    const sCol = window._ebsRawSortColV1179;
+    const sDir = window._ebsRawSortDirV1179 || 1;
+    const sortArrow = (k) => sCol === k ? (sDir > 0 ? " ▲" : " ▼") : "";
 
-    if (thead) {
+    // Sticky left offsets: School Name (left:0, 175px) + Staff/Student English Name (left:175px, 165px)
+    const SCH_W = 175;
+    const NAME_W = 165;
+
+    if (thead && (rebuildHeader !== false || !thead.innerHTML.trim())) {
+      const hdrFltInp = (colKey, ph) => `<input type="text" class="ebs-hdr-flt-v1179" value="${esc(flts[colKey] || "")}" placeholder="${ph || "🔍..."}" oninput="window.onHeaderFilterEbsRawV1179('${colKey}', this.value)">`;
       thead.innerHTML = `
-        <tr style="background:#0f294a; color:#fff; position:sticky; top:0; z-index:4;">
-          <th style="border:1px solid #334155; padding:5px 6px; text-align:center; width:40px; position:sticky; left:0; z-index:5; background:#0f294a;">#</th>
-          <th style="border:1px solid #334155; padding:5px 6px; width:54px; position:sticky; left:40px; z-index:5; background:#0f294a;">U.No</th>
-          <th style="border:1px solid #334155; padding:5px 6px; width:150px; position:sticky; left:94px; z-index:5; background:#0f294a;">பள்ளி (School)</th>
-          <th style="border:1px solid #334155; padding:5px 6px; width:96px; position:sticky; left:244px; z-index:5; background:#0f294a;">${idColLabel}</th>
-          ${visFields.map(f => `<th style="border:1px solid #334155; padding:5px 6px; min-width:${f.width}px; white-space:nowrap;">${f.label}</th>`).join("")}
+        <tr style="background:#0f294a; color:#fff; position:sticky; top:0; z-index:5;">
+          <th style="border:1px solid #334155; padding:4px 5px; text-align:center; width:38px; min-width:38px;">#</th>
+          <th class="ebs-th-sort-v1179" onclick="window.sortEbsRawByColV1179('uNo')" style="border:1px solid #334155; padding:4px 5px; width:56px; min-width:56px; white-space:nowrap;">U.No${sortArrow("uNo")}</th>
+          <th class="ebs-th-sort-v1179 ${!hasPinnedName ? "ebs-pin-shadow-v1179" : ""}" onclick="window.sortEbsRawByColV1179('schoolName')" style="border:1px solid #334155; padding:4px 6px; width:${SCH_W}px; min-width:${SCH_W}px; max-width:${SCH_W}px; position:sticky; left:0; z-index:7; background:#0f294a; white-space:nowrap;">பள்ளி (School)${sortArrow("schoolName")}</th>
+          ${hasPinnedName ? `<th class="ebs-th-sort-v1179 ebs-pin-shadow-v1179" onclick="window.sortEbsRawByColV1179('name')" style="border:1px solid #334155; padding:4px 6px; width:${NAME_W}px; min-width:${NAME_W}px; max-width:${NAME_W}px; position:sticky; left:${SCH_W}px; z-index:7; background:#0f294a; white-space:nowrap;">${meta.pinnedNameLabel || "பெயர் (English)"}${sortArrow("name")}</th>` : ""}
+          <th class="ebs-th-sort-v1179" onclick="window.sortEbsRawByColV1179('staffId')" style="border:1px solid #334155; padding:4px 6px; width:96px; min-width:96px; white-space:nowrap;">${idColLabel}${sortArrow("staffId")}</th>
+          ${!meta.isMarksForm ? `<th class="ebs-th-sort-v1179" onclick="window.sortEbsRawByColV1179('block')" style="border:1px solid #334155; padding:4px 6px; min-width:100px; white-space:nowrap;">ஒன்றியம்${sortArrow("block")}</th>` : ""}
+          ${visFields.map(f => `<th class="ebs-th-sort-v1179" onclick="window.sortEbsRawByColV1179('${f.key}')" style="border:1px solid #334155; padding:4px 6px; min-width:${f.width}px; white-space:nowrap;">${f.label}${sortArrow(f.key)}</th>`).join("")}
+        </tr>
+        <tr style="background:#1e293b; position:sticky; top:27px; z-index:5;">
+          <th style="border:1px solid #334155; padding:2px 3px; text-align:center; color:#94a3b8; font-size:0.65rem;">🔍</th>
+          <th style="border:1px solid #334155; padding:2px 3px;">${hdrFltInp("uNo", "U.No")}</th>
+          <th class="${!hasPinnedName ? "ebs-pin-shadow-v1179" : ""}" style="border:1px solid #334155; padding:2px 4px; position:sticky; left:0; z-index:7; background:#1e293b;">${hdrFltInp("schoolName", "பள்ளி...")}</th>
+          ${hasPinnedName ? `<th class="ebs-pin-shadow-v1179" style="border:1px solid #334155; padding:2px 4px; position:sticky; left:${SCH_W}px; z-index:7; background:#1e293b;">${hdrFltInp("name", "பெயர்...")}</th>` : ""}
+          <th style="border:1px solid #334155; padding:2px 3px;">${hdrFltInp("staffId", idColLabel)}</th>
+          ${!meta.isMarksForm ? `<th style="border:1px solid #334155; padding:2px 3px;">${hdrFltInp("block", "ஒன்றியம்")}</th>` : ""}
+          ${visFields.map(f => `<th style="border:1px solid #334155; padding:2px 3px;">${hdrFltInp(f.key, f.num ? "> / =" : "வடிகட்டு...")}</th>`).join("")}
         </tr>
       `;
     }
@@ -42591,33 +42808,56 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     const filtered = getFilteredEbsRawRowsV1178();
     const dirty = (window._ebsRawDirtyByFormV1178 && window._ebsRawDirtyByFormV1178[fk]) || {};
 
-    const perPage = 50;
+    const perPage = 80;
     const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
     if (window._ebsRawPageV1178 > totalPages) window._ebsRawPageV1178 = totalPages;
     const startIdx = window._ebsRawShowAllV1178 ? 0 : (window._ebsRawPageV1178 - 1) * perPage;
     const slice = window._ebsRawShowAllV1178 ? filtered : filtered.slice(startIdx, startIdx + perPage);
-    const esc = (s) => (typeof escapeHtmlAttr === "function") ? escapeHtmlAttr(String(s == null ? "" : s)) : String(s == null ? "" : s);
 
     if (bar) {
       bar.innerHTML = `
-        <div><strong>${meta.title}</strong> &bull; காட்டப்படுபவை: <strong>${slice.length}</strong> / <strong>${filtered.length}</strong> வரிசைகள் (${visFields.length} புலங்கள்) &bull; ✏️ திருத்தப்பட்டவை: <strong id="ebsRawDirtyCounterSpanV1178" style="color:#15803d;"></strong></div>
+        <div><strong>${meta.title}</strong> &bull; காட்டப்படுபவை: <strong>${slice.length}</strong> / <strong>${filtered.length}</strong> வரிசைகள் &bull; <span id="ebsRawDirtyCounterSpanV1178" style="color:#15803d;"></span>${!meta.readOnly ? ' &bull; <span style="color:#64748b;">Enter / ↓ அடுத்த வரிசை • Esc பழைய மதிப்பு</span>' : ""}</div>
         <div style="display:flex; gap:6px; align-items:center;">
           ${!window._ebsRawShowAllV1178 && totalPages > 1 ? `
-            <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px; font-size:0.72rem;" ${window._ebsRawPageV1178 <= 1 ? "disabled" : ""} onclick="window._ebsRawPageV1178--; window.renderAdminEbsF3RawGridV1171()">◀ முந்தைய</button>
+            <button type="button" class="btn btn-outline btn-sm" style="padding:1px 7px; font-size:0.71rem;" ${window._ebsRawPageV1178 <= 1 ? "disabled" : ""} onclick="window._ebsRawPageV1178--; window.renderAdminEbsF3RawGridV1171(false)">◀ முந்தைய</button>
             <span>பக்கம் ${window._ebsRawPageV1178} / ${totalPages}</span>
-            <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px; font-size:0.72rem;" ${window._ebsRawPageV1178 >= totalPages ? "disabled" : ""} onclick="window._ebsRawPageV1178++; window.renderAdminEbsF3RawGridV1171()">அடுத்த ▶</button>
+            <button type="button" class="btn btn-outline btn-sm" style="padding:1px 7px; font-size:0.71rem;" ${window._ebsRawPageV1178 >= totalPages ? "disabled" : ""} onclick="window._ebsRawPageV1178++; window.renderAdminEbsF3RawGridV1171(false)">அடுத்த ▶</button>
           ` : ""}
-          ${filtered.length > perPage ? `<button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px; font-size:0.72rem;" onclick="window._ebsRawShowAllV1178=!window._ebsRawShowAllV1178; window.renderAdminEbsF3RawGridV1171()">${window._ebsRawShowAllV1178 ? "50 வரிசைகளாகக் காட்டு" : "அனைத்தும் காட்டு"}</button>` : ""}
+          ${filtered.length > perPage ? `<button type="button" class="btn btn-outline btn-sm" style="padding:1px 7px; font-size:0.71rem;" onclick="window._ebsRawShowAllV1178=!window._ebsRawShowAllV1178; window.renderAdminEbsF3RawGridV1171(false)">${window._ebsRawShowAllV1178 ? "80 வரிசைகளாகக் காட்டு" : "அனைத்தும் காட்டு"}</button>` : ""}
         </div>
       `;
     }
+
+    const totalCols = visFields.length + (hasPinnedName ? 5 : 4) + (!meta.isMarksForm ? 1 : 0);
 
     tbody.innerHTML = slice.length ? slice.map((r, rIdx) => {
       const dRec = dirty[r.rowKey];
       const isDirty = !!dRec;
       const rowBg = isDirty ? "#f0fdf4" : (rIdx % 2 ? "#f8fafc" : "#fff");
+
+      // Pinned English Name Cell (Editable for F3/F4, Read-only for M10/M12)
+      let pinnedNameCell = "";
+      if (hasPinnedName) {
+        const curName = (dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "name")) ? dRec.changes.name : r.name;
+        const nameEdited = !!(dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "name"));
+        const nameBg = nameEdited ? "#dcfce7" : rowBg;
+        if (meta.readOnly) {
+          pinnedNameCell = `<td class="ebs-pin-shadow-v1179" style="border:1px solid #cbd5e1; padding:3px 6px; font-weight:800; color:#0f172a; width:${NAME_W}px; min-width:${NAME_W}px; max-width:${NAME_W}px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; position:sticky; left:${SCH_W}px; z-index:3; background:${rowBg};" title="${esc(curName)}">${esc(curName)}</td>`;
+        } else {
+          pinnedNameCell = `<td class="ebs-pin-shadow-v1179 ${nameEdited ? "ebs-cell-dirty-v1178" : ""}" style="border:1px solid #cbd5e1; padding:0; width:${NAME_W}px; min-width:${NAME_W}px; max-width:${NAME_W}px; position:sticky; left:${SCH_W}px; z-index:3; background:${nameBg};">
+            <input type="text" value="${esc(curName)}" class="ebs-raw-cell-inp-v1178" data-ridx="${rIdx}" data-cidx="-1" data-rk="${esc(r.rowKey)}" data-fk="name" oninput="window.onEditEbsF3RawCellV1171(this)" onkeydown="window.onKeyEbsRawCellV1178(event,this)" style="font-weight:800; color:#0f172a;">
+          </td>`;
+        }
+      }
+
       const cells = visFields.map((f, cIdx) => {
         const curVal = (dRec && Object.prototype.hasOwnProperty.call(dRec.changes, f.key)) ? dRec.changes[f.key] : r[f.key];
+        if (meta.readOnly) {
+          const isPass = f.key === "resultType" && curVal === "PASS";
+          const isFail = f.key === "resultType" && (curVal === "FAIL" || curVal === "FAIL_1S");
+          const color = isPass ? "#15803d" : (isFail ? "#dc2626" : "#0f172a");
+          return `<td style="border:1px solid #cbd5e1; padding:3px 6px; font-weight:${(f.key === "total" || f.key === "resultType") ? "900" : "600"}; color:${color}; text-align:${f.num ? "right" : "left"}; white-space:nowrap;">${esc(curVal)}</td>`;
+        }
         const cellEdited = !!(dRec && Object.prototype.hasOwnProperty.call(dRec.changes, f.key));
         const tdCls = cellEdited ? "ebs-cell-dirty-v1178" : "";
         if (f.type === "select") {
@@ -42634,21 +42874,24 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       }).join("");
 
       return `<tr data-tr-rk="${esc(r.rowKey)}" style="background:${rowBg};">
-        <td style="border:1px solid #cbd5e1; padding:3px 5px; text-align:center; font-weight:800; color:#64748b; position:sticky; left:0; z-index:2; background:${rowBg};">${startIdx + rIdx + 1}</td>
-        <td style="border:1px solid #cbd5e1; padding:3px 5px; font-weight:900; color:#4c1d95; position:sticky; left:40px; z-index:2; background:${rowBg};">${esc(r.uNo)}</td>
-        <td style="border:1px solid #cbd5e1; padding:3px 5px; font-weight:700; max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; position:sticky; left:94px; z-index:2; background:${rowBg};" title="${esc(r.schoolName)}">${esc(r.schoolName)}</td>
-        <td style="border:1px solid #cbd5e1; padding:3px 5px; font-family:monospace; font-weight:800; position:sticky; left:244px; z-index:2; background:${rowBg};">${esc(r.staffId)}</td>
+        <td style="border:1px solid #cbd5e1; padding:3px 5px; text-align:center; font-weight:800; color:#64748b;">${startIdx + rIdx + 1}</td>
+        <td style="border:1px solid #cbd5e1; padding:3px 5px; font-weight:900; color:#4c1d95;">${esc(r.uNo)}</td>
+        <td class="${!hasPinnedName ? "ebs-pin-shadow-v1179" : ""}" style="border:1px solid #cbd5e1; padding:3px 6px; font-weight:700; width:${SCH_W}px; min-width:${SCH_W}px; max-width:${SCH_W}px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; position:sticky; left:0; z-index:3; background:${rowBg};" title="${esc(r.schoolName)}">${esc(r.schoolName)}</td>
+        ${pinnedNameCell}
+        <td style="border:1px solid #cbd5e1; padding:3px 5px; font-family:monospace; font-weight:800; color:#334155;">${esc(r.staffId)}</td>
+        ${!meta.isMarksForm ? `<td style="border:1px solid #cbd5e1; padding:3px 5px; font-weight:600; color:#475569; white-space:nowrap;">${esc(r.block)}</td>` : ""}
         ${cells}
       </tr>`;
-    }).join("") : `<tr><td colspan="${visFields.length + 4}" style="text-align:center; padding:18px; color:#64748b; font-weight:800;">பொருந்தும் தரவுகள் ஏதும் இல்லை</td></tr>`;
+    }).join("") : `<tr><td colspan="${totalCols}" style="text-align:center; padding:24px; color:#64748b; font-weight:800;">பொருந்தும் தரவுகள் ஏதும் இல்லை</td></tr>`;
 
     updateEbsRawLiveIndicatorsV1178();
   };
 
-  // Live zero-rerender inline edit handler
   window.onEditEbsF3RawCellV1171 = function(el) {
     if (!el || !el.getAttribute) return;
     const fk = window._ebsRawActiveFormV1178 || "F3";
+    const meta = getActiveEbsRawMetaV1178();
+    if (meta.readOnly) return;
     const rowKey = el.getAttribute("data-rk");
     const fieldKey = el.getAttribute("data-fk");
     const rows = (window._ebsRawRowsByFormV1178 && window._ebsRawRowsByFormV1178[fk]) || [];
@@ -42678,13 +42921,15 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       const rIdx = Number(el.getAttribute("data-ridx") || 0);
       const bg = rowDirty ? "#f0fdf4" : (rIdx % 2 ? "#f8fafc" : "#fff");
       tr.style.background = bg;
-      const tds = tr.querySelectorAll("td");
-      for (let i = 0; i < 4 && i < tds.length; i++) tds[i].style.background = bg;
+      const schTd = tr.children[2];
+      if (schTd) schTd.style.background = bg;
+      if (meta.isStaffForm && tr.children[3] && !tr.children[3].classList.contains("ebs-cell-dirty-v1178")) {
+        tr.children[3].style.background = bg;
+      }
     }
     updateEbsRawLiveIndicatorsV1178();
   };
 
-  // Excel-like keyboard navigation (Enter / ArrowUp / ArrowDown / Escape)
   window.onKeyEbsRawCellV1178 = function(ev, el) {
     if (!ev || !el) return;
     const isSelect = el.tagName === "SELECT";
@@ -42725,16 +42970,25 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     const out = filtered.map(r => {
       const dRec = dirty[r.rowKey];
       const getVal = (k) => (dRec && Object.prototype.hasOwnProperty.call(dRec.changes, k)) ? dRec.changes[k] : r[k];
-      const obj = meta.isStaffForm
-        ? { "U.No": r.uNo, "School_Name": r.schoolName, "Block": r.block, "EMIS_ID": r.staffId }
-        : { "U.No": r.uNo, "UDISE_No": r.staffId, "School_Name": r.schoolName, "Block": r.block };
-      meta.fields.forEach(f => { obj[f.xlsCol] = getVal(f.key); });
+      let obj;
+      if (meta.isMarksForm) {
+        obj = { "U.No": r.uNo, "School_Name": r.schoolName, "Student_Name": r.name, "EMIS_Roll": r.staffId };
+      } else if (meta.isStaffForm) {
+        obj = { "U.No": r.uNo, "School_Name": r.schoolName, "Name": getVal("name"), "EMIS_ID": r.staffId, "Block": r.block };
+      } else {
+        obj = { "U.No": r.uNo, "School_Name": r.schoolName, "UDISE_No": r.staffId, "Block": r.block };
+      }
+      meta.fields.forEach(f => {
+        if (meta.isStaffForm && f.isPinnedName) return;
+        obj[f.xlsCol] = getVal(f.key);
+      });
       return obj;
     });
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(out), meta.sheetName);
-    XLSX.writeFile(wb, meta.xlsName);
-    if (typeof showToast === "function") showToast(`✅ ${fk}: ${out.length} வரிசைகள் (${meta.fields.length} புலங்கள்) Excel பதிவிறக்கப்பட்டன!`, "#15803d");
+    const fname = meta.isMarksForm ? `${fk}_${window._ebsRawMarksTermV1179 || "EXAM"}_MARKS.xlsx` : meta.xlsName;
+    XLSX.writeFile(wb, fname);
+    if (typeof showToast === "function") showToast(`✅ ${fk}: ${out.length} வரிசைகள் Excel (.xlsx) பதிவிறக்கப்பட்டன!`, "#15803d");
   };
 
   window.importAdminEbsF3RawExcelV1171 = function(inputEl) {
@@ -42742,6 +42996,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     if (!file || typeof XLSX === "undefined") return;
     const fk = window._ebsRawActiveFormV1178 || "F3";
     const meta = getActiveEbsRawMetaV1178();
+    if (meta.readOnly) return;
     const reader = new FileReader();
     reader.onload = function(ev) {
       try {
@@ -42775,10 +43030,10 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
           if (rowChanged) changedRows++;
         });
         inputEl.value = "";
-        window.renderAdminEbsF3RawGridV1171();
+        window.renderAdminEbsF3RawGridV1171(false);
         if (typeof showToast === "function") {
           showToast(changedRows
-            ? `📤 ${fk} Excel-இலிருந்து ${changedRows} வரிசைகளின் (${changedCells} கலங்கள்) திருத்தங்கள் ஏற்றப்பட்டன! 'அனைத்து திருத்தங்களையும் சேமி' கிளிக் செய்க.`
+            ? `📤 ${fk} Excel-இலிருந்து ${changedRows} வரிசைகளின் (${changedCells} கலங்கள்) திருத்தங்கள் ஏற்றப்பட்டன! 'சேமி & D1' கிளிக் செய்க.`
             : `ℹ️ பதிவேற்றிய ${fk} Excel-இல் புதிய மாற்றங்கள் ஏதும் இல்லை.`,
             changedRows ? "#6d28d9" : "#0369a1"
           );
@@ -42797,14 +43052,13 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       return;
     }
     const btn = document.getElementById("ebsF3RawSaveBtnV1171");
-    if (btn) { btn.disabled = true; btn.textContent = "⏳ சேமித்து D1-இல் ஒத்திசைக்கிறது..."; }
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ D1-இல் சேமிக்கிறது..."; }
 
     const touchedSchools = new Set();
     const f1ExplicitlyEdited = new Set();
     const staffEditedSchools = new Set();
     const dAll = window._ebsRawDirtyByFormV1178 || {};
 
-    // 1) Apply F1 changes
     Object.values(dAll.F1 || {}).forEach(ent => {
       const { uNo, changes } = ent;
       const ctx = (typeof getOrInitSchoolEbs2026Data === "function") ? getOrInitSchoolEbs2026Data(uNo, false) : null;
@@ -42831,7 +43085,6 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       f1ExplicitlyEdited.add(uNo);
     });
 
-    // 2) Apply F2 changes
     Object.values(dAll.F2 || {}).forEach(ent => {
       const { uNo, changes } = ent;
       const ctx = (typeof getOrInitSchoolEbs2026Data === "function") ? getOrInitSchoolEbs2026Data(uNo, false) : null;
@@ -42857,7 +43110,6 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       touchedSchools.add(uNo);
     });
 
-    // 3) Apply F3 & F4 staff changes
     const staffOverrides = (typeof safeGetStorage === "function" ? safeGetStorage("CEOSVG_STAFF_OVERRIDES", {}) : {}) || {};
     const DIRECT_KEYS = [
       "prefix", "name", "nameTa", "ifhrmsId", "gender", "dob", "age", "dor",
@@ -42948,10 +43200,14 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       } catch (e) {}
     }
 
+    const activeFk = window._ebsRawActiveFormV1178 || "F3";
     window._ebsRawRowsByFormV1178 = buildAllEbsRawRowsV1178();
+    if (activeFk === "M10" || activeFk === "M12") {
+      window._ebsRawRowsByFormV1178[activeFk] = buildMarksRawRowsV1179(activeFk === "M12" ? "12" : "10", window._ebsRawMarksTermV1179);
+    }
     window._ebsRawDirtyByFormV1178 = { F1: {}, F2: {}, F3: {}, F4: {} };
     if (btn) btn.disabled = false;
-    window.renderAdminEbsF3RawGridV1171();
+    window.renderAdminEbsF3RawGridV1171(false);
     if (typeof renderAdminEbsMasterUI === "function") renderAdminEbsMasterUI();
 
     if (typeof showToast === "function") {
