@@ -41960,6 +41960,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
   // ============================================================================
   // v11.79: FULL-SCREEN ADMIN EBS (F1–F4) & 10th/12th MARKS RAW DATA EDITOR/VIEWER
   // ============================================================================
+  window._ebsRawModalModeV1180 = "EBS"; // "EBS" (F1-F4 only) | "MARKS" (M10-M12 only)
   window._ebsRawActiveFormV1178 = "F3"; // "F1" | "F2" | "F3" | "F4" | "M10" | "M12"
   window._ebsRawRowsByFormV1178 = { F1: [], F2: [], F3: [], F4: [], M10: [], M12: [] };
   window._ebsRawDirtyByFormV1178 = { F1: {}, F2: {}, F3: {}, F4: {} };
@@ -42273,15 +42274,24 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
   }
 
   function buildMarksRawRowsV1179(stdStr, termKey) {
-    const schools = (typeof getEbs282MasterSchools === "function") ? getEbs282MasterSchools() : (typeof masterSchools !== "undefined" ? masterSchools : []);
+    const masterList = (typeof getEbs282MasterSchools === "function") ? getEbs282MasterSchools() : (typeof masterSchools !== "undefined" ? masterSchools : []);
+    const schByUNo = {};
+    masterList.forEach(s => { if (s && s.uNo) schByUNo[String(s.uNo).trim()] = s; });
+
+    // Also include any uNo present in the live Exam Result Analysis store
+    const raStore = (typeof getExamResultAnalysisStore === "function") ? getExamResultAnalysisStore() : {};
+    const storeKey = String(stdStr) === "12" ? `${termKey}__12` : String(termKey);
+    const termBucket = (raStore && (raStore[storeKey] || raStore[termKey])) || {};
+    const allUNos = new Set(Object.keys(schByUNo));
+    Object.keys(termBucket).forEach(u => { if (u && !u.startsWith("_")) allUNos.add(String(u).trim()); });
+
     const is12 = String(stdStr) === "12";
     const rows = [];
     if (typeof computeSchoolExamResultAnalysis !== "function") return rows;
 
-    schools.forEach(sch => {
-      if (!sch || !sch.uNo) return;
-      const uNo = String(sch.uNo).trim();
-      if (is12 && !/HSS|HR\s*SEC|HIGHER/i.test(sch.level || "")) return;
+    allUNos.forEach(uNo => {
+      const sch = schByUNo[uNo] || { uNo, nameEn: "School " + uNo, nameTa: "", block: "-", mgmt1: "", level: is12 ? "HSS" : "HS" };
+      if (is12 && schByUNo[uNo] && !/HSS|HR\s*SEC|HIGHER/i.test(sch.level || "") && !termBucket[uNo]) return;
       let calc = null;
       try { calc = computeSchoolExamResultAnalysis(uNo, termKey, stdStr); } catch (e) { calc = null; }
       if (!calc || !Array.isArray(calc.evaluatedStudents) || !calc.evaluatedStudents.length) return;
@@ -42590,12 +42600,11 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
 
   window.onChangeEbsRawMarksTermV1179 = function(termKey) {
     window._ebsRawMarksTermV1179 = termKey;
-    const fk = window._ebsRawActiveFormV1178;
-    if (fk === "M10" || fk === "M12") {
-      window._ebsRawRowsByFormV1178[fk] = buildMarksRawRowsV1179(fk === "M12" ? "12" : "10", termKey);
-      window._ebsRawPageV1178 = 1;
-      window.renderAdminEbsF3RawGridV1171(true);
-    }
+    window._ebsRawRowsByFormV1178.M10 = buildMarksRawRowsV1179("10", termKey);
+    window._ebsRawRowsByFormV1178.M12 = buildMarksRawRowsV1179("12", termKey);
+    updateMarksTabCountsV1180();
+    window._ebsRawPageV1178 = 1;
+    window.renderAdminEbsF3RawGridV1171(true);
   };
 
   window.onHeaderFilterEbsRawV1179 = function(colKey, val) {
@@ -42680,10 +42689,10 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     if (typeof showToast === "function") showToast(`↩️ ${fk} படிவத் திருத்தங்கள் ரத்து செய்யப்பட்டன.`, "#0369a1");
   };
 
-  window.openAdminEbsForm3RawEditorModalV1171 = function() {
-    window._ebsRawRowsByFormV1178 = buildAllEbsRawRowsV1178();
-    window._ebsRawDirtyByFormV1178 = { F1: {}, F2: {}, F3: {}, F4: {} };
-    window._ebsRawActiveFormV1178 = "F3";
+  function openUnifiedFullScreenRawModalV1180(mode, initialForm) {
+    window._ebsRawModalModeV1180 = mode === "MARKS" ? "MARKS" : "EBS";
+    const isMarksMode = window._ebsRawModalModeV1180 === "MARKS";
+    window._ebsRawActiveFormV1178 = initialForm || (isMarksMode ? "M10" : "F3");
     window._ebsRawPageV1178 = 1;
     window._ebsRawShowAllV1178 = false;
     window._ebsRawColGrpV1178 = "ALL";
@@ -42691,7 +42700,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     window._ebsRawSortColV1179 = "";
 
     const esc = (s) => (typeof escapeHtmlAttr === "function") ? escapeHtmlAttr(String(s == null ? "" : s)) : String(s == null ? "" : s);
-    const counts = window._ebsRawRowsByFormV1178;
+    const counts = window._ebsRawRowsByFormV1178 || { F1: [], F2: [], F3: [], F4: [], M10: [], M12: [] };
     const terms = getExamTermsListV1179();
 
     let modal = document.getElementById("admEbsF3RawEditorModalV1171");
@@ -42701,6 +42710,26 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       document.body.appendChild(modal);
     }
     modal.style.cssText = "position:fixed; inset:0; z-index:99994; background:#f8fafc; display:flex; flex-direction:column; width:100vw; height:100vh; overflow:hidden;";
+
+    const tabsHtml = isMarksMode
+      ? `
+        <span style="font-size:0.84rem; font-weight:900; margin-right:4px;">🎓 மதிப்பெண் Raw Data</span>
+        <button type="button" id="ebsTabBtnM10V1180" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="M10" onclick="window.switchEbsRawFormTabV1178('M10')" style="font-size:0.73rem; font-weight:900; padding:3px 10px; border:1px solid rgba(255,255,255,0.3);">🎓 10th மதிப்பெண் (${counts.M10.length})</button>
+        <button type="button" id="ebsTabBtnM12V1180" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="M12" onclick="window.switchEbsRawFormTabV1178('M12')" style="font-size:0.73rem; font-weight:900; padding:3px 10px; border:1px solid rgba(255,255,255,0.3);">🎓 12th மதிப்பெண் (${counts.M12.length})</button>
+        <select id="ebsRawExamTermSelV1179" onchange="window.onChangeEbsRawMarksTermV1179(this.value)" style="background:#ecfdf5; color:#065f46; border:1px solid #34d399; border-radius:6px; font-size:0.73rem; font-weight:900; padding:3px 8px; cursor:pointer; max-width:245px;">
+          ${terms.map(t => `<option value="${esc(t.key)}">${esc(t.shortName || t.key)}</option>`).join("")}
+        </select>
+        <select id="ebsRawColGrpSelV1179" style="display:none;"></select>
+      `
+      : `
+        <span style="font-size:0.84rem; font-weight:900; margin-right:4px;">📝 EBS Raw Data</span>
+        <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F1" onclick="window.switchEbsRawFormTabV1178('F1')" style="font-size:0.72rem; font-weight:900; padding:3px 9px; border:1px solid rgba(255,255,255,0.3);">F1 (${counts.F1.length})<span class="ebs-dirty-badge"></span></button>
+        <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F2" onclick="window.switchEbsRawFormTabV1178('F2')" style="font-size:0.72rem; font-weight:900; padding:3px 9px; border:1px solid rgba(255,255,255,0.3);">F2 (${counts.F2.length})<span class="ebs-dirty-badge"></span></button>
+        <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F3" onclick="window.switchEbsRawFormTabV1178('F3')" style="font-size:0.72rem; font-weight:900; padding:3px 9px; border:1px solid rgba(255,255,255,0.3);">F3 (${counts.F3.length})<span class="ebs-dirty-badge"></span></button>
+        <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F4" onclick="window.switchEbsRawFormTabV1178('F4')" style="font-size:0.72rem; font-weight:900; padding:3px 9px; border:1px solid rgba(255,255,255,0.3);">F4 (${counts.F4.length})<span class="ebs-dirty-badge"></span></button>
+        <select id="ebsRawColGrpSelV1179" onchange="window.switchEbsF3RawColGrpV1177(this.value)" style="background:#fffbeb; color:#78350f; border:1px solid #f59e0b; border-radius:6px; font-size:0.73rem; font-weight:900; padding:3px 8px; cursor:pointer; max-width:245px;"></select>
+        <select id="ebsRawExamTermSelV1179" style="display:none;"></select>
+      `;
 
     modal.innerHTML = `
       <style>
@@ -42714,38 +42743,24 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
         .ebs-th-sort-v1179:hover { background:#1e3a8a !important; }
         .ebs-pin-shadow-v1179 { box-shadow:3px 0 5px -2px rgba(15,23,42,0.22); }
       </style>
-      <!-- Single Compact Top Toolbar (Maximized Working Area) -->
-      <div style="background:linear-gradient(135deg,#0f294a,#1e3a8a); color:#fff; padding:6px 12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; flex-shrink:0; border-bottom:2px solid #f59e0b;">
+      <div style="background:linear-gradient(135deg,${isMarksMode ? "#065f46,#0f766e" : "#0f294a,#1e3a8a"}); color:#fff; padding:6px 12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; flex-shrink:0; border-bottom:2px solid #f59e0b;">
         <div style="display:flex; align-items:center; flex-wrap:wrap; gap:5px;">
-          <span style="font-size:0.84rem; font-weight:900; margin-right:4px;">📝 Raw Data</span>
-          <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F1" onclick="window.switchEbsRawFormTabV1178('F1')" style="font-size:0.72rem; font-weight:900; padding:3px 8px; border:1px solid rgba(255,255,255,0.3);">F1 (${counts.F1.length})<span class="ebs-dirty-badge"></span></button>
-          <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F2" onclick="window.switchEbsRawFormTabV1178('F2')" style="font-size:0.72rem; font-weight:900; padding:3px 8px; border:1px solid rgba(255,255,255,0.3);">F2 (${counts.F2.length})<span class="ebs-dirty-badge"></span></button>
-          <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F3" onclick="window.switchEbsRawFormTabV1178('F3')" style="font-size:0.72rem; font-weight:900; padding:3px 8px; border:1px solid rgba(255,255,255,0.3);">F3 (${counts.F3.length})<span class="ebs-dirty-badge"></span></button>
-          <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F4" onclick="window.switchEbsRawFormTabV1178('F4')" style="font-size:0.72rem; font-weight:900; padding:3px 8px; border:1px solid rgba(255,255,255,0.3);">F4 (${counts.F4.length})<span class="ebs-dirty-badge"></span></button>
-          <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="M10" onclick="window.switchEbsRawFormTabV1178('M10')" style="font-size:0.72rem; font-weight:900; padding:3px 8px; border:1px solid rgba(255,255,255,0.3);">🎓 10th மதிப்பெண்</button>
-          <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="M12" onclick="window.switchEbsRawFormTabV1178('M12')" style="font-size:0.72rem; font-weight:900; padding:3px 8px; border:1px solid rgba(255,255,255,0.3);">🎓 12th மதிப்பெண்</button>
-          <!-- Single Combined Dropdown for Column Groups (F1-F4) -->
-          <select id="ebsRawColGrpSelV1179" onchange="window.switchEbsF3RawColGrpV1177(this.value)" style="background:#fffbeb; color:#78350f; border:1px solid #f59e0b; border-radius:6px; font-size:0.73rem; font-weight:900; padding:3px 8px; cursor:pointer; max-width:240px;"></select>
-          <!-- Exam Term Dropdown (M10 / M12) -->
-          <select id="ebsRawExamTermSelV1179" onchange="window.onChangeEbsRawMarksTermV1179(this.value)" style="display:none; background:#ecfdf5; color:#065f46; border:1px solid #34d399; border-radius:6px; font-size:0.73rem; font-weight:900; padding:3px 8px; cursor:pointer; max-width:230px;">
-            ${terms.map(t => `<option value="${esc(t.key)}">${esc(t.shortName || t.key)}</option>`).join("")}
-          </select>
+          ${tabsHtml}
         </div>
-
         <div style="display:flex; align-items:center; flex-wrap:wrap; gap:5px;">
+          ${isMarksMode ? `<button type="button" id="ebsMarksReloadD1BtnV1180" class="btn btn-sm" onclick="window.reloadAdminMarksRawFromD1V1180()" style="background:#d1fae5; color:#065f46; border:1px solid #34d399; font-size:0.72rem; font-weight:900; padding:3px 8px;">🔄 D1 புதுப்பி</button>` : ""}
           <button type="button" id="ebsRawClearFltBtnV1179" class="btn btn-sm" onclick="window.clearAllEbsRawHeaderFiltersV1179()" style="display:none; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; font-size:0.72rem; font-weight:900; padding:3px 8px;">🧹 வடிப்பான் அழி</button>
           <button type="button" id="ebsRawResetFormBtnV1178" class="btn btn-sm" onclick="window.resetCurrentEbsRawFormDirtyV1178()" style="display:none; background:#fee2e2; color:#991b1b; border:1px solid #f87171; font-size:0.72rem; font-weight:900; padding:3px 8px;">↩️ ரத்து</button>
-          <button type="button" id="ebsRawExportBtnV1178" class="btn btn-primary btn-sm" onclick="window.exportAdminEbsF3RawExcelV1171()" style="background:#0284c7; border-color:#38bdf8; font-size:0.72rem; font-weight:900; padding:3px 9px;">📥 F3 Excel</button>
-          <label id="ebsRawImportLblV1179" class="btn btn-primary btn-sm" style="background:#7c3aed; border-color:#a78bfa; font-size:0.72rem; font-weight:900; padding:3px 9px; margin:0; cursor:pointer;">
+          <button type="button" id="ebsRawExportBtnV1178" class="btn btn-primary btn-sm" onclick="window.exportAdminEbsF3RawExcelV1171()" style="background:#0284c7; border-color:#38bdf8; font-size:0.72rem; font-weight:900; padding:3px 9px;">📥 Excel</button>
+          <label id="ebsRawImportLblV1179" class="btn btn-primary btn-sm" style="display:${isMarksMode ? "none" : "inline-flex"}; background:#7c3aed; border-color:#a78bfa; font-size:0.72rem; font-weight:900; padding:3px 9px; margin:0; cursor:pointer;">
             📤 பதிவேற்று
             <input type="file" id="ebsF3RawImportInpV1171" accept=".xlsx,.xls" style="display:none;" onchange="window.importAdminEbsF3RawExcelV1171(this)">
           </label>
-          <button type="button" id="ebsF3RawSaveBtnV1171" class="btn btn-primary btn-sm" onclick="window.saveAdminEbsF3RawChangesV1171()" style="background:#475569; border-color:#94a3b8; font-size:0.72rem; font-weight:900; padding:3px 9px;">💾 சேமி &amp; D1 (0)</button>
+          <button type="button" id="ebsF3RawSaveBtnV1171" class="btn btn-primary btn-sm" onclick="window.saveAdminEbsF3RawChangesV1171()" style="display:${isMarksMode ? "none" : "inline-flex"}; background:#475569; border-color:#94a3b8; font-size:0.72rem; font-weight:900; padding:3px 9px;">💾 சேமி &amp; D1 (0)</button>
           <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('admEbsF3RawEditorModalV1171').style.display='none'" style="font-size:0.72rem; font-weight:900; padding:3px 9px;">✖ மூடு</button>
         </div>
       </div>
 
-      <!-- Maximized Full-Height Spreadsheet Working Area -->
       <div style="flex:1; min-height:0; overflow:auto; background:#fff; position:relative;">
         <table style="border-collapse:collapse; width:max-content; min-width:100%; font-size:0.74rem;">
           <thead id="ebsF3RawTheadV1177"></thead>
@@ -42753,11 +42768,66 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
         </table>
       </div>
 
-      <!-- Slim Bottom Status & Pagination Bar -->
       <div id="ebsF3RawStatusBarV1171" style="flex-shrink:0; padding:5px 12px; background:#f1f5f9; border-top:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-size:0.73rem; font-weight:800; color:#334155;"></div>
     `;
     modal.style.display = "flex";
-    window.switchEbsRawFormTabV1178("F3");
+    window.switchEbsRawFormTabV1178(window._ebsRawActiveFormV1178);
+  }
+
+  function updateMarksTabCountsV1180() {
+    const b10 = document.getElementById("ebsTabBtnM10V1180");
+    const b12 = document.getElementById("ebsTabBtnM12V1180");
+    if (b10) b10.textContent = `🎓 10th மதிப்பெண் (${(window._ebsRawRowsByFormV1178.M10 || []).length})`;
+    if (b12) b12.textContent = `🎓 12th மதிப்பெண் (${(window._ebsRawRowsByFormV1178.M12 || []).length})`;
+  }
+
+  window.openAdminEbsForm3RawEditorModalV1171 = function() {
+    window._ebsRawRowsByFormV1178 = buildAllEbsRawRowsV1178();
+    window._ebsRawDirtyByFormV1178 = { F1: {}, F2: {}, F3: {}, F4: {} };
+    openUnifiedFullScreenRawModalV1180("EBS", "F3");
+  };
+
+  window.reloadAdminMarksRawFromD1V1180 = async function() {
+    const btn = document.getElementById("ebsMarksReloadD1BtnV1180");
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ ஏற்றுகிறது..."; }
+    try {
+      if (window.CEOSVG_API_CLIENT && typeof window.CEOSVG_API_CLIENT.loadSlice === "function") {
+        await window.CEOSVG_API_CLIENT.loadSlice("resultAnalysis", true);
+      } else if (typeof ensureAdminTabSliceLoaded === "function") {
+        await ensureAdminTabSliceLoaded("midTermMaster", true);
+      }
+    } catch (e) {}
+    const term = window._ebsRawMarksTermV1179 || "2026_QUARTERLY";
+    window._ebsRawRowsByFormV1178.M10 = buildMarksRawRowsV1179("10", term);
+    window._ebsRawRowsByFormV1178.M12 = buildMarksRawRowsV1179("12", term);
+    updateMarksTabCountsV1180();
+    if (btn) { btn.disabled = false; btn.textContent = "🔄 D1 புதுப்பி"; }
+    window.renderAdminEbsF3RawGridV1171(true);
+    if (typeof showToast === "function") {
+      showToast(`✅ D1 மதிப்பெண் தரவுகள் புதுப்பிக்கப்பட்டன (10th: ${window._ebsRawRowsByFormV1178.M10.length} • 12th: ${window._ebsRawRowsByFormV1178.M12.length})`, "#15803d");
+    }
+  };
+
+  window.openAdminMarksRawViewerModalV1180 = async function(initialStd) {
+    const selEl = document.getElementById("admMidTermExamSelect");
+    const activeTerm = (selEl && selEl.value) || (typeof _activeMidTermTermKey !== "undefined" && _activeMidTermTermKey) || "2026_QUARTERLY";
+    window._ebsRawMarksTermV1179 = activeTerm;
+    const initFk = (String(initialStd || (typeof _activeResultAnalysisStd !== "undefined" ? _activeResultAnalysisStd : "10")) === "12") ? "M12" : "M10";
+
+    if (!window._ebsRawRowsByFormV1178) window._ebsRawRowsByFormV1178 = { F1: [], F2: [], F3: [], F4: [], M10: [], M12: [] };
+    window._ebsRawRowsByFormV1178.M10 = buildMarksRawRowsV1179("10", activeTerm);
+    window._ebsRawRowsByFormV1178.M12 = buildMarksRawRowsV1179("12", activeTerm);
+
+    openUnifiedFullScreenRawModalV1180("MARKS", initFk);
+
+    // If live D1 resultAnalysis slice was not yet loaded into memory, automatically fetch it now!
+    if (window._ebsRawRowsByFormV1178.M10.length === 0 && window._ebsRawRowsByFormV1178.M12.length === 0) {
+      const tbody = document.getElementById("ebsF3RawTbodyV1171");
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="20" style="text-align:center; padding:32px; color:#0f766e; font-weight:900; font-size:0.9rem;">⏳ Cloudflare D1-இலிருந்து 10th &amp; 12th மதிப்பெண் தரவுகள் ஏற்றப்படுகின்றன...</td></tr>`;
+      }
+      await window.reloadAdminMarksRawFromD1V1180();
+    }
   };
 
   window.renderAdminEbsF3RawGridV1171 = function(rebuildHeader) {
