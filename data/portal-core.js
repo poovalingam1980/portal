@@ -6770,7 +6770,11 @@ switchAdminTab("midTermMaster");
 } else if (modKey === "officeUsers") {
 switchAdminTab("officeUsers");
 } else if (modKey === "seniorityList") {
-switchAdminTab("seniorityList");
+switchAdminTab("ebsMaster");
+if (typeof window.openAdminEbsForm3RawEditorModalV1171 === "function") {
+  window.openAdminEbsForm3RawEditorModalV1171();
+  if (typeof window.openEbsRawSeniorityModalV1182 === "function") window.openEbsRawSeniorityModalV1182();
+}
 } else if (modKey === "examCentres" || modKey === "centres") {
 switchAdminTab("centres");
 } else if (modKey) {
@@ -42508,7 +42512,16 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     return { rows, schools: schSet.size };
   }
 
+  function isHeaderFilterActiveV1183(v) {
+    if (Array.isArray(v)) return v.length > 0;
+    return String(v || "").trim() !== "";
+  }
+
   function matchesHeaderFilterValV1179(cellVal, filterRaw) {
+    if (Array.isArray(filterRaw)) {
+      if (!filterRaw.length) return true;
+      return filterRaw.some(tok => matchesHeaderFilterValV1179(cellVal, tok));
+    }
     const q = String(filterRaw || "").trim();
     if (!q) return true;
     const sVal = String(cellVal == null ? "" : cellVal).trim();
@@ -42535,7 +42548,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     const rows = (window._ebsRawRowsByFormV1178 && window._ebsRawRowsByFormV1178[fk]) || [];
     const dirty = (window._ebsRawDirtyByFormV1178 && window._ebsRawDirtyByFormV1178[fk]) || {};
     const flts = window._ebsRawColFiltersV1179 || {};
-    const fltKeys = Object.keys(flts).filter(k => String(flts[k] || "").trim() !== "");
+    const fltKeys = Object.keys(flts).filter(k => isHeaderFilterActiveV1183(flts[k]));
 
     const selOnly = !!window._ebsRawShowSelectedOnlyV1181;
     const selMap = window._ebsRawSelectedMapV1181 || {};
@@ -42571,7 +42584,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     const curDirty = (window._ebsRawDirtyByFormV1178 && window._ebsRawDirtyByFormV1178[fk]) || {};
     const curDirtyCnt = Object.keys(curDirty).length;
     const allTot = getTotalDirtyCountAllFormsV1178();
-    const activeFltCnt = Object.keys(window._ebsRawColFiltersV1179 || {}).filter(k => String(window._ebsRawColFiltersV1179[k] || "").trim() !== "").length;
+    const activeFltCnt = Object.keys(window._ebsRawColFiltersV1179 || {}).filter(k => isHeaderFilterActiveV1183(window._ebsRawColFiltersV1179[k])).length;
 
     const clrFltBtn = document.getElementById("ebsRawClearFltBtnV1179");
     if (clrFltBtn) {
@@ -42883,25 +42896,17 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
 
     if (thead && (rebuildHeader !== false || !thead.innerHTML.trim())) {
       const hdrFltCtrl = (colKey, ph, isNum) => {
-        const curFlt = String(flts[colKey] || "");
+        const rawVal = flts[colKey];
         if (!isNum && DROPDOWN_FORCE_COLS.has(colKey)) {
-          const valCounts = {};
-          let blankCnt = 0;
-          for (let i = 0; i < allFormRowsForDrop.length; i++) {
-            const v = String(allFormRowsForDrop[i][colKey] == null ? "" : allFormRowsForDrop[i][colKey]).trim();
-            if (!v) blankCnt++;
-            else valCounts[v] = (valCounts[v] || 0) + 1;
-          }
-          const uniq = Object.keys(valCounts).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
-          if (uniq.length <= 150) {
-            return `<select class="ebs-hdr-flt-v1179" onchange="window.onHeaderFilterEbsRawV1179('${colKey}', this.value)" style="cursor:pointer;">
-              <option value="">▼ அனைத்தும்</option>
-              ${blankCnt ? `<option value="__BLANK__" ${curFlt === "__BLANK__" ? "selected" : ""}>(காலி / Blank - ${blankCnt})</option>` : ""}
-              ${uniq.length ? `<option value="__NONBLANK__" ${curFlt === "__NONBLANK__" ? "selected" : ""}>(நிரப்பப்பட்டது - ${allFormRowsForDrop.length - blankCnt})</option>` : ""}
-              ${uniq.map(v => `<option value="__EQ__${esc(v)}" ${curFlt === "__EQ__" + v ? "selected" : ""}>${esc(v)} (${valCounts[v]})</option>`).join("")}
-            </select>`;
-          }
+          const selArr = Array.isArray(rawVal) ? rawVal : (rawVal ? [String(rawVal)] : []);
+          const cnt = selArr.length;
+          const lbl = cnt === 0 ? "▼ அனைத்தும்" : (cnt === 1 ? selArr[0].replace(/^__EQ__/, "").replace("__BLANK__", "(காலி)").replace("__NONBLANK__", "(நிரப்பப்பட்டது)").slice(0, 14) : `✓ ${cnt} தேர்வு`);
+          const bg = cnt ? "#fef3c7" : "#fff";
+          const clr = cnt ? "#78350f" : "#0f172a";
+          const bdr = cnt ? "#f59e0b" : "#94a3b8";
+          return `<button type="button" class="ebs-hdr-flt-v1179" data-ms-col="${colKey}" onclick="window.openEbsRawColMultiPopV1183(this, '${colKey}')" style="cursor:pointer; text-align:left; background:${bg}; color:${clr}; border-color:${bdr}; font-weight:${cnt ? "900" : "700"}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="Multiple Selection வடிகட்டி">${esc(lbl)} ▾</button>`;
         }
+        const curFlt = Array.isArray(rawVal) ? "" : String(rawVal || "");
         return `<input type="text" class="ebs-hdr-flt-v1179" value="${esc(curFlt)}" placeholder="${ph || "🔍..."}" oninput="window.onHeaderFilterEbsRawV1179('${colKey}', this.value)">`;
       };
 
@@ -43905,6 +43910,185 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
   // ============================================================================
   // v11.82: EBS RAW DATA CUSTOMIZABLE DESIGNATION-WISE SENIORITY LIST BUILDER
   // ============================================================================
+  // ============================================================================
+  // v11.83: REUSABLE MULTI-SELECT CHECKBOX DROPDOWN POPOVER (EBS RAW + SENIORITY)
+  // ============================================================================
+  window._ceoMsPopStateV1183 = null;
+
+  window.closeCeoMultiSelectPopV1183 = function() {
+    const pop = document.getElementById("ceoMultiSelectPopoverV1183");
+    if (pop) pop.style.display = "none";
+    window._ceoMsPopStateV1183 = null;
+  };
+
+  window.openCeoMultiSelectPopV1183 = function(anchorEl, cfg) {
+    // cfg: { title, items: [{ value, label, count }], selected: Set/Array, onChange(newArr) }
+    const esc = (s) => (typeof escapeHtmlAttr === "function") ? escapeHtmlAttr(String(s == null ? "" : s)) : String(s == null ? "" : s);
+    let pop = document.getElementById("ceoMultiSelectPopoverV1183");
+    if (!pop) {
+      pop = document.createElement("div");
+      pop.id = "ceoMultiSelectPopoverV1183";
+      document.body.appendChild(pop);
+      document.addEventListener("mousedown", function(ev) {
+        const el = document.getElementById("ceoMultiSelectPopoverV1183");
+        if (!el || el.style.display === "none") return;
+        if (el.contains(ev.target)) return;
+        const st0 = window._ceoMsPopStateV1183;
+        if (st0 && st0.anchorEl && st0.anchorEl.contains(ev.target)) return;
+        window.closeCeoMultiSelectPopV1183();
+      });
+    }
+
+    const selSet = new Set(Array.isArray(cfg.selected) ? cfg.selected : []);
+    window._ceoMsPopStateV1183 = {
+      anchorEl,
+      title: cfg.title || "தேர்வு (Multi-Select)",
+      items: cfg.items || [],
+      selected: selSet,
+      search: "",
+      onChange: cfg.onChange
+    };
+
+    const rect = anchorEl.getBoundingClientRect();
+    const popW = Math.max(240, Math.min(340, rect.width + 80));
+    let left = rect.left;
+    if (left + popW > window.innerWidth - 10) left = Math.max(8, window.innerWidth - popW - 10);
+    let top = rect.bottom + 4;
+    if (top + 320 > window.innerHeight) top = Math.max(8, rect.top - 320);
+
+    pop.style.cssText = `position:fixed; left:${left}px; top:${top}px; width:${popW}px; max-height:340px; z-index:100025; background:#fff; border:2px solid #2563eb; border-radius:10px; box-shadow:0 12px 32px rgba(15,23,42,0.28); display:flex; flex-direction:column; overflow:hidden; font-family:inherit;`;
+
+    pop.innerHTML = `
+      <div style="background:#eff6ff; padding:6px 9px; border-bottom:1px solid #bfdbfe; display:flex; justify-content:space-between; align-items:center; gap:6px;">
+        <span style="font-size:0.74rem; font-weight:900; color:#1e3a8a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(cfg.title || "வடிகட்டி")}</span>
+        <button type="button" onclick="window.closeCeoMultiSelectPopV1183()" style="border:none; background:#dbeafe; color:#1e3a8a; border-radius:4px; font-size:0.7rem; font-weight:900; padding:1px 6px; cursor:pointer;">✖</button>
+      </div>
+      <div style="padding:5px 8px; border-bottom:1px solid #e2e8f0; background:#f8fafc;">
+        <input type="text" id="ceoMsSearchInpV1183" placeholder="🔍 தேடு..." oninput="window.filterCeoMsPopListV1183(this.value)" style="width:100%; border:1px solid #cbd5e1; border-radius:6px; padding:4px 7px; font-size:0.74rem; font-weight:700;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; margin-top:5px;">
+          <button type="button" onclick="window.selectAllVisibleCeoMsV1183()" style="border:1px solid #93c5fd; background:#eff6ff; color:#1d4ed8; border-radius:5px; font-size:0.69rem; font-weight:800; padding:2px 7px; cursor:pointer;">☑️ அனைத்தும்</button>
+          <button type="button" onclick="window.clearAllCeoMsV1183()" style="border:1px solid #fca5a5; background:#fef2f2; color:#b91c1c; border-radius:5px; font-size:0.69rem; font-weight:800; padding:2px 7px; cursor:pointer;">🧹 அழி (All)</button>
+          <span id="ceoMsCntSpanV1183" style="font-size:0.69rem; font-weight:900; color:#475569;"></span>
+        </div>
+      </div>
+      <div id="ceoMsListWrapV1183" style="flex:1; overflow-y:auto; padding:4px 6px; max-height:220px;"></div>
+    `;
+
+    window.renderCeoMsPopListV1183();
+    setTimeout(() => { const inp = document.getElementById("ceoMsSearchInpV1183"); if (inp) inp.focus(); }, 15);
+  };
+
+  window.filterCeoMsPopListV1183 = function(q) {
+    if (!window._ceoMsPopStateV1183) return;
+    window._ceoMsPopStateV1183.search = String(q || "").trim().toLowerCase();
+    window.renderCeoMsPopListV1183();
+  };
+
+  window.renderCeoMsPopListV1183 = function() {
+    const st = window._ceoMsPopStateV1183;
+    if (!st) return;
+    const esc = (s) => (typeof escapeHtmlAttr === "function") ? escapeHtmlAttr(String(s == null ? "" : s)) : String(s == null ? "" : s);
+    const wrap = document.getElementById("ceoMsListWrapV1183");
+    const cntSpan = document.getElementById("ceoMsCntSpanV1183");
+    if (cntSpan) cntSpan.textContent = st.selected.size ? `✓ ${st.selected.size} தேர்வு` : "அனைத்தும்";
+    if (!wrap) return;
+    const q = st.search || "";
+    const vis = q ? st.items.filter(it => String(it.label || it.value).toLowerCase().includes(q)) : st.items;
+    if (!vis.length) {
+      wrap.innerHTML = `<div style="padding:14px; text-align:center; color:#64748b; font-size:0.73rem; font-weight:700;">பொருந்தும் விருப்பம் இல்லை</div>`;
+      return;
+    }
+    wrap.innerHTML = vis.map((it, idx) => {
+      const chk = st.selected.has(it.value);
+      return `<label style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding:4px 6px; border-radius:5px; cursor:pointer; font-size:0.74rem; font-weight:${chk ? "800" : "600"}; background:${chk ? "#eff6ff" : "transparent"}; color:#0f172a;">
+        <span style="display:flex; align-items:center; gap:6px; min-width:0;">
+          <input type="checkbox" ${chk ? "checked" : ""} onchange="window.toggleCeoMsItemV1183(${st.items.indexOf(it)}, this.checked)" style="cursor:pointer; width:14px; height:14px; flex-shrink:0;">
+          <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(it.label)}</span>
+        </span>
+        ${it.count != null ? `<span style="font-size:0.68rem; font-weight:800; color:#475569; background:#f1f5f9; padding:1px 5px; border-radius:999px; flex-shrink:0;">${it.count}</span>` : ""}
+      </label>`;
+    }).join("");
+  };
+
+  window.toggleCeoMsItemV1183 = function(itemIdx, checked) {
+    const st = window._ceoMsPopStateV1183;
+    if (!st || !st.items[itemIdx]) return;
+    const val = st.items[itemIdx].value;
+    if (checked) st.selected.add(val);
+    else st.selected.delete(val);
+    window.renderCeoMsPopListV1183();
+    if (typeof st.onChange === "function") st.onChange(Array.from(st.selected));
+  };
+
+  window.selectAllVisibleCeoMsV1183 = function() {
+    const st = window._ceoMsPopStateV1183;
+    if (!st) return;
+    const q = st.search || "";
+    const vis = q ? st.items.filter(it => String(it.label || it.value).toLowerCase().includes(q)) : st.items;
+    vis.forEach(it => st.selected.add(it.value));
+    window.renderCeoMsPopListV1183();
+    if (typeof st.onChange === "function") st.onChange(Array.from(st.selected));
+  };
+
+  window.clearAllCeoMsV1183 = function() {
+    const st = window._ceoMsPopStateV1183;
+    if (!st) return;
+    st.selected.clear();
+    window.renderCeoMsPopListV1183();
+    if (typeof st.onChange === "function") st.onChange([]);
+  };
+
+  // Triggered by EBS Raw Data Header-Row Dropdown button (Multi-Select!)
+  window.openEbsRawColMultiPopV1183 = function(btnEl, colKey) {
+    const fk = window._ebsRawActiveFormV1178 || "F3";
+    const rows = (window._ebsRawRowsByFormV1178 && window._ebsRawRowsByFormV1178[fk]) || [];
+    const dirty = (window._ebsRawDirtyByFormV1178 && window._ebsRawDirtyByFormV1178[fk]) || {};
+    const valCounts = {};
+    let blankCnt = 0;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const dRec = dirty[r.rowKey];
+      const rawV = (dRec && Object.prototype.hasOwnProperty.call(dRec.changes, colKey)) ? dRec.changes[colKey] : r[colKey];
+      const v = String(rawV == null ? "" : rawV).trim();
+      if (!v) blankCnt++;
+      else valCounts[v] = (valCounts[v] || 0) + 1;
+    }
+    const items = [];
+    if (blankCnt) items.push({ value: "__BLANK__", label: "(காலி / Blank)", count: blankCnt });
+    if (rows.length - blankCnt > 0) items.push({ value: "__NONBLANK__", label: "(நிரப்பப்பட்டது)", count: rows.length - blankCnt });
+    Object.keys(valCounts).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })).forEach(v => {
+      items.push({ value: "__EQ__" + v, label: v, count: valCounts[v] });
+    });
+
+    const flts = window._ebsRawColFiltersV1179 || {};
+    const cur = Array.isArray(flts[colKey]) ? flts[colKey] : (flts[colKey] ? [String(flts[colKey])] : []);
+    window.openCeoMultiSelectPopV1183(btnEl, {
+      title: `வடிகட்டி: ${colKey} (Multi-Select)`,
+      items,
+      selected: cur,
+      onChange: function(newArr) {
+        if (!window._ebsRawColFiltersV1179) window._ebsRawColFiltersV1179 = {};
+        if (!newArr.length) delete window._ebsRawColFiltersV1179[colKey];
+        else window._ebsRawColFiltersV1179[colKey] = newArr;
+        // Update trigger button label in-place without closing popover
+        if (btnEl) {
+          const cnt = newArr.length;
+          const lbl = cnt === 0 ? "▼ அனைத்தும்" : (cnt === 1 ? newArr[0].replace(/^__EQ__/, "").replace("__BLANK__", "(காலி)").replace("__NONBLANK__", "(நிரப்பப்பட்டது)").slice(0, 14) : `✓ ${cnt} தேர்வு`);
+          btnEl.textContent = lbl + " ▾";
+          btnEl.style.background = cnt ? "#fef3c7" : "#fff";
+          btnEl.style.color = cnt ? "#78350f" : "#0f172a";
+          btnEl.style.borderColor = cnt ? "#f59e0b" : "#94a3b8";
+          btnEl.style.fontWeight = cnt ? "900" : "700";
+        }
+        window._ebsRawPageV1178 = 1;
+        window.renderAdminEbsF3RawGridV1171(false);
+      }
+    });
+  };
+
+  // ============================================================================
+  // v11.83: DESIGNATION-WISE CUSTOMIZABLE SENIORITY LIST BUILDER (MULTI-SELECT + ORDERED COLUMNS 1,2,3...)
+  // ============================================================================
   const EBS_SEN_COLS_V1182 = [
     { key: "rank", label: "வரிசை (Rank)", def: true, align: "center" },
     { key: "uNo", label: "U.No", def: true, align: "center" },
@@ -43931,22 +44115,44 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
   ];
 
   window._ebsSenStateV1182 = {
-    source: "F3",        // "F3" | "F4" | "SELECTED"
-    desig: "ALL",
-    subject: "ALL",
-    mgmt: "GOVT",        // "GOVT" | "ALL" | "AIDED" | "MATRIC"
-    nature: "REGULAR",   // "REGULAR" | "ALL"
-    block: "ALL",
-    sortMode: "SEN_DOB", // "SEN_DOB" (DOJ Pres / Unit Transfer + DOB) | "PRES_DOB" (DOJ Pres + DOB) | "SRV_DOB" (DOJ Service + DOB)
+    source: "F3",          // "F3" | "F4" | "SELECTED"
+    desigs: [],            // Multi-select array ([] = ALL designations)
+    subjects: [],          // Multi-select array ([] = ALL subjects)
+    mgmts: ["GOVT"],       // Multi-select array: "GOVT" | "AIDED" | "MATRIC" | "OTHER"
+    natures: ["REGULAR"],  // Multi-select array: "REGULAR" | "CONTRACT" | "SELF_FINANCE" | "OTHER"
+    blocks: [],            // Multi-select array ([] = ALL blocks)
+    sortMode: "SEN_DOB",   // "SEN_DOB" | "PRES_DOB" | "SRV_DOB"
     title: "ஆசிரியர்கள் முன்னுரிமைப் பட்டியல் (EBS 2026-27)",
-    cols: EBS_SEN_COLS_V1182.filter(c => c.def).map(c => c.key),
+    cols: EBS_SEN_COLS_V1182.filter(c => c.def).map(c => c.key), // Ordered 1st, 2nd, 3rd...
     showColPicker: false
   };
+
+  function getOrderedEbsSenColsV1183() {
+    const st = window._ebsSenStateV1182;
+    const byKey = {};
+    EBS_SEN_COLS_V1182.forEach(c => { byKey[c.key] = c; });
+    return (st.cols || []).map(k => byKey[k]).filter(Boolean);
+  }
+
+  function classifyMgmtCodeV1183(raw) {
+    const mg = String(raw || "").trim().toUpperCase();
+    if (mg.startsWith("1")) return "GOVT";
+    if (mg.startsWith("2")) return "AIDED";
+    if (mg.startsWith("3")) return "MATRIC";
+    return "OTHER";
+  }
+
+  function classifyNatureCodeV1183(raw) {
+    const nat = String(raw || "").trim().toUpperCase();
+    if (!nat || nat.includes("REGULAR") || nat.includes("GOVT")) return "REGULAR";
+    if (nat.includes("CONTRACT") || nat.includes("SMC") || nat.includes("PTA")) return "CONTRACT";
+    if (nat.includes("SELF") || nat.includes("PRIVATE") || nat.includes("UNAIDED")) return "SELF_FINANCE";
+    return "OTHER";
+  }
 
   function parseEbsDateTsV1182(raw) {
     const s = String(raw == null ? "" : raw).trim();
     if (!s || /^[-0]+$/.test(s)) return null;
-    // DD-MM-YYYY or DD/MM/YYYY or DD.MM.YYYY
     let m = s.match(/^(\d{1,2})[\-\/\.](\d{1,2})[\-\/\.](\d{4})$/);
     if (m) {
       const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3]);
@@ -43954,7 +44160,6 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
         return Date.UTC(y, mo - 1, d);
       }
     }
-    // YYYY-MM-DD or YYYY/MM/DD
     m = s.match(/^(\d{4})[\-\/\.](\d{1,2})[\-\/\.](\d{1,2})/);
     if (m) {
       const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
@@ -43984,26 +44189,25 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     const fk = st.source === "F4" ? "F4" : "F3";
     const rows = byForm[fk] || [];
     const dirty = (window._ebsRawDirtyByFormV1178 && window._ebsRawDirtyByFormV1178[fk]) || {};
-    // Merge any unsaved inline edits so Seniority List reflects live changes!
     return rows.map(r => dirty[r.rowKey] ? Object.assign({}, r, dirty[r.rowKey].changes) : r);
   }
 
   function computeEbsSeniorityRowsV1182() {
     const st = window._ebsSenStateV1182;
     const pool = getEbsSenBasePoolV1182();
+    const desSet = new Set(st.desigs || []);
+    const subSet = new Set(st.subjects || []);
+    const mgSet = new Set(st.mgmts || []);
+    const natSet = new Set(st.natures || []);
+    const blkSet = new Set(st.blocks || []);
+
     const filtered = pool.filter(r => {
       if (!r) return false;
-      const mg = String(r.mgmt1 || "").toUpperCase();
-      if (st.mgmt === "GOVT" && !mg.startsWith("1")) return false;
-      if (st.mgmt === "AIDED" && !mg.startsWith("2")) return false;
-      if (st.mgmt === "MATRIC" && !mg.startsWith("3")) return false;
-      if (st.nature === "REGULAR") {
-        const nat = String(r.nature || "").toUpperCase();
-        if (nat && !nat.includes("REGULAR") && !nat.includes("GOVT")) return false;
-      }
-      if (st.desig !== "ALL" && String(r.desig || "").trim() !== st.desig) return false;
-      if (st.subject !== "ALL" && String(r.subject || "").trim() !== st.subject) return false;
-      if (st.block !== "ALL" && String(r.block || "").trim() !== st.block) return false;
+      if (mgSet.size && !mgSet.has(classifyMgmtCodeV1183(r.mgmt1))) return false;
+      if (natSet.size && !natSet.has(classifyNatureCodeV1183(r.nature))) return false;
+      if (desSet.size && !desSet.has(String(r.desig || "").trim())) return false;
+      if (subSet.size && !subSet.has(String(r.subject || "").trim())) return false;
+      if (blkSet.size && !blkSet.has(String(r.block || "").trim())) return false;
       return true;
     });
 
@@ -44016,7 +44220,6 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       let effTs = null;
       let effSrc = "-";
       if (st.sortMode === "SEN_DOB") {
-        // Priority: Unit Transfer Date if present, else Present Post DOJ
         if (tsUnit != null) { effTs = tsUnit; effSrc = "அலகு மாறுதல்"; }
         else if (tsPres != null) { effTs = tsPres; effSrc = "தற்போதைய பதவி"; }
       } else if (st.sortMode === "PRES_DOB") {
@@ -44040,10 +44243,10 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       });
     });
 
+    const groupByDesig = (desSet.size !== 1);
     const INF = 9e15;
     enriched.sort((a, b) => {
-      // If viewing ALL designations, group by Designation first, then Seniority Date + DOB
-      if (st.desig === "ALL") {
+      if (groupByDesig) {
         const dCmp = String(a.desig || "ZZZ").localeCompare(String(b.desig || "ZZZ"), "en", { sensitivity: "base" });
         if (dCmp !== 0) return dCmp;
       }
@@ -44059,10 +44262,9 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       return String(a.name || "").localeCompare(String(b.name || ""), "en", { sensitivity: "base" });
     });
 
-    // Assign Rank (resets per Designation when ALL designations selected)
     let curDesig = null, rnk = 0;
     enriched.forEach(r => {
-      if (st.desig === "ALL") {
+      if (groupByDesig) {
         const dKey = String(r.desig || "").trim();
         if (dKey !== curDesig) { curDesig = dKey; rnk = 0; }
       }
@@ -44078,6 +44280,8 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
       st.cols = ["rank", "name", "desig", "schoolName", "effSenDate", "dob", "resPlace"];
     } else if (preset === "FULL") {
       st.cols = EBS_SEN_COLS_V1182.map(c => c.key);
+    } else if (preset === "CLEAR") {
+      st.cols = [];
     } else {
       st.cols = EBS_SEN_COLS_V1182.filter(c => c.def).map(c => c.key);
     }
@@ -44086,11 +44290,105 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
 
   window.toggleEbsSenColV1182 = function(colKey, checked) {
     const st = window._ebsSenStateV1182;
-    const set = new Set(st.cols);
-    if (checked) set.add(colKey);
-    else set.delete(colKey);
-    st.cols = EBS_SEN_COLS_V1182.map(c => c.key).filter(k => set.has(k));
+    const arr = (st.cols || []).slice();
+    const idx = arr.indexOf(colKey);
+    if (checked) {
+      if (idx === -1) arr.push(colKey); // Preserve exact 1st, 2nd, 3rd... click order!
+    } else {
+      if (idx !== -1) arr.splice(idx, 1);
+    }
+    st.cols = arr;
     window.renderEbsRawSeniorityModalBodyV1182();
+  };
+
+  window.moveEbsSenColOrderV1183 = function(colKey, delta) {
+    const st = window._ebsSenStateV1182;
+    const arr = (st.cols || []).slice();
+    const idx = arr.indexOf(colKey);
+    if (idx === -1) return;
+    const target = idx + delta;
+    if (target < 0 || target >= arr.length) return;
+    const tmp = arr[idx];
+    arr[idx] = arr[target];
+    arr[target] = tmp;
+    st.cols = arr;
+    window.renderEbsRawSeniorityModalBodyV1182();
+  };
+
+  window.openEbsSenFilterPopV1183 = function(btnEl, filterType) {
+    const st = window._ebsSenStateV1182;
+    const pool = getEbsSenBasePoolV1182();
+    const mgSet = new Set(st.mgmts || []);
+    const desSet = new Set(st.desigs || []);
+
+    if (filterType === "mgmt") {
+      const cnts = { GOVT: 0, AIDED: 0, MATRIC: 0, OTHER: 0 };
+      pool.forEach(r => { cnts[classifyMgmtCodeV1183(r.mgmt1)]++; });
+      const items = [
+        { value: "GOVT", label: "அரசுப்பள்ளி (1G)", count: cnts.GOVT },
+        { value: "AIDED", label: "உதவிபெறும் (2A)", count: cnts.AIDED },
+        { value: "MATRIC", label: "மெட்ரிக் / தனியார் (3P)", count: cnts.MATRIC },
+        { value: "OTHER", label: "மற்றவை (KV/CBSE/ICSE)", count: cnts.OTHER }
+      ];
+      window.openCeoMultiSelectPopV1183(btnEl, {
+        title: "நிர்வாகம் (Multi-Select)",
+        items,
+        selected: st.mgmts || [],
+        onChange: (arr) => { st.mgmts = arr; window.renderEbsRawSeniorityModalBodyV1182(); }
+      });
+      return;
+    }
+
+    if (filterType === "nature") {
+      const cnts = { REGULAR: 0, CONTRACT: 0, SELF_FINANCE: 0, OTHER: 0 };
+      pool.forEach(r => {
+        if (mgSet.size && !mgSet.has(classifyMgmtCodeV1183(r.mgmt1))) return;
+        cnts[classifyNatureCodeV1183(r.nature)]++;
+      });
+      const items = [
+        { value: "REGULAR", label: "Regular (அரசு ஊதியம்)", count: cnts.REGULAR },
+        { value: "CONTRACT", label: "Contract / SMC / PTA", count: cnts.CONTRACT },
+        { value: "SELF_FINANCE", label: "Self Finance / Private", count: cnts.SELF_FINANCE },
+        { value: "OTHER", label: "மற்றவை", count: cnts.OTHER }
+      ];
+      window.openCeoMultiSelectPopV1183(btnEl, {
+        title: "பணி வகை (Multi-Select)",
+        items,
+        selected: st.natures || [],
+        onChange: (arr) => { st.natures = arr; window.renderEbsRawSeniorityModalBodyV1182(); }
+      });
+      return;
+    }
+
+    const counts = {};
+    pool.forEach(r => {
+      if (mgSet.size && !mgSet.has(classifyMgmtCodeV1183(r.mgmt1))) return;
+      if (filterType === "desig") {
+        const d = String(r.desig || "").trim();
+        if (d) counts[d] = (counts[d] || 0) + 1;
+      } else if (filterType === "subject") {
+        const d = String(r.desig || "").trim();
+        if (desSet.size && !desSet.has(d)) return;
+        const s = String(r.subject || "").trim();
+        if (s) counts[s] = (counts[s] || 0) + 1;
+      } else if (filterType === "block") {
+        const b = String(r.block || "").trim();
+        if (b) counts[b] = (counts[b] || 0) + 1;
+      }
+    });
+    const items = Object.keys(counts).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })).map(k => ({ value: k, label: k, count: counts[k] }));
+    const titleMap = { desig: "பதவி (Designation - Multi-Select)", subject: "பாடம் (Subject - Multi-Select)", block: "ஒன்றியம் (Block - Multi-Select)" };
+    const keyMap = { desig: "desigs", subject: "subjects", block: "blocks" };
+    const stateKey = keyMap[filterType];
+    window.openCeoMultiSelectPopV1183(btnEl, {
+      title: titleMap[filterType] || filterType,
+      items,
+      selected: st[stateKey] || [],
+      onChange: (arr) => {
+        st[stateKey] = arr;
+        window.renderEbsRawSeniorityModalBodyV1182();
+      }
+    });
   };
 
   window.exportEbsSeniorityExcelV1182 = function() {
@@ -44100,7 +44398,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     }
     const st = window._ebsSenStateV1182;
     const rows = computeEbsSeniorityRowsV1182();
-    const selCols = EBS_SEN_COLS_V1182.filter(c => st.cols.includes(c.key));
+    const selCols = getOrderedEbsSenColsV1183();
     if (!rows.length || !selCols.length) return;
     const out = rows.map(r => {
       const o = {};
@@ -44109,7 +44407,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     });
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(out), "Seniority_List");
-    const desTag = st.desig === "ALL" ? "ALL_DESIG" : st.desig.replace(/[^A-Za-z0-9]+/g, "_").slice(0, 24);
+    const desTag = !(st.desigs && st.desigs.length) ? "ALL_DESIG" : (st.desigs.length === 1 ? st.desigs[0].replace(/[^A-Za-z0-9]+/g, "_").slice(0, 24) : `${st.desigs.length}_DESIGS`);
     XLSX.writeFile(wb, `SENIORITY_${desTag}_${st.sortMode}.xlsx`);
     if (typeof showToast === "function") showToast(`✅ ${rows.length} ஆசிரியர்களின் முன்னுரிமைப் பட்டியல் (${selCols.length} நெடுவரிசைகள்) Excel பதிவிறக்கப்பட்டது!`, "#15803d");
   };
@@ -44117,19 +44415,21 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
   window.printEbsSeniorityListV1182 = function() {
     const st = window._ebsSenStateV1182;
     const rows = computeEbsSeniorityRowsV1182();
-    const selCols = EBS_SEN_COLS_V1182.filter(c => st.cols.includes(c.key));
+    const selCols = getOrderedEbsSenColsV1183();
     if (!rows.length || !selCols.length) return;
     const esc = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const modeLabel = st.sortMode === "SEN_DOB"
       ? "முன்னுரிமை நாள் (அலகு மாறுதல் / தற்போதைய பதவி நாள்) + பிறந்த தேதி"
       : (st.sortMode === "PRES_DOB" ? "தற்போதைய பதவியில் சேர்ந்த நாள் + பிறந்த தேதி" : "பணியில் சேர்ந்த நாள் + பிறந்த தேதி");
+    const desLabel = !(st.desigs && st.desigs.length) ? "அனைத்துப் பதவிகளும் (பதவி வாரியாக)" : st.desigs.join(", ");
+    const subLabel = (st.subjects && st.subjects.length) ? (" • பாடம்: " + st.subjects.join(", ")) : "";
     const w = window.open("", "_blank");
     if (!w) return;
     w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(st.title)}</title>
       <style>body{font-family:Arial,sans-serif;margin:14px;font-size:11.5px;} h2{text-align:center;margin:0 0 3px;font-size:15px;} .sub{text-align:center;color:#334155;margin-bottom:10px;font-size:11px;font-weight:700;} table{width:100%;border-collapse:collapse;} th,td{border:1px solid #334155;padding:4px 5px;} th{background:#e2e8f0;font-weight:800;} thead{display:table-header-group;} tr{break-inside:avoid;} @page{size:A4 landscape;margin:9mm;}</style>
       </head><body>
       <h2>முதன்மைக் கல்வி அலுவலகம், சிவகங்கை — ${esc(st.title)}</h2>
-      <div class="sub">பதவி: ${esc(st.desig === "ALL" ? "அனைத்துப் பதவிகளும் (பதவி வாரியாக)" : st.desig)}${st.subject !== "ALL" ? " • பாடம்: " + esc(st.subject) : ""} &bull; அடிப்படை: ${esc(modeLabel)} &bull; மொத்தம்: ${rows.length}</div>
+      <div class="sub">பதவி: ${esc(desLabel)}${esc(subLabel)} &bull; அடிப்படை: ${esc(modeLabel)} &bull; மொத்தம்: ${rows.length}</div>
       <table><thead><tr>${selCols.map(c => `<th>${esc(c.label)}</th>`).join("")}</tr></thead>
       <tbody>${rows.map(r => `<tr>${selCols.map(c => `<td style="text-align:${c.align || "left"};${c.key === "rank" || c.key === "effSenDate" ? "font-weight:800;" : ""}">${esc(r[c.key])}</td>`).join("")}</tr>`).join("")}</tbody></table>
       <div style="margin-top:32px; text-align:right; font-weight:800;">முதன்மைக் கல்வி அலுவலர், சிவகங்கை</div>
@@ -44140,65 +44440,71 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
   window.renderEbsRawSeniorityModalBodyV1182 = function() {
     const st = window._ebsSenStateV1182;
     const esc = (s) => (typeof escapeHtmlAttr === "function") ? escapeHtmlAttr(String(s == null ? "" : s)) : String(s == null ? "" : s);
-    const pool = getEbsSenBasePoolV1182();
 
-    // Populate Designation / Subject / Block dropdowns with counts
-    const desCounts = {}, subCounts = {}, blkCounts = {};
-    pool.forEach(r => {
-      const mg = String(r.mgmt1 || "").toUpperCase();
-      if (st.mgmt === "GOVT" && !mg.startsWith("1")) return;
-      if (st.mgmt === "AIDED" && !mg.startsWith("2")) return;
-      if (st.mgmt === "MATRIC" && !mg.startsWith("3")) return;
-      const d = String(r.desig || "").trim();
-      if (d) desCounts[d] = (desCounts[d] || 0) + 1;
-      const s = String(r.subject || "").trim();
-      if (s && (st.desig === "ALL" || d === st.desig)) subCounts[s] = (subCounts[s] || 0) + 1;
-      const b = String(r.block || "").trim();
-      if (b) blkCounts[b] = (blkCounts[b] || 0) + 1;
-    });
+    // Update Multi-Select button labels in toolbar
+    const fmtBtn = (arr, defLbl, mapLbl) => {
+      if (!arr || !arr.length) return defLbl + " ▾";
+      if (arr.length === 1) return (mapLbl ? (mapLbl[arr[0]] || arr[0]) : arr[0]).slice(0, 18) + " ▾";
+      return `✓ ${arr.length} தேர்வு ▾`;
+    };
+    const mgMap = { GOVT: "அரசு (1G)", AIDED: "உதவி (2A)", MATRIC: "மெட்ரிக் (3P)", OTHER: "மற்றவை" };
+    const natMap = { REGULAR: "Regular", CONTRACT: "Contract", SELF_FINANCE: "Self Fin", OTHER: "மற்றவை" };
+    const bDes = document.getElementById("ebsSenDesigBtnV1183");
+    if (bDes) bDes.textContent = "பதவி: " + fmtBtn(st.desigs, "அனைத்தும்");
+    const bSub = document.getElementById("ebsSenSubBtnV1183");
+    if (bSub) bSub.textContent = "பாடம்: " + fmtBtn(st.subjects, "அனைத்தும்");
+    const bMg = document.getElementById("ebsSenMgmtBtnV1183");
+    if (bMg) bMg.textContent = "நிர்வாகம்: " + fmtBtn(st.mgmts, "அனைத்தும்", mgMap);
+    const bNat = document.getElementById("ebsSenNatBtnV1183");
+    if (bNat) bNat.textContent = "பணி: " + fmtBtn(st.natures, "அனைத்தும்", natMap);
+    const bBlk = document.getElementById("ebsSenBlkBtnV1183");
+    if (bBlk) bBlk.textContent = "ஒன்றியம்: " + fmtBtn(st.blocks, "அனைத்தும்");
 
-    const desSel = document.getElementById("ebsSenDesigSelV1182");
-    if (desSel) {
-      const dKeys = Object.keys(desCounts).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
-      if (st.desig !== "ALL" && !desCounts[st.desig]) st.desig = "ALL";
-      desSel.innerHTML = `<option value="ALL">அனைத்துப் பதவிகளும் (பதவி வாரியாக - ${Object.values(desCounts).reduce((a, b) => a + b, 0)})</option>` +
-        dKeys.map(k => `<option value="${esc(k)}" ${k === st.desig ? "selected" : ""}>${esc(k)} (${desCounts[k]})</option>`).join("");
-    }
-    const subSel = document.getElementById("ebsSenSubSelV1182");
-    if (subSel) {
-      const sKeys = Object.keys(subCounts).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
-      if (st.subject !== "ALL" && !subCounts[st.subject]) st.subject = "ALL";
-      subSel.innerHTML = `<option value="ALL">அனைத்துப் பாடங்கள்</option>` +
-        sKeys.map(k => `<option value="${esc(k)}" ${k === st.subject ? "selected" : ""}>${esc(k)} (${subCounts[k]})</option>`).join("");
-    }
-    const blkSel = document.getElementById("ebsSenBlkSelV1182");
-    if (blkSel) {
-      const bKeys = Object.keys(blkCounts).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
-      blkSel.innerHTML = `<option value="ALL">அனைத்து ஒன்றியம்</option>` +
-        bKeys.map(k => `<option value="${esc(k)}" ${k === st.block ? "selected" : ""}>${esc(k)} (${blkCounts[k]})</option>`).join("");
-    }
+    const selCols = getOrderedEbsSenColsV1183();
 
-    // Column Picker panel
+    // Ordered Column Picker Panel (1st, 2nd, 3rd... selection & ◀/▶ reorder)
     const colPanel = document.getElementById("ebsSenColPickerPanelV1182");
     if (colPanel) {
       colPanel.style.display = st.showColPicker ? "block" : "none";
       if (st.showColPicker) {
+        const orderPills = selCols.length
+          ? selCols.map((c, idx) => `<span style="display:inline-flex; align-items:center; gap:3px; background:#eff6ff; border:1.5px solid #3b82f6; color:#1e3a8a; border-radius:6px; padding:2px 6px; font-size:0.71rem; font-weight:800;">
+              <span style="background:#1d4ed8; color:#fff; border-radius:999px; min-width:17px; height:17px; display:inline-flex; align-items:center; justify-content:center; font-size:0.66rem; font-weight:900;">${idx + 1}</span>
+              <span>${esc(c.label)}</span>
+              ${idx > 0 ? `<button type="button" onclick="window.moveEbsSenColOrderV1183('${c.key}', -1)" title="இடது நகர்த்து" style="border:none; background:#dbeafe; color:#1e3a8a; border-radius:3px; padding:0 4px; cursor:pointer; font-size:0.66rem; font-weight:900;">◀</button>` : ""}
+              ${idx < selCols.length - 1 ? `<button type="button" onclick="window.moveEbsSenColOrderV1183('${c.key}', 1)" title="வலது நகர்த்து" style="border:none; background:#dbeafe; color:#1e3a8a; border-radius:3px; padding:0 4px; cursor:pointer; font-size:0.66rem; font-weight:900;">▶</button>` : ""}
+              <button type="button" onclick="window.toggleEbsSenColV1182('${c.key}', false)" title="நீக்கு" style="border:none; background:transparent; color:#dc2626; cursor:pointer; font-size:0.7rem; font-weight:900; padding:0 2px;">✕</button>
+            </span>`).join("")
+          : `<span style="font-size:0.72rem; color:#b91c1c; font-weight:800;">கீழே உள்ள நெடுவரிசைகளை நீங்கள் விரும்பும் 1, 2, 3... வரிசையில் டிக் செய்யவும்.</span>`;
+
         colPanel.innerHTML = `
           <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:6px;">
-            <span style="font-size:0.74rem; font-weight:900; color:#1e3a8a;">நெடுவரிசைத் தேர்வு (${st.cols.length}/${EBS_SEN_COLS_V1182.length}):</span>
+            <span style="font-size:0.74rem; font-weight:900; color:#1e3a8a;">நெடுவரிசை வரிசை &amp; தேர்வு (${selCols.length}/${EBS_SEN_COLS_V1182.length}):</span>
             <button type="button" class="btn btn-outline btn-sm" onclick="window.setEbsSenColPresetV1182('DEFAULT')" style="padding:1px 7px; font-size:0.7rem; font-weight:800;">இயல்புநிலை (11)</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="window.setEbsSenColPresetV1182('COMPACT')" style="padding:1px 7px; font-size:0.7rem; font-weight:800;">சுருக்கம் (7)</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="window.setEbsSenColPresetV1182('FULL')" style="padding:1px 7px; font-size:0.7rem; font-weight:800;">அனைத்தும் (${EBS_SEN_COLS_V1182.length})</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="window.setEbsSenColPresetV1182('CLEAR')" style="padding:1px 7px; font-size:0.7rem; font-weight:800; color:#b91c1c; border-color:#fca5a5;">🧹 அனைத்தும் நீக்கு (1,2,3... புதிதாகத் தேர்வு)</button>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center; padding:6px 8px; background:#fff; border:1px dashed #93c5fd; border-radius:7px; margin-bottom:7px;">
+            <span style="font-size:0.7rem; font-weight:900; color:#475569; margin-right:4px;">தேர்ந்தெடுத்த வரிசை (1st, 2nd, 3rd...):</span>
+            ${orderPills}
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:6px 12px;">
-            ${EBS_SEN_COLS_V1182.map(c => `<label style="font-size:0.73rem; font-weight:700; display:inline-flex; align-items:center; gap:4px; cursor:pointer; color:#1e293b;"><input type="checkbox" ${st.cols.includes(c.key) ? "checked" : ""} onchange="window.toggleEbsSenColV1182('${c.key}', this.checked)"> ${esc(c.label)}</label>`).join("")}
+            ${EBS_SEN_COLS_V1182.map(c => {
+              const pos = (st.cols || []).indexOf(c.key);
+              const isSel = pos !== -1;
+              return `<label style="font-size:0.73rem; font-weight:${isSel ? "800" : "600"}; display:inline-flex; align-items:center; gap:4px; cursor:pointer; color:${isSel ? "#1e3a8a" : "#334155"};">
+                <input type="checkbox" ${isSel ? "checked" : ""} onchange="window.toggleEbsSenColV1182('${c.key}', this.checked)">
+                ${isSel ? `<span style="background:#1d4ed8; color:#fff; border-radius:999px; min-width:16px; height:16px; display:inline-flex; align-items:center; justify-content:center; font-size:0.65rem; font-weight:900;">${pos + 1}</span>` : ""}
+                ${esc(c.label)}
+              </label>`;
+            }).join("")}
           </div>
         `;
       }
     }
 
     const rows = computeEbsSeniorityRowsV1182();
-    const selCols = EBS_SEN_COLS_V1182.filter(c => st.cols.includes(c.key));
     const wrap = document.getElementById("ebsSenTableWrapV1182");
     const foot = document.getElementById("ebsSenFootV1182");
     if (!wrap) return;
@@ -44206,9 +44512,9 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
     const showSlice = rows.slice(0, 500);
     wrap.innerHTML = `<table style="width:100%; border-collapse:collapse; font-size:0.74rem;">
       <thead><tr style="background:#0f294a; color:#fff; position:sticky; top:0; z-index:4;">
-        ${selCols.map(c => `<th style="border:1px solid #334155; padding:5px 6px; white-space:nowrap; text-align:${c.align || "left"};">${esc(c.label)}</th>`).join("")}
+        ${selCols.map((c, idx) => `<th style="border:1px solid #334155; padding:5px 6px; white-space:nowrap; text-align:${c.align || "left"};">${idx + 1}. ${esc(c.label)}</th>`).join("")}
       </tr></thead>
-      <tbody>${showSlice.length ? showSlice.map((r, i) => `<tr style="background:${i % 2 ? "#f8fafc" : "#fff"};">
+      <tbody>${(showSlice.length && selCols.length) ? showSlice.map((r, i) => `<tr style="background:${i % 2 ? "#f8fafc" : "#fff"};">
         ${selCols.map(c => {
           const isRank = c.key === "rank";
           const isEff = c.key === "effSenDate";
@@ -44216,7 +44522,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
           const clr = isRank ? "#1e3a8a" : (isEff ? "#1d4ed8" : "#0f172a");
           return `<td style="border:1px solid #cbd5e1; padding:4px 6px; text-align:${c.align || "left"}; font-weight:${(isRank || isEff || c.key === "name") ? "800" : "600"}; color:${clr}; background:${bg}; white-space:${c.key === "schoolName" ? "normal" : "nowrap"};">${esc(r[c.key] != null ? r[c.key] : "-")}</td>`;
         }).join("")}
-      </tr>`).join("") : `<tr><td colspan="${Math.max(1, selCols.length)}" style="text-align:center; padding:30px; color:#64748b; font-weight:800;">தேர்ந்தெடுத்த நிபந்தனைகளுக்குப் பொருந்தும் ஆசிரியர்கள் யாரும் இல்லை.</td></tr>`}</tbody></table>`;
+      </tr>`).join("") : `<tr><td colspan="${Math.max(1, selCols.length)}" style="text-align:center; padding:30px; color:#64748b; font-weight:800;">${!selCols.length ? "குறைந்தபட்சம் ஒரு நெடுவரிசையையாவது ⚙️ நெடுவரிசைகள் பகுதியில் தேர்ந்தெடுக்கவும்." : "தேர்ந்தெடுத்த நிபந்தனைகளுக்குப் பொருந்தும் ஆசிரியர்கள் யாரும் இல்லை."}</td></tr>`}</tbody></table>`;
 
     if (foot) {
       const modeDesc = st.sortMode === "SEN_DOB" ? "முன்னுரிமை நாள் (அலகு மாறுதல் → தற்போதைய பதவி) + பிறந்த தேதி" : (st.sortMode === "PRES_DOB" ? "தற்போதைய பதவி நாள் + பிறந்த தேதி" : "பணியில் சேர்ந்த நாள் + பிறந்த தேதி");
@@ -44237,32 +44543,24 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
 
     modal.innerHTML = `
       <div style="background:linear-gradient(135deg,#312e81,#1e3a8a); color:#fff; padding:7px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; flex-shrink:0; border-bottom:2px solid #f59e0b;">
-        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:5px;">
           <span style="font-size:0.86rem; font-weight:900;">🏆 EBS முன்னுரிமைப் பட்டியல்</span>
-          <select onchange="window._ebsSenStateV1182.source=this.value; window._ebsSenStateV1182.desig='ALL'; window.renderEbsRawSeniorityModalBodyV1182()" style="background:#fff; color:#111827; border:1px solid #cbd5e1; border-radius:6px; font-size:0.73rem; font-weight:800; padding:3px 7px;">
+          <select onchange="window._ebsSenStateV1182.source=this.value; window._ebsSenStateV1182.desigs=[]; window._ebsSenStateV1182.subjects=[]; window.renderEbsRawSeniorityModalBodyV1182()" style="background:#fff; color:#111827; border:1px solid #cbd5e1; border-radius:6px; font-size:0.72rem; font-weight:800; padding:3px 7px;">
             <option value="F3" ${st.source === "F3" ? "selected" : ""}>F3 ஆசிரியர்கள்</option>
             <option value="F4" ${st.source === "F4" ? "selected" : ""}>F4 அலுவலகப் பணியாளர்</option>
             <option value="SELECTED" ${st.source === "SELECTED" ? "selected" : ""}>☑️ டிக் செய்தோர் மட்டும்</option>
           </select>
-          <select id="ebsSenDesigSelV1182" onchange="window._ebsSenStateV1182.desig=this.value; window._ebsSenStateV1182.subject='ALL'; window.renderEbsRawSeniorityModalBodyV1182()" style="background:#fef3c7; color:#78350f; border:1px solid #f59e0b; border-radius:6px; font-size:0.73rem; font-weight:900; padding:3px 8px; max-width:225px;"></select>
-          <select id="ebsSenSubSelV1182" onchange="window._ebsSenStateV1182.subject=this.value; window.renderEbsRawSeniorityModalBodyV1182()" style="background:#fff; color:#111827; border:1px solid #cbd5e1; border-radius:6px; font-size:0.73rem; font-weight:800; padding:3px 7px; max-width:150px;"></select>
-          <select onchange="window._ebsSenStateV1182.mgmt=this.value; window.renderEbsRawSeniorityModalBodyV1182()" style="background:#fff; color:#111827; border:1px solid #cbd5e1; border-radius:6px; font-size:0.73rem; font-weight:800; padding:3px 7px;">
-            <option value="GOVT" ${st.mgmt === "GOVT" ? "selected" : ""}>அரசுப்பள்ளி (1G)</option>
-            <option value="ALL" ${st.mgmt === "ALL" ? "selected" : ""}>அனைத்து நிர்வாகம்</option>
-            <option value="AIDED" ${st.mgmt === "AIDED" ? "selected" : ""}>உதவிபெறும் (2A)</option>
-            <option value="MATRIC" ${st.mgmt === "MATRIC" ? "selected" : ""}>மெட்ரிக் (3P)</option>
-          </select>
-          <select onchange="window._ebsSenStateV1182.nature=this.value; window.renderEbsRawSeniorityModalBodyV1182()" style="background:#fff; color:#111827; border:1px solid #cbd5e1; border-radius:6px; font-size:0.73rem; font-weight:800; padding:3px 7px;">
-            <option value="REGULAR" ${st.nature === "REGULAR" ? "selected" : ""}>Regular மட்டும்</option>
-            <option value="ALL" ${st.nature === "ALL" ? "selected" : ""}>அனைத்து நியமனம்</option>
-          </select>
-          <select id="ebsSenBlkSelV1182" onchange="window._ebsSenStateV1182.block=this.value; window.renderEbsRawSeniorityModalBodyV1182()" style="background:#fff; color:#111827; border:1px solid #cbd5e1; border-radius:6px; font-size:0.73rem; font-weight:800; padding:3px 7px; max-width:130px;"></select>
+          <button type="button" id="ebsSenDesigBtnV1183" onclick="window.openEbsSenFilterPopV1183(this, 'desig')" style="background:#fef3c7; color:#78350f; border:1.5px solid #f59e0b; border-radius:6px; font-size:0.72rem; font-weight:900; padding:3px 8px; cursor:pointer;">பதவி: அனைத்தும் ▾</button>
+          <button type="button" id="ebsSenSubBtnV1183" onclick="window.openEbsSenFilterPopV1183(this, 'subject')" style="background:#fff; color:#111827; border:1px solid #cbd5e1; border-radius:6px; font-size:0.72rem; font-weight:800; padding:3px 8px; cursor:pointer;">பாடம்: அனைத்தும் ▾</button>
+          <button type="button" id="ebsSenMgmtBtnV1183" onclick="window.openEbsSenFilterPopV1183(this, 'mgmt')" style="background:#fff; color:#111827; border:1px solid #cbd5e1; border-radius:6px; font-size:0.72rem; font-weight:800; padding:3px 8px; cursor:pointer;">நிர்வாகம்: அரசு (1G) ▾</button>
+          <button type="button" id="ebsSenNatBtnV1183" onclick="window.openEbsSenFilterPopV1183(this, 'nature')" style="background:#fff; color:#111827; border:1px solid #cbd5e1; border-radius:6px; font-size:0.72rem; font-weight:800; padding:3px 8px; cursor:pointer;">பணி: Regular ▾</button>
+          <button type="button" id="ebsSenBlkBtnV1183" onclick="window.openEbsSenFilterPopV1183(this, 'block')" style="background:#fff; color:#111827; border:1px solid #cbd5e1; border-radius:6px; font-size:0.72rem; font-weight:800; padding:3px 8px; cursor:pointer;">ஒன்றியம்: அனைத்தும் ▾</button>
         </div>
         <div style="display:flex; align-items:center; flex-wrap:wrap; gap:5px;">
-          <button type="button" class="btn btn-sm" onclick="window._ebsSenStateV1182.showColPicker=!window._ebsSenStateV1182.showColPicker; window.renderEbsRawSeniorityModalBodyV1182()" style="background:#e0e7ff; color:#1e3a8a; border:1px solid #818cf8; font-size:0.72rem; font-weight:900; padding:3px 8px;">⚙️ நெடுவரிசைகள்</button>
+          <button type="button" class="btn btn-sm" onclick="window._ebsSenStateV1182.showColPicker=!window._ebsSenStateV1182.showColPicker; window.renderEbsRawSeniorityModalBodyV1182()" style="background:#e0e7ff; color:#1e3a8a; border:1px solid #818cf8; font-size:0.72rem; font-weight:900; padding:3px 8px;">⚙️ நெடுவரிசைகள் (1,2,3...)</button>
           <button type="button" class="btn btn-primary btn-sm" onclick="window.exportEbsSeniorityExcelV1182()" style="background:#0284c7; border-color:#38bdf8; font-size:0.72rem; font-weight:900; padding:3px 9px;">📥 Excel</button>
           <button type="button" class="btn btn-primary btn-sm" onclick="window.printEbsSeniorityListV1182()" style="background:#0f766e; border-color:#5eead4; font-size:0.72rem; font-weight:900; padding:3px 9px;">🖨️ அச்சு / PDF</button>
-          <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('ebsRawSeniorityModalV1182').style.display='none'" style="font-size:0.72rem; font-weight:900; padding:3px 9px;">✖ மூடு</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="window.closeCeoMultiSelectPopV1183(); document.getElementById('ebsRawSeniorityModalV1182').style.display='none'" style="font-size:0.72rem; font-weight:900; padding:3px 9px;">✖ மூடு</button>
         </div>
       </div>
 
@@ -44279,7 +44577,7 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
         <input type="text" value="${esc(st.title)}" oninput="window._ebsSenStateV1182.title=this.value" placeholder="பட்டியல் தலைப்பு..." style="width:280px; border:1px solid #93c5fd; border-radius:6px; padding:3px 8px; font-size:0.74rem; font-weight:800;">
       </div>
 
-      <!-- Collapsible Column Picker -->
+      <!-- Collapsible Ordered Column Picker (1st, 2nd, 3rd...) -->
       <div id="ebsSenColPickerPanelV1182" style="display:none; padding:8px 14px; background:#f8fafc; border-bottom:1px solid #cbd5e1; flex-shrink:0;"></div>
 
       <!-- Full-Height Seniority Table -->
