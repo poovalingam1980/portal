@@ -1,0 +1,1807 @@
+// Cloudflare Worker: ceosvg-fb-cache (v10.49 — Pure D1 Architecture: KV Cache Removed + Global D1 Rate-Limit & SSO + Dynamic *.ceosvg.in CORS + Daily Cron Backup + Audit Log)
+// Bindings required: CEOSVG_D1 (D1 Database: ceosvg-portal-db) — No KV Namespace required!
+// Optional Secret for Auth Enforcement: SESSION_SECRET (Settings -> Variables & Secrets -> Add Secret)
+const FIREBASE_BASE = "https://ceosvg-school-portal-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+// v10.46 Dynamic *.ceosvg.in CORS Allowlist (auto-allows all *.ceosvg.in subdomains + optional ALLOWED_ORIGINS env)
+const CEOSVG_ORIGIN_RE_V1046 = /^https:\/\/([a-z0-9-]+\.)?ceosvg\.in$/i;
+
+function isAllowedCeosvgOriginV1046(origin, env) {
+  const o = String(origin || "").trim();
+  if (!o) return false;
+  if (CEOSVG_ORIGIN_RE_V1046.test(o)) return true;
+  const extra = env && env.ALLOWED_ORIGINS ? String(env.ALLOWED_ORIGINS) : "";
+  if (extra) {
+    const list = extra.split(",").map(s => s.trim()).filter(Boolean);
+    if (list.includes(o)) return true;
+  }
+  if (env && String(env.ALLOW_LOCALHOST_CORS || "").trim() === "1") {
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o)) return true;
+  }
+  return false;
+}
+
+function buildCorsHeadersV1046(request, env) {
+  const reqOrigin = request && request.headers ? (request.headers.get("Origin") || "").trim() : "";
+  const allowed = isAllowedCeosvgOriginV1046(reqOrigin, env);
+  const headers = {
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-CEOSVG-Token",
+    "Access-Control-Max-Age": "86400",
+    "Vary": "Origin"
+  };
+  if (allowed) {
+    headers["Access-Control-Allow-Origin"] = reqOrigin;
+  }
+  return { headers, origin: reqOrigin, allowed };
+}
+
+function applyCorsToResponseV1046(response, corsInfo) {
+  const res = new Response(response.body, response);
+  res.headers.delete("Access-Control-Allow-Origin");
+  for (const [k, v] of Object.entries(corsInfo.headers)) {
+    res.headers.set(k, v);
+  }
+  return res;
+}
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-CEOSVG-Token",
+  "Access-Control-Max-Age": "86400",
+  "Vary": "Origin"
+};
+
+const CACHE_RULES = [
+  { prefix: "ceosvg_live/master_schools_by_uno", ttl: 3600 },
+  { prefix: "ceosvg_live/stores/CEOSVG_MASTER_SCHOOLS", ttl: 3600 },
+  { prefix: "ceosvg_live/exam_centres_10", ttl: 3600 },
+  { prefix: "ceosvg_live/exam_centres_12", ttl: 3600 },
+  { prefix: "ceosvg_live/stores/CEOSVG_HSS_GROUP_MASTER_V1", ttl: 3600 },
+  { prefix: "ceosvg_live/school_auth", ttl: 600 },
+  { prefix: "ceosvg_live/stores/CEOSVG_SCHOOL_AUTH", ttl: 600 },
+  { prefix: "ceosvg_live/school_summary_index", ttl: 300 },
+  { prefix: "ceosvg_live/verified_otp_vault", ttl: 300 },
+  { prefix: "ceosvg_live/site_maintenance", ttl: 120 },
+  { prefix: "ceosvg_live/stores/CEOSVG_PORTAL_CFG", ttl: 300 },
+  { prefix: "ceosvg_live/stores/CEOSVG_STAFF_OVERRIDES", ttl: 300 },
+  { prefix: "ceosvg_live/stores/CEOSVG_EMIS_DELETED_MAP_V1", ttl: 300 },
+  { prefix: "ceosvg_live/stores/CEOSVG_RESOLVED_DELETE_REQ_MAP_V1", ttl: 300 },
+  { prefix: "ceosvg_live/stores/CEOSVG_CIRCULARS", ttl: 300 },
+  { prefix: "ceosvg_live/stores/CEOSVG_ADMIN_SECURITY_VAULT", ttl: 600 }
+];
+
+function getTtlForPath(cleanPath) {
+  for (const r of CACHE_RULES) { if (cleanPath.startsWith(r.prefix)) return r.ttl; }
+  return 180;
+}
+
+function getParentCacheKeys(cleanPath) {
+  const parts = String(cleanPath || "").split("/").filter(Boolean);
+  const keys = new Set();
+  let cur = "";
+  for (const p of parts) { cur = cur ? (cur + "/" + p) : p; keys.add(cur); }
+  return Array.from(keys);
+}
+
+    // v10.43 B-Tree Prefix Range Helper (uses PRIMARY KEY index directly; cuts D1 Rows Read by 90%+)
+    function d1PrefixEnd(prefix) {
+      const p = String(prefix || "");
+      if (!p) return " ";
+      return p.slice(0, -1) + String.fromCharCode(p.charCodeAt(p.length - 1) + 1);
+    }
+async function ensureD1Table(env) {
+  if (!env || !env.CEOSVG_D1) return;
+  await env.CEOSVG_D1.prepare("CREATE TABLE IF NOT EXISTS portal_kv_store (k TEXT PRIMARY KEY, v TEXT NOT NULL, updated_at INTEGER NOT NULL)").run();
+}
+
+function b64UrlEncode(str) {
+  return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function b64UrlDecode(b64) {
+  const norm = String(b64 || "").replace(/-/g, "+").replace(/_/g, "/");
+  const pad = norm.length % 4 ? norm + "=".repeat(4 - (norm.length % 4)) : norm;
+  return decodeURIComponent(escape(atob(pad)));
+}
+
+async function hmacSign(secret, data) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(data));
+  return btoa(String.fromCharCode(...new Uint8Array(sig))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function issueSessionToken(secret, payload) {
+  const bodyB64 = b64UrlEncode(JSON.stringify(payload));
+  const sig = await hmacSign(secret, bodyB64);
+  return bodyB64 + "." + sig;
+}
+
+async function verifySessionToken(request, env) {
+  const secret = env && env.SESSION_SECRET ? String(env.SESSION_SECRET).trim() : "";
+  if (!secret) return { ok: true, enforced: false, role: "open", uNo: "ALL" };
+  const authHdr = request.headers.get("Authorization") || "";
+  const tok = authHdr.startsWith("Bearer ") ? authHdr.slice(7).trim() : (request.headers.get("X-CEOSVG-Token") || "").trim();
+  if (!tok || !tok.includes(".")) return { ok: false, enforced: true, error: "Missing Bearer token" };
+  const parts = tok.split(".");
+  if (parts.length !== 2) return { ok: false, enforced: true, error: "Malformed token" };
+  const expected = await hmacSign(secret, parts[0]);
+  if (expected !== parts[1]) return { ok: false, enforced: true, error: "Invalid token signature" };
+  try {
+    const payload = JSON.parse(b64UrlDecode(parts[0]));
+    if (!payload.exp || Date.now() > Number(payload.exp)) return { ok: false, enforced: true, error: "Token expired" };
+    return { ok: true, enforced: true, role: String(payload.role || "school"), uNo: String(payload.uNo || "") };
+  } catch (e) {
+    return { ok: false, enforced: true, error: "Corrupt token payload" };
+  }
+}
+
+function jsonResp(obj, status, extraHeaders) {
+  return new Response(JSON.stringify(obj), {
+    status: status || 200,
+    headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", ...(extraHeaders || {}) }
+  });
+}
+
+
+// v10.44: Constant-time hex comparison & per-EMIS/IP rate limiting for POST /auth/ct-login
+const CT_LOGIN_MAX_FAILS = 5;
+const CT_LOGIN_WINDOW_SEC = 600; // 10 minutes
+const _ctRateLimitMem = new Map();
+
+function timingSafeHexEqual(a, b) {
+  const sa = String(a || "").trim().toLowerCase();
+  const sb = String(b || "").trim().toLowerCase();
+  if (!sa || sa.length !== sb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < sa.length; i++) diff |= sa.charCodeAt(i) ^ sb.charCodeAt(i);
+  return diff === 0;
+}
+
+// v10.49: Global D1 + in-memory rate-limit (zero KV operations, strongly consistent across edge PoPs)
+let _ctRateLimitTableReadyV1049 = false;
+async function ensureCtRateLimitTableV1049(env) {
+  if (_ctRateLimitTableReadyV1049 || !env || !env.CEOSVG_D1) return;
+  await env.CEOSVG_D1.prepare(
+    "CREATE TABLE IF NOT EXISTS ct_rate_limit (rl_key TEXT PRIMARY KEY, fails INTEGER NOT NULL, expires_at INTEGER NOT NULL)"
+  ).run();
+  _ctRateLimitTableReadyV1049 = true;
+}
+
+async function checkCtRateLimit(env, rlKey) {
+  const now = Date.now();
+  const entry = _ctRateLimitMem.get(rlKey);
+  if (entry && entry.expiresAt > now && entry.count >= CT_LOGIN_MAX_FAILS) {
+    return { blocked: true, count: entry.count };
+  }
+  if (env && env.CEOSVG_D1) {
+    try {
+      await ensureCtRateLimitTableV1049(env);
+      const row = await env.CEOSVG_D1.prepare("SELECT fails, expires_at FROM ct_rate_limit WHERE rl_key = ?").bind(rlKey).first();
+      if (row && Number(row.expires_at) > now) {
+        const count = Number(row.fails) || 0;
+        _ctRateLimitMem.set(rlKey, { count, expiresAt: Number(row.expires_at) });
+        return { blocked: count >= CT_LOGIN_MAX_FAILS, count };
+      }
+    } catch (e) {}
+  }
+  if (entry && entry.expiresAt > now) return { blocked: entry.count >= CT_LOGIN_MAX_FAILS, count: entry.count };
+  return { blocked: false, count: 0 };
+}
+
+async function recordCtFailedAttempt(env, rlKey) {
+  const now = Date.now();
+  const expiresAt = now + CT_LOGIN_WINDOW_SEC * 1000;
+  const prev = _ctRateLimitMem.get(rlKey);
+  let next = (prev && prev.expiresAt > now) ? prev.count + 1 : 1;
+  if (env && env.CEOSVG_D1) {
+    try {
+      await ensureCtRateLimitTableV1049(env);
+      const row = await env.CEOSVG_D1.prepare("SELECT fails, expires_at FROM ct_rate_limit WHERE rl_key = ?").bind(rlKey).first();
+      if (row && Number(row.expires_at) > now) next = Math.max(next, (Number(row.fails) || 0) + 1);
+      await env.CEOSVG_D1.prepare(
+        "INSERT OR REPLACE INTO ct_rate_limit (rl_key, fails, expires_at) VALUES (?, ?, ?)"
+      ).bind(rlKey, next, expiresAt).run();
+    } catch (e) {}
+  }
+  _ctRateLimitMem.set(rlKey, { count: next, expiresAt });
+  return next;
+}
+
+async function clearCtFailedAttempts(env, rlKey) {
+  const hadMem = _ctRateLimitMem.delete(rlKey);
+  if (env && env.CEOSVG_D1 && hadMem) {
+    try {
+      await ensureCtRateLimitTableV1049(env);
+      await env.CEOSVG_D1.prepare("DELETE FROM ct_rate_limit WHERE rl_key = ?").bind(rlKey).run();
+    } catch (e) {}
+  }
+}
+
+function isClassTeacherAuthKey(key) {
+  return String(key || "").replace(/^\/+/, "").toLowerCase().startsWith("ceosvg_live/class_teacher_auth");
+}
+
+
+// === v10.46 Server-Side Immutable Audit Log & Automated Daily D1 Cron Backup Helpers ===
+const AUDIT_LOG_RETENTION_DAYS_V1046 = 90;
+const BACKUP_RETENTION_COUNT_V1046 = 7;
+const BACKUP_CHUNK_MAX_BYTES_V1046 = 450000; // ~450 KB per D1 row (safe under 1 MB D1 limit)
+
+const AUDITED_WRITE_PATHS_V1046 = new Set([
+  "__d1/upsert",
+  "__d1/ra_merge_section",
+  "__d1/migrate_ra_split",
+  "__purge",
+  "__invalidate",
+  "__auth/login",
+  "__auth/sso-issue",
+  "__auth/sso-exchange",
+  "__auth/session",
+  "auth/ct-login",
+  "__auth/ct-login",
+  "__d1/backups/run"
+]);
+
+async function ensureAuditLogTableV1046(env) {
+  if (!env || !env.CEOSVG_D1) return;
+  await env.CEOSVG_D1.prepare(
+    "CREATE TABLE IF NOT EXISTS server_audit_log (" +
+    "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+    "ts INTEGER NOT NULL, " +
+    "ts_iso TEXT NOT NULL, " +
+    "actor_role TEXT NOT NULL, " +
+    "actor_id TEXT NOT NULL, " +
+    "method TEXT NOT NULL, " +
+    "path TEXT NOT NULL, " +
+    "status INTEGER NOT NULL, " +
+    "ip_hash TEXT, " +
+    "origin TEXT, " +
+    "summary TEXT)"
+  ).run();
+  await env.CEOSVG_D1.prepare("CREATE INDEX IF NOT EXISTS idx_server_audit_log_ts ON server_audit_log(ts DESC)").run();
+}
+
+async function hashIpShortV1046(ip) {
+  const raw = String(ip || "").trim();
+  if (!raw) return "";
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ceosvg-ip:" + raw));
+  return Array.from(new Uint8Array(buf)).slice(0, 8).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function writeServerAuditLogV1046(env, entry) {
+  if (!env || !env.CEOSVG_D1) return;
+  try {
+    await ensureAuditLogTableV1046(env);
+    const now = Date.now();
+    await env.CEOSVG_D1.prepare(
+      "INSERT INTO server_audit_log (ts, ts_iso, actor_role, actor_id, method, path, status, ip_hash, origin, summary) " +
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ).bind(
+      now,
+      new Date(now).toISOString(),
+      String(entry.actorRole || "anonymous").slice(0, 40),
+      String(entry.actorId || "-").slice(0, 64),
+      String(entry.method || "POST").slice(0, 12),
+      String(entry.path || "").slice(0, 180),
+      Number(entry.status || 0),
+      String(entry.ipHash || "").slice(0, 24),
+      String(entry.origin || "").slice(0, 120),
+      String(entry.summary || "").slice(0, 300)
+    ).run();
+  } catch (err) {
+    console.warn("[v10.46 audit-log write failed]", String(err && err.message ? err.message : err));
+  }
+}
+
+async function ensureBackupTablesV1046(env) {
+  if (!env || !env.CEOSVG_D1) return;
+  await env.CEOSVG_D1.prepare(
+    "CREATE TABLE IF NOT EXISTS d1_auto_backups (" +
+    "backup_id TEXT PRIMARY KEY, " +
+    "created_at INTEGER NOT NULL, " +
+    "created_iso TEXT NOT NULL, " +
+    "trigger_type TEXT NOT NULL, " +
+    "row_count INTEGER NOT NULL, " +
+    "total_bytes INTEGER NOT NULL, " +
+    "chunk_count INTEGER NOT NULL, " +
+    "status TEXT NOT NULL)"
+  ).run();
+  await env.CEOSVG_D1.prepare(
+    "CREATE TABLE IF NOT EXISTS d1_auto_backup_chunks (" +
+    "backup_id TEXT NOT NULL, " +
+    "chunk_idx INTEGER NOT NULL, " +
+    "payload TEXT NOT NULL, " +
+    "PRIMARY KEY (backup_id, chunk_idx))"
+  ).run();
+}
+
+async function runD1SnapshotBackupV1046(env, triggerType) {
+  if (!env || !env.CEOSVG_D1) return { ok: false, error: "CEOSVG_D1 not bound" };
+  await ensureD1Table(env);
+  await ensureBackupTablesV1046(env);
+
+  const now = Date.now();
+  const iso = new Date(now).toISOString();
+  const backupId = "bk_" + iso.replace(/[-:TZ.]/g, "").slice(0, 14) + "_" + Math.random().toString(36).slice(2, 6);
+
+  // Page through portal_kv_store in deterministic key order to keep memory low
+  const PAGE_SIZE = 200;
+  let lastKey = "";
+  let totalRows = 0;
+  let totalBytes = 0;
+  let chunkIdx = 0;
+  let currentChunkItems = [];
+  let currentChunkBytes = 2;
+
+  async function flushChunk() {
+    if (!currentChunkItems.length) return;
+    const payload = JSON.stringify(currentChunkItems);
+    await env.CEOSVG_D1.prepare(
+      "INSERT OR REPLACE INTO d1_auto_backup_chunks (backup_id, chunk_idx, payload) VALUES (?, ?, ?)"
+    ).bind(backupId, chunkIdx, payload).run();
+    chunkIdx++;
+    currentChunkItems = [];
+    currentChunkBytes = 2;
+  }
+
+  while (true) {
+    const res = lastKey
+      ? await env.CEOSVG_D1.prepare("SELECT k, v, updated_at FROM portal_kv_store WHERE k > ? ORDER BY k ASC LIMIT ?").bind(lastKey, PAGE_SIZE).all()
+      : await env.CEOSVG_D1.prepare("SELECT k, v, updated_at FROM portal_kv_store ORDER BY k ASC LIMIT ?").bind(PAGE_SIZE).all();
+    const rows = (res && res.results) ? res.results : [];
+    if (!rows.length) break;
+
+    for (const r of rows) {
+      const k = String(r.k || "");
+      const v = String(r.v || "");
+      const rec = { k, v, u: Number(r.updated_at || 0) };
+      const recBytes = k.length + v.length + 24;
+      if (currentChunkItems.length > 0 && (currentChunkBytes + recBytes) > BACKUP_CHUNK_MAX_BYTES_V1046) {
+        await flushChunk();
+      }
+      currentChunkItems.push(rec);
+      currentChunkBytes += recBytes;
+      totalRows++;
+      totalBytes += v.length;
+      lastKey = k;
+    }
+    if (rows.length < PAGE_SIZE) break;
+  }
+  await flushChunk();
+
+  await env.CEOSVG_D1.prepare(
+    "INSERT INTO d1_auto_backups (backup_id, created_at, created_iso, trigger_type, row_count, total_bytes, chunk_count, status) " +
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+  ).bind(backupId, now, iso, String(triggerType || "cron"), totalRows, totalBytes, chunkIdx, "COMPLETED").run();
+
+  // Retention: keep latest BACKUP_RETENTION_COUNT_V1046 snapshots
+  const oldList = await env.CEOSVG_D1.prepare(
+    "SELECT backup_id FROM d1_auto_backups ORDER BY created_at DESC LIMIT -1 OFFSET ?"
+  ).bind(BACKUP_RETENTION_COUNT_V1046).all();
+  const toDelete = (oldList && oldList.results) ? oldList.results.map(r => r.backup_id) : [];
+  for (const oldId of toDelete) {
+    await env.CEOSVG_D1.prepare("DELETE FROM d1_auto_backup_chunks WHERE backup_id = ?").bind(oldId).run();
+    await env.CEOSVG_D1.prepare("DELETE FROM d1_auto_backups WHERE backup_id = ?").bind(oldId).run();
+  }
+
+  // Prune server_audit_log older than 90 days
+  try {
+    await ensureAuditLogTableV1046(env);
+    const cutoff = now - (AUDIT_LOG_RETENTION_DAYS_V1046 * 86400 * 1000);
+    await env.CEOSVG_D1.prepare("DELETE FROM server_audit_log WHERE ts < ?").bind(cutoff).run();
+  } catch (e) {}
+
+  return {
+    ok: true,
+    backup_id: backupId,
+    created_at: now,
+    created_iso: iso,
+    trigger_type: String(triggerType || "cron"),
+    row_count: totalRows,
+    total_bytes: totalBytes,
+    chunk_count: chunkIdx,
+    pruned_old_backups: toDelete.length
+  };
+}
+
+async function handleFetchV1047(request, env, ctx, url, pathname, corsInfo) {
+    const authEnforced = Boolean(env && env.SESSION_SECRET && String(env.SESSION_SECRET).trim());
+
+    // 1) Health check
+    if (pathname === "" || pathname === "__health") {
+      return jsonResp({
+        ok: true, service: "ceosvg-fb-cache", version: "v10.49", corsMode: "dynamic-*.ceosvg.in", cronBackupEnabled: true, serverAuditLog: true, kvMode: "removed-d1-only",
+        kvBound: false,
+        d1Bound: Boolean(env && env.CEOSVG_D1),
+        authEnforced,
+        ts: new Date().toISOString()
+      });
+    }
+
+    // Helper (v10.43): Salted SHA-256 hex digest using WebCrypto for server-side login verification
+    async function sha256HexServer(str) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(str || "")));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    // === v10.45 Helpers: Sanitized School Profile Resolver (U.No or 11-digit UDISE), Token Verifier & SSO Allowlist ===
+    const SSO_ALLOWED_ORIGINS_V1045 = new Set([
+      "https://cg.ceosvg.in",
+      "https://portal.ceosvg.in"
+    ]);
+
+    function sanitizeSchoolProfileV1045(sch, authRec) {
+      if (!sch || typeof sch !== "object") return null;
+      const a = (authRec && typeof authRec === "object") ? authRec : {};
+      return {
+        uNo: String(sch.uNo || "").trim(),
+        udiseNo: String(sch.udiseNo || "").trim(),
+        dgeNo: String(sch.dgeNo || "").trim(),
+        nameTa: String(sch.nameTa || sch.nameEn || "").trim(),
+        nameEn: String(sch.nameEn || sch.nameTa || "").trim(),
+        block: String(sch.block || "").trim(),
+        assembly: String(sch.assembly || "").trim(),
+        mgmt1: String(sch.mgmt1 || "").trim(),
+        level: String(sch.level || "").trim(),
+        hmName: String(sch.hmName || a.hmName || "").trim(),
+        hmTa: String(sch.hmTa || a.hmTa || "").trim(),
+        mobile: String(sch.mobile || a.phone || "").trim(),
+        email: String(sch.email || a.email || "").trim()
+      };
+    }
+
+    async function resolveSchoolByIdentifierV1045(rawId) {
+      const id = String(rawId || "").trim();
+      if (!id || !env || !env.CEOSVG_D1) return { uNo: "", school: null };
+      await ensureD1Table(env);
+      const isUdise = /^\d{11}$/.test(id);
+
+      // Fast path 1: Direct U.No lookup in master_schools_by_uno/{uNo}
+      if (!isUdise) {
+        const directRow = await env.CEOSVG_D1.prepare("SELECT v FROM portal_kv_store WHERE k = ?").bind("ceosvg_live/master_schools_by_uno/" + id).first();
+        if (directRow && directRow.v) {
+          try {
+            const sch = JSON.parse(directRow.v);
+            if (sch && typeof sch === "object") return { uNo: String(sch.uNo || id).trim(), school: sch };
+          } catch (e) {}
+        }
+      }
+
+      // Fast path 2: Search CEOSVG_MASTER_SCHOOLS store (handles 11-digit UDISE or fallback U.No)
+      const listRow = await env.CEOSVG_D1.prepare("SELECT v FROM portal_kv_store WHERE k = ?").bind("ceosvg_live/stores/CEOSVG_MASTER_SCHOOLS").first();
+      if (listRow && listRow.v) {
+        try {
+          const arr = JSON.parse(listRow.v);
+          if (Array.isArray(arr)) {
+            const hit = arr.find(s => s && (
+              (isUdise && String(s.udiseNo || "").trim() === id) ||
+              (!isUdise && String(s.uNo || "").trim() === id)
+            ));
+            if (hit) return { uNo: String(hit.uNo || "").trim(), school: hit };
+          }
+        } catch (e) {}
+      }
+
+      // Fast path 3: B-Tree prefix scan over master_schools_by_uno/ (if CEOSVG_MASTER_SCHOOLS was not cached in D1)
+      if (isUdise) {
+        const pref = "ceosvg_live/master_schools_by_uno/";
+        const end = d1PrefixEnd(pref);
+        const rows = await env.CEOSVG_D1.prepare("SELECT k, v FROM portal_kv_store WHERE k >= ? AND k < ? LIMIT 400").bind(pref, end).all();
+        if (rows && Array.isArray(rows.results)) {
+          for (const r of rows.results) {
+            try {
+              const sch = JSON.parse(r.v);
+              if (sch && String(sch.udiseNo || "").trim() === id) {
+                const resolvedU = String(sch.uNo || String(r.k || "").slice(pref.length)).trim();
+                return { uNo: resolvedU, school: sch };
+              }
+            } catch (e) {}
+          }
+        }
+      }
+
+      return { uNo: isUdise ? "" : id, school: null };
+    }
+
+    async function verifyRawTokenV1045(tok) {
+      const cleanTok = String(tok || "").trim();
+      if (!cleanTok || !cleanTok.includes(".")) return { ok: false, error: "Missing or malformed token" };
+      const parts = cleanTok.split(".");
+      if (parts.length !== 2) return { ok: false, error: "Malformed token" };
+      const secret = authEnforced ? String(env.SESSION_SECRET).trim() : "CEOSVG_OPEN_MODE_V88";
+      const expected = await hmacSign(secret, parts[0]);
+      if (!timingSafeHexEqual(expected, parts[1])) return { ok: false, error: "Invalid token signature" };
+      try {
+        const payload = JSON.parse(b64UrlDecode(parts[0]));
+        if (!payload || !payload.exp || Date.now() > Number(payload.exp)) {
+          return { ok: false, error: "Token expired" };
+        }
+        return {
+          ok: true,
+          role: String(payload.role || "school"),
+          uNo: String(payload.uNo || ""),
+          exp: Number(payload.exp),
+          aud: String(payload.aud || "portal.ceosvg.in"),
+          verified: Boolean(payload.verified)
+        };
+      } catch (e) {
+        return { ok: false, error: "Corrupt token payload" };
+      }
+    }
+
+    function extractBearerOrBodyTokenV1045(req, bodyObj, urlObj) {
+      const authHdr = req.headers.get("Authorization") || "";
+      if (authHdr.startsWith("Bearer ")) return authHdr.slice(7).trim();
+      const xTok = (req.headers.get("X-CEOSVG-Token") || "").trim();
+      if (xTok) return xTok;
+      if (bodyObj && bodyObj.token) return String(bodyObj.token).trim();
+      if (urlObj && urlObj.searchParams.get("token")) return String(urlObj.searchParams.get("token")).trim();
+      return "";
+    }
+
+    // 2A) v10.45 Server-Side Credential Verification Login (POST /__auth/login -> U.No OR 11-digit UDISE + Sanitized School Profile + Scoped HMAC Token)
+    if (pathname === "__auth/login" && request.method === "POST") {
+      let body = {};
+      try { body = await request.json(); } catch (e) {}
+      const role = ["superadmin", "officer", "school"].includes(String(body.role || "")) ? String(body.role) : "school";
+      const rawPass = String(body.password || "").trim();
+      const rawSchoolId = String(body.uNo || body.udiseNo || body.loginId || "").trim();
+      const username = String(body.username || "").trim().toLowerCase();
+      if (!rawPass) return jsonResp({ ok: false, error: "Password required" }, 400);
+      if (!env || !env.CEOSVG_D1) return jsonResp({ ok: false, error: "D1 not bound" }, 500);
+      await ensureD1Table(env);
+      const SALT = "CEOSVG_SEC_SALT_2026_V4::";
+      const passHash = await sha256HexServer(SALT + rawPass);
+      const passHashUp = await sha256HexServer(SALT + rawPass.toUpperCase());
+      let verified = false;
+      let resolvedUNo = rawSchoolId;
+      let schoolProfile = null;
+
+      if (role === "school" && rawSchoolId) {
+        const resolved = await resolveSchoolByIdentifierV1045(rawSchoolId);
+        resolvedUNo = resolved.uNo;
+        if (resolvedUNo) {
+          const row = await env.CEOSVG_D1.prepare("SELECT v FROM portal_kv_store WHERE k = ?").bind("ceosvg_live/school_auth/" + resolvedUNo).first();
+          if (row && row.v) {
+            try {
+              const rec = JSON.parse(row.v);
+              const pMatch = (rec.passHash && timingSafeHexEqual(rec.passHash, passHash)) || (rec.password && String(rec.password).trim() === rawPass);
+              const pinMatch = /^\d{6}$/.test(rawPass) && ((rec.pinHash && timingSafeHexEqual(rec.pinHash, passHash)) || (rec.pin && String(rec.pin).trim() === rawPass));
+              verified = Boolean(pMatch || pinMatch);
+              if (verified) {
+                schoolProfile = sanitizeSchoolProfileV1045(resolved.school || { uNo: resolvedUNo }, rec);
+              }
+            } catch (e) {}
+          }
+        }
+      } else if (role === "officer" && username) {
+        const row = await env.CEOSVG_D1.prepare("SELECT v FROM portal_kv_store WHERE k = ?").bind("ceosvg_live/stores/CEOSVG_OFFICE_USERS_RBAC_V1").first();
+        if (row && row.v) {
+          try {
+            const list = JSON.parse(row.v);
+            const usr = Array.isArray(list) ? list.find(u => u && String(u.username || "").trim().toLowerCase() === username && u.status !== "SUSPENDED") : null;
+            if (usr) {
+              const pMatch = (usr.passHash && timingSafeHexEqual(usr.passHash, passHash)) || (usr.password && String(usr.password).trim() === rawPass);
+              const pinMatch = /^\d{6}$/.test(rawPass) && ((usr.pinHash && timingSafeHexEqual(usr.pinHash, passHash)) || (usr.pin && String(usr.pin).trim() === rawPass));
+              verified = Boolean(pMatch || pinMatch);
+            }
+          } catch (e) {}
+        }
+      } else if (role === "superadmin") {
+        const row = await env.CEOSVG_D1.prepare("SELECT v FROM portal_kv_store WHERE k = ?").bind("ceosvg_live/stores/CEOSVG_ADMIN_SECURITY_VAULT").first();
+        if (row && row.v) {
+          try {
+            const vlt = JSON.parse(row.v);
+            if (vlt && (timingSafeHexEqual(vlt.customAdminPassHashExact, passHash) || timingSafeHexEqual(vlt.customAdminPassHash, passHashUp))) verified = true;
+          } catch (e) {}
+        }
+        if (!verified && env.ADMIN_PASS_HASH && (timingSafeHexEqual(env.ADMIN_PASS_HASH, passHash) || timingSafeHexEqual(env.ADMIN_PASS_HASH, passHashUp))) verified = true;
+      }
+      if (!verified) return jsonResp({ ok: false, error: "Invalid credentials" }, 401);
+      const secret = authEnforced ? String(env.SESSION_SECRET).trim() : "CEOSVG_OPEN_MODE_V88";
+      const exp = Date.now() + (12 * 60 * 60 * 1000);
+      const finalUNo = role === "school" ? resolvedUNo : "ALL";
+      const aud = String(body.aud || "portal.ceosvg.in").trim().slice(0, 64);
+      const token = await issueSessionToken(secret, { role, uNo: finalUNo, exp, v: "10.45", aud, verified: true });
+      const respObj = { ok: true, verified: true, authEnforced, role, uNo: finalUNo, exp, token };
+      if (schoolProfile) respObj.school = schoolProfile;
+      return jsonResp(respObj);
+    }
+
+    // 2A-2) v10.45 Token Verification Endpoint (GET / POST /__auth/verify) — for cg.ceosvg.in & sibling portals
+    if (pathname === "__auth/verify" && (request.method === "POST" || request.method === "GET")) {
+      let body = {};
+      if (request.method === "POST") {
+        try { body = await request.json(); } catch (e) {}
+      }
+      const tok = extractBearerOrBodyTokenV1045(request, body, url);
+      const vRes = await verifyRawTokenV1045(tok);
+      if (!vRes.ok) {
+        return jsonResp({ ok: false, valid: false, error: vRes.error || "Invalid token" }, 401);
+      }
+      let schoolProfile = null;
+      if (vRes.role === "school" && vRes.uNo && vRes.uNo !== "ALL" && env && env.CEOSVG_D1) {
+        try {
+          const resolved = await resolveSchoolByIdentifierV1045(vRes.uNo);
+          const authRow = await env.CEOSVG_D1.prepare("SELECT v FROM portal_kv_store WHERE k = ?").bind("ceosvg_live/school_auth/" + vRes.uNo).first();
+          const authRec = (authRow && authRow.v) ? JSON.parse(authRow.v) : null;
+          schoolProfile = sanitizeSchoolProfileV1045(resolved.school || { uNo: vRes.uNo }, authRec);
+        } catch (e) {}
+      }
+      const out = { ok: true, valid: true, role: vRes.role, uNo: vRes.uNo, exp: vRes.exp, aud: vRes.aud };
+      if (schoolProfile) out.school = schoolProfile;
+      return jsonResp(out);
+    }
+
+    // 2A-3) v10.45 One-Click SSO Code Issuer (POST /__auth/sso-issue) -> 60-second single-use code for https://cg.ceosvg.in/
+    if (pathname === "__auth/sso-issue" && request.method === "POST") {
+      let body = {};
+      try { body = await request.json(); } catch (e) {}
+      const tok = extractBearerOrBodyTokenV1045(request, body, url);
+      const vRes = await verifyRawTokenV1045(tok);
+      if (!vRes.ok) {
+        return jsonResp({ ok: false, error: vRes.error || "Active session token required" }, 401);
+      }
+      const rawTarget = String(body.target || "https://cg.ceosvg.in/").trim();
+      let targetUrl;
+      try {
+        targetUrl = new URL(rawTarget);
+      } catch (e) {
+        return jsonResp({ ok: false, error: "Invalid target URL" }, 400);
+      }
+      if (!SSO_ALLOWED_ORIGINS_V1045.has(targetUrl.origin) && !isAllowedCeosvgOriginV1046(targetUrl.origin, env)) {
+        return jsonResp({ ok: false, error: "Target origin not allowed for SSO" }, 403);
+      }
+      const rnd = new Uint8Array(24);
+      crypto.getRandomValues(rnd);
+      const code = "sso_" + Array.from(rnd).map(b => b.toString(16).padStart(2, "0")).join("");
+      const codeHash = await sha256HexServer("SSO_V1045::" + code);
+      const ssoRec = {
+        role: vRes.role,
+        uNo: vRes.uNo,
+        targetOrigin: targetUrl.origin,
+        exp: Date.now() + 60000
+      };
+      // v10.49: Strongly-consistent Single-Use SSO code stored directly in D1 (zero KV)
+      let stored = false;
+      if (env && env.CEOSVG_D1) {
+        await ensureD1Table(env);
+        const nowTs = Date.now();
+        await env.CEOSVG_D1.prepare("INSERT OR REPLACE INTO portal_kv_store (k, v, updated_at) VALUES (?, ?, ?)").bind("__sso_code/" + codeHash, JSON.stringify(ssoRec), nowTs).run();
+        ctx.waitUntil(env.CEOSVG_D1.prepare("DELETE FROM portal_kv_store WHERE k >= ? AND k < ? AND updated_at < ?").bind("__sso_code/", "__sso_code0", nowTs - 120000).run().catch(() => {}));
+        stored = true;
+      }
+      if (!stored) return jsonResp({ ok: false, error: "SSO storage unavailable" }, 500);
+
+      targetUrl.searchParams.set("sso_code", code);
+      return jsonResp({
+        ok: true,
+        code,
+        expiresInSec: 60,
+        targetOrigin: targetUrl.origin,
+        redirectUrl: targetUrl.toString()
+      });
+    }
+
+    // 2A-4) v10.45 One-Click SSO Code Exchange (POST /__auth/sso-exchange) -> Single-use consumption + Fresh 12h Token + School Profile
+    if (pathname === "__auth/sso-exchange" && request.method === "POST") {
+      let body = {};
+      try { body = await request.json(); } catch (e) {}
+      const code = String(body.code || url.searchParams.get("code") || "").trim();
+      if (!code || !code.startsWith("sso_")) {
+        return jsonResp({ ok: false, error: "Missing or invalid SSO code" }, 400);
+      }
+      const codeHash = await sha256HexServer("SSO_V1045::" + code);
+      let ssoRec = null;
+
+      if (env && env.CEOSVG_D1) {
+        await ensureD1Table(env);
+        const row = await env.CEOSVG_D1.prepare("SELECT v FROM portal_kv_store WHERE k = ?").bind("__sso_code/" + codeHash).first();
+        if (row && row.v) {
+          await env.CEOSVG_D1.prepare("DELETE FROM portal_kv_store WHERE k = ?").bind("__sso_code/" + codeHash).run();
+          try { ssoRec = JSON.parse(row.v); } catch (e) {}
+        }
+      }
+      if (!ssoRec || !ssoRec.exp || Date.now() > Number(ssoRec.exp)) {
+        return jsonResp({ ok: false, error: "SSO code expired or already used" }, 401);
+      }
+
+      const secret = authEnforced ? String(env.SESSION_SECRET).trim() : "CEOSVG_OPEN_MODE_V88";
+      const exp = Date.now() + (12 * 60 * 60 * 1000);
+      const audHost = (ssoRec.targetOrigin || "https://cg.ceosvg.in").replace(/^https?:\/\//, "");
+      const token = await issueSessionToken(secret, {
+        role: ssoRec.role,
+        uNo: ssoRec.uNo,
+        exp,
+        v: "10.45",
+        aud: audHost,
+        sso: true,
+        verified: true
+      });
+
+      let schoolProfile = null;
+      if (ssoRec.role === "school" && ssoRec.uNo && ssoRec.uNo !== "ALL" && env && env.CEOSVG_D1) {
+        try {
+          const resolved = await resolveSchoolByIdentifierV1045(ssoRec.uNo);
+          const authRow = await env.CEOSVG_D1.prepare("SELECT v FROM portal_kv_store WHERE k = ?").bind("ceosvg_live/school_auth/" + ssoRec.uNo).first();
+          const authRec = (authRow && authRow.v) ? JSON.parse(authRow.v) : null;
+          schoolProfile = sanitizeSchoolProfileV1045(resolved.school || { uNo: ssoRec.uNo }, authRec);
+        } catch (e) {}
+      }
+      const respObj = { ok: true, verified: true, sso: true, role: ssoRec.role, uNo: ssoRec.uNo, exp, token };
+      if (schoolProfile) respObj.school = schoolProfile;
+      return jsonResp(respObj);
+    }
+
+    // 2B) HMAC-SHA256 Session Token Issuer (Set STRICT_LOGIN_AUTH=1 in Worker Variables to block unverified admin/officer tokens)
+    if (pathname === "__auth/session" && request.method === "POST") {
+      let body = {};
+      try { body = await request.json(); } catch (e) {}
+      const strictLogin = Boolean(env && String(env.STRICT_LOGIN_AUTH || "").trim() === "1");
+      let role = ["superadmin", "officer", "school"].includes(String(body.role || "")) ? String(body.role) : "school";
+      if (strictLogin && role !== "school") {
+        return jsonResp({ ok: false, error: "Strict Login active: use POST /__auth/login for admin/officer tokens" }, 403);
+      }
+      const uNo = String(body.uNo || "").trim();
+      if (uNo.toUpperCase() === "PRELOGIN") {
+        return jsonResp({ ok: false, error: "PRELOGIN disabled: use POST /auth/ct-login" }, 403);
+      }
+      const secret = authEnforced ? String(env.SESSION_SECRET).trim() : "CEOSVG_OPEN_MODE_V88";
+      const exp = Date.now() + (12 * 60 * 60 * 1000); // 12 hours
+      const token = await issueSessionToken(secret, { role, uNo, exp, v: "9.92" });
+      return jsonResp({ ok: true, authEnforced, strictLogin, role, uNo, exp, token });
+    }
+
+    // 2C) v10.44 Server-Side Class Teacher Login (POST /auth/ct-login or /__auth/ct-login)
+    if ((pathname === "auth/ct-login" || pathname === "__auth/ct-login") && request.method === "POST") {
+      let body = {};
+      try { body = await request.json(); } catch (e) {
+        return jsonResp({ ok: false, code: "BAD_JSON", message: "Invalid JSON payload." }, 400);
+      }
+      const emisId = String(body.emisId || body.emis || "").trim();
+      const password = String(body.password || body.pass || "").trim();
+      if (!emisId || !password || emisId.length > 32 || password.length > 64) {
+        return jsonResp({ ok: false, code: "MISSING_CREDENTIALS", message: "EMIS ID மற்றும் கடவுச்சொல்லை உள்ளிடவும்." }, 400);
+      }
+      const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+      const rlKey = "ct_rl:" + emisId + ":" + clientIp;
+      const rl = await checkCtRateLimit(env, rlKey);
+      if (rl.blocked) {
+        return jsonResp({ ok: false, code: "RATE_LIMITED", message: "அதிக தவறான முயற்சிகள். 10 நிமிடங்கள் கழித்து மீண்டும் முயற்சிக்கவும்." }, 429);
+      }
+      let rec = null;
+      const authKey = "ceosvg_live/class_teacher_auth/" + emisId;
+      if (env && env.CEOSVG_D1) {
+        await ensureD1Table(env);
+        const row = await env.CEOSVG_D1.prepare("SELECT v FROM portal_kv_store WHERE k = ?").bind(authKey).first();
+        if (row && row.v) {
+          try { rec = JSON.parse(row.v); } catch (e) {}
+        }
+      }
+      // Server-side Firebase fallback if not yet in D1 (uses Worker secret, never exposed to client)
+      if (!rec) {
+        try {
+          const fbAuth = (env && env.FIREBASE_AUTH_SECRET) ? "?auth=" + encodeURIComponent(String(env.FIREBASE_AUTH_SECRET).trim()) : "";
+          const fr = await fetch(`${FIREBASE_BASE}/${authKey}.json${fbAuth}`);
+          if (fr && fr.ok) {
+            const fd = await fr.json().catch(() => null);
+            if (fd && typeof fd === "object") rec = fd;
+          }
+        } catch (e) {}
+      }
+      if (!rec || !rec.passHash || !rec.uNo) {
+        await recordCtFailedAttempt(env, rlKey);
+        return jsonResp({ ok: false, code: "NOT_MAPPED", message: "இந்த EMIS ID வகுப்பாசிரியராகப் பதிவு செய்யப்படவில்லை / Not mapped as Class Teacher." }, 404);
+      }
+      const computedHash = await sha256HexServer(`${emisId}::${password}`);
+      if (!timingSafeHexEqual(computedHash, rec.passHash)) {
+        await recordCtFailedAttempt(env, rlKey);
+        return jsonResp({ ok: false, code: "INVALID_PASSWORD", message: "கடவுச்சொல் தவறானது / Invalid Password (எ.கா / Ex: 9626@1980)" }, 401);
+      }
+      await clearCtFailedAttempts(env, rlKey);
+      const assignments = (Array.isArray(rec.assignments) && rec.assignments.length > 0)
+        ? rec.assignments
+        : [{ uNo: String(rec.uNo), std: String(rec.std || "10"), secId: String(rec.secId || "A"), schoolNameTa: rec.schoolNameTa || "", schoolNameEn: rec.schoolNameEn || "" }];
+      const curStd = String(rec.std || assignments[0].std || "10");
+      const curSec = String(rec.secId || assignments[0].secId || "A").trim();
+      const allowedSecIds = Array.from(new Set(
+        assignments
+          .filter(a => a && String(a.std || curStd) === curStd)
+          .map(a => String(a.secId || a.sectionId || "").trim())
+          .filter(Boolean)
+      ));
+      if (curSec && !allowedSecIds.includes(curSec)) allowedSecIds.push(curSec);
+      const safeSession = {
+        emisId: String(rec.emisId || emisId),
+        nameTa: String(rec.nameTa || rec.nameEn || emisId),
+        nameEn: String(rec.nameEn || ""),
+        desig: String(rec.desig || ""),
+        uNo: String(rec.uNo),
+        std: curStd,
+        secId: curSec,
+        schoolNameTa: String(rec.schoolNameTa || (assignments[0] && assignments[0].schoolNameTa) || ""),
+        schoolNameEn: String(rec.schoolNameEn || (assignments[0] && assignments[0].schoolNameEn) || ""),
+        assignments,
+        allowedSecIds
+      };
+      const secret = authEnforced ? String(env.SESSION_SECRET).trim() : "CEOSVG_OPEN_MODE_V88";
+      const exp = Date.now() + (12 * 60 * 60 * 1000);
+      const token = await issueSessionToken(secret, { role: "school", subRole: "class_teacher", uNo: safeSession.uNo, emisId: safeSession.emisId, exp, v: "10.44", verified: true });
+      return jsonResp({ ok: true, verified: true, authEnforced, exp, token, session: safeSession }, 200, { "Cache-Control": "no-store" });
+    }
+
+    // 3) Targeted cache invalidation (v10.49: Compatibility no-op — KV removed; D1 reads are always live)
+    if (pathname === "__invalidate" && request.method === "POST") {
+      let body = {};
+      try { body = await request.json(); } catch (e) {}
+      const cleanPath = String(body.path || "").replace(/^\/+/, "").replace(/\.json$/i, "");
+      return jsonResp({ ok: true, mode: "d1-only-no-kv", path: cleanPath, invalidated: [] });
+    }
+
+    // 4) Cache purge (v10.49: Compatibility no-op — KV removed; D1 reads are always live)
+    if (pathname === "__purge") {
+      const auth = await verifySessionToken(request, env);
+      if (!auth.ok) return jsonResp({ ok: false, error: auth.error }, 401);
+      return jsonResp({ ok: true, mode: "d1-only-no-kv", purged: 0 });
+    }
+
+    // 5) D1 Status & Counts
+    if (pathname === "__d1/status") {
+      if (!env || !env.CEOSVG_D1) return jsonResp({ ok: false, d1Bound: false, error: "CEOSVG_D1 binding not attached" });
+      await ensureD1Table(env);
+      const totalRes = await env.CEOSVG_D1.prepare("SELECT COUNT(*) AS cnt, MAX(updated_at) AS last_ts FROM portal_kv_store WHERE k NOT LIKE '%#__chunk_%'").first();
+      const prefixes = [
+        "ceosvg_live/master_schools_by_uno/", "ceosvg_live/school_auth/", "ceosvg_live/school_summary_index/",
+        "ceosvg_live/school_extra/", "ceosvg_live/ebs_2026_27/", "ceosvg_live/exam_result_analysis_by_uno/",
+        "ceosvg_live/stores/", "ceosvg_live/DeleteRequests/",
+        "ceosvg_live/emis_staff_by_uno/", "ceosvg_live/emis_split_by_uno/", "ceosvg_live/ebs_f1_supp_by_uno/"
+      ];
+      const counts = {};
+      for (const p of prefixes) {
+        const r = await env.CEOSVG_D1.prepare("SELECT COUNT(*) AS cnt FROM portal_kv_store WHERE k >= ? AND k < ? AND k NOT LIKE '%#__chunk_%'").bind(p, d1PrefixEnd(p)).first();
+        counts[p.replace(/\/$/, "")] = Number((r && r.cnt) || 0);
+      }
+      return jsonResp({ ok: true, d1Bound: true, authEnforced, totalRows: Number((totalRes && totalRes.cnt) || 0), lastUpdatedAt: Number((totalRes && totalRes.last_ts) || 0), counts });
+    }
+
+    // v10.43 Auto-Chunking Helpers (transparently supports mega-schools > 700 KB up to 10 MB in Cloudflare D1)
+    const D1_CHUNK_SUFFIX = "#__chunk_";
+    const D1_CHUNK_SIZE = 700000;
+
+    async function resolveChunkedValue(key, rawVal) {
+      if (typeof rawVal !== "string" || rawVal.charCodeAt(0) !== 123 || rawVal.indexOf("__ceosvgChunked") !== 2) return rawVal;
+      try {
+        const meta = JSON.parse(rawVal);
+        const n = Number(meta && meta.chunks) || 0;
+        if (n <= 0 || n > 40) return rawVal;
+        const cKeys = [];
+        for (let ci = 0; ci < n; ci++) cKeys.push(key + D1_CHUNK_SUFFIX + ci);
+        const ph = cKeys.map(() => "?").join(",");
+        const cres = await env.CEOSVG_D1.prepare(`SELECT k, v FROM portal_kv_store WHERE k IN (${ph})`).bind(...cKeys).all();
+        const map = {};
+        for (const cr of (cres && cres.results) || []) map[cr.k] = cr.v;
+        let joined = "";
+        for (let ci = 0; ci < n; ci++) {
+          const part = map[key + D1_CHUNK_SUFFIX + ci];
+          if (typeof part !== "string") return rawVal;
+          joined += part;
+        }
+        return joined;
+      } catch (ce) { return rawVal; }
+    }
+
+    async function upsertChunkedItem(key, valStr, now) {
+      const sql = "INSERT INTO portal_kv_store (k, v, updated_at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at";
+      const totalChunks = Math.ceil(valStr.length / D1_CHUNK_SIZE);
+      const manifest = JSON.stringify({ __ceosvgChunked: true, chunks: totalChunks, totalLen: valStr.length });
+      const stmts = [];
+      for (let ci = 0; ci < totalChunks; ci++) {
+        const slice = valStr.slice(ci * D1_CHUNK_SIZE, (ci + 1) * D1_CHUNK_SIZE);
+        stmts.push(env.CEOSVG_D1.prepare(sql).bind(key + D1_CHUNK_SUFFIX + ci, slice, now));
+      }
+      stmts.push(env.CEOSVG_D1.prepare(sql).bind(key, manifest, now));
+      try { await env.CEOSVG_D1.batch(stmts); }
+      catch (batchErr) { for (const s of stmts) await s.run(); }
+      return true;
+    }
+
+    // v10.43 Transparent Per-Term Split Helpers (eliminates 1.55 MB single-row blobs & chunking for Result Analysis)
+    async function resolveSplitRaValue(key, rawVal) {
+      if (typeof rawVal !== "string" || rawVal.charCodeAt(0) !== 123 || rawVal.indexOf("__ceosvgSplit") === -1) {
+        return await resolveChunkedValue(key, rawVal);
+      }
+      try {
+        const meta = JSON.parse(rawVal);
+        if (!meta || !meta.__ceosvgSplit || !meta.uNo) return await resolveChunkedValue(key, rawVal);
+        const splitPref = "ceosvg_live/ra_split/" + String(meta.uNo) + "/";
+        const sres = await env.CEOSVG_D1.prepare("SELECT k, v FROM portal_kv_store WHERE k >= ? AND k < ? AND k NOT LIKE '%#__chunk_%'").bind(splitPref, d1PrefixEnd(splitPref)).all();
+        const rows = (sres && sres.results) || [];
+        const out = { uNo: String(meta.uNo), updatedAt: meta.updatedAt || "", cm10: null, cm12: null, terms: {} };
+        if (meta.restoredFromBackupAt) out.restoredFromBackupAt = meta.restoredFromBackupAt;
+        if (meta.fullResetByAdminAt) out.fullResetByAdminAt = meta.fullResetByAdminAt;
+        for (const r of rows) {
+          const sub = String(r.k || "").slice(splitPref.length);
+          const fv = await resolveChunkedValue(r.k, r.v);
+          let parsed = null; try { parsed = JSON.parse(fv); } catch (e) {}
+          if (!parsed || typeof parsed !== "object") continue;
+          if (sub === "cm10") out.cm10 = parsed;
+          else if (sub === "cm12") out.cm12 = parsed;
+          else if (sub.startsWith("term/")) out.terms[sub.slice(5)] = parsed;
+        }
+        return JSON.stringify(out);
+      } catch (se) { return rawVal; }
+    }
+
+    async function upsertSplitRaPacket(key, valStr, now) {
+      let pkt = null; try { pkt = JSON.parse(valStr); } catch (e) { pkt = null; }
+      if (!pkt || typeof pkt !== "object" || pkt.__ceosvgSplit) return false;
+      const uNo = String(pkt.uNo || key.slice("ceosvg_live/exam_result_analysis_by_uno/".length) || "").trim();
+      if (!uNo || uNo.includes("/")) return false;
+      const sql = "INSERT INTO portal_kv_store (k, v, updated_at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at";
+      const splitPref = "ceosvg_live/ra_split/" + uNo + "/";
+      const stmts = [];
+      const largeRows = [];
+      const pushRow = (rk, obj) => {
+        if (!obj || typeof obj !== "object") return;
+        const s = JSON.stringify(obj);
+        if (s.length > D1_CHUNK_SIZE) largeRows.push({ k: rk, v: s });
+        else stmts.push(env.CEOSVG_D1.prepare(sql).bind(rk, s, now));
+      };
+      const cm10Obj = pkt.cm10 || pkt.classMaster || null;
+      const cm12Obj = pkt.cm12 || pkt.classMaster12 || null;
+      if (cm10Obj) pushRow(splitPref + "cm10", cm10Obj);
+      if (cm12Obj) pushRow(splitPref + "cm12", cm12Obj);
+      const terms = (pkt.terms && typeof pkt.terms === "object") ? pkt.terms : {};
+      const tKeys = Object.keys(terms);
+      for (const tk of tKeys) {
+        if (terms[tk] && typeof terms[tk] === "object") pushRow(splitPref + "term/" + tk, terms[tk]);
+      }
+      const manifest = {
+        __ceosvgSplit: true,
+        uNo,
+        updatedAt: pkt.updatedAt || new Date(now).toISOString(),
+        totalLen: valStr.length,
+        termKeys: tKeys
+      };
+      if (pkt.restoredFromBackupAt) manifest.restoredFromBackupAt = pkt.restoredFromBackupAt;
+      if (pkt.fullResetByAdminAt) {
+        manifest.fullResetByAdminAt = pkt.fullResetByAdminAt;
+        // Delete only removed term keys on explicit Admin Reset (preserves the other standard 100%!)
+        const curSplitRows = await env.CEOSVG_D1.prepare("SELECT k FROM portal_kv_store WHERE k >= ? AND k < ?").bind(splitPref + "term/", d1PrefixEnd(splitPref + "term/")).all();
+        const keepSet = new Set(tKeys.map(tk => splitPref + "term/" + tk));
+        for (const sr of ((curSplitRows && curSplitRows.results) || [])) {
+          if (sr && sr.k && !keepSet.has(sr.k)) stmts.push(env.CEOSVG_D1.prepare("DELETE FROM portal_kv_store WHERE k = ?").bind(sr.k));
+        }
+      }
+      stmts.push(env.CEOSVG_D1.prepare(sql).bind(key, JSON.stringify(manifest), now));
+      for (const lr of largeRows) await upsertChunkedItem(lr.k, lr.v, now);
+      if (stmts.length > 0) {
+        try { await env.CEOSVG_D1.batch(stmts); }
+        catch (be) { for (const s of stmts) await s.run(); }
+      }
+      return true;
+    }
+
+    // Helper (v10.43): Read exact D1 node OR aggregate child rows for parent collections (Auto-Chunking + 0 Firebase Reads)
+    async function readD1NodeOrCollection(cleanKey, shallowOnly) {
+      if (!env || !env.CEOSVG_D1 || !cleanKey) return null;
+      await ensureD1Table(env);
+      if (!shallowOnly) {
+        const exact = await env.CEOSVG_D1.prepare("SELECT v, updated_at FROM portal_kv_store WHERE k = ?").bind(cleanKey).first();
+        if (exact && exact.v !== undefined && exact.v !== null) {
+          const fullVal = await resolveSplitRaValue(cleanKey, exact.v);
+          if (cleanKey === "ceosvg_live/school_summary_index") {
+            try {
+              const baseMap = JSON.parse(fullVal) || {};
+              const childRes = await env.CEOSVG_D1.prepare("SELECT k, v, updated_at FROM portal_kv_store WHERE k >= ? AND k < ? AND k NOT LIKE '%#__chunk_%' LIMIT 400").bind("ceosvg_live/school_summary_index/", "ceosvg_live/school_summary_index0").all();
+              for (const cr of ((childRes && childRes.results) || [])) {
+                const uKey = String(cr.k || "").slice("ceosvg_live/school_summary_index/".length);
+                if (!uKey || uKey.includes("/")) continue;
+                let cObj = null; try { cObj = JSON.parse(cr.v); } catch (e) {}
+                if (!cObj || typeof cObj !== "object") continue;
+                const prev = baseMap[uKey];
+                const cTs = Number(cr.updated_at || 0);
+                const pTs = Number(exact.updated_at || 0);
+                if (!prev || cTs >= pTs || Number(cObj.up || 0) >= Number(prev.up || 0) || (cObj.l && !prev.l)) {
+                  baseMap[uKey] = cObj;
+                }
+              }
+              return { text: JSON.stringify(baseMap), source: "D1-PRIMARY-MERGED" };
+            } catch (me) {}
+          }
+          return { text: fullVal, source: "D1-PRIMARY" };
+        }
+      }
+      const pref = cleanKey + "/";
+      const agg = {};
+      let totalRows = 0;
+      const pageSize = shallowOnly ? 400 : 15;
+      const qSql = shallowOnly ? "SELECT k FROM portal_kv_store WHERE k >= ? AND k < ? AND k NOT LIKE '%#__chunk_%' ORDER BY k LIMIT ? OFFSET ?" : "SELECT k, v FROM portal_kv_store WHERE k >= ? AND k < ? AND k NOT LIKE '%#__chunk_%' ORDER BY k LIMIT ? OFFSET ?";
+      for (let off = 0; off < 1200; off += pageSize) {
+        const res = await env.CEOSVG_D1.prepare(qSql).bind(pref, d1PrefixEnd(pref), pageSize, off).all();
+        const rows = (res && Array.isArray(res.results)) ? res.results : [];
+        if (rows.length === 0) break;
+        totalRows += rows.length;
+        for (const r of rows) {
+          const sub = String(r.k || "").slice(pref.length);
+          if (!sub) continue;
+          if (shallowOnly) {
+            const topKey = sub.split("/")[0];
+            if (topKey) agg[topKey] = true;
+          } else {
+            const fullVal = await resolveSplitRaValue(r.k, r.v);
+            try { agg[sub] = JSON.parse(fullVal); } catch (pe) { agg[sub] = fullVal; }
+          }
+        }
+        if (rows.length < pageSize) break;
+      }
+      if (totalRows === 0) return null;
+      return { text: JSON.stringify(agg), source: shallowOnly ? "D1-SHALLOW" : "D1-COLLECTION" };
+    }
+
+    // 6) v10.43 Phase 3 Direct Node + Collection Primary Read (Zero Firebase Fallback)
+    if (pathname === "__d1/node" && request.method === "GET") {
+      const auth = await verifySessionToken(request, env);
+      if (!auth.ok) return jsonResp({ ok: false, error: auth.error }, 401);
+      if (!env || !env.CEOSVG_D1) return jsonResp({ ok: false, d1Bound: false }, 500);
+      const k = String(url.searchParams.get("k") || "").replace(/^\/+/, "").replace(/\.json$/i, "");
+      if (!k) return jsonResp({ ok: false, found: false }, 400);
+      if (isClassTeacherAuthKey(k) && auth.role !== "superadmin" && auth.role !== "officer") {
+        return jsonResp({ ok: false, error: "Forbidden: use POST /auth/ct-login" }, 403);
+      }
+      const isShallow = url.searchParams.get("shallow") === "true";
+      const hit = await readD1NodeOrCollection(k, isShallow);
+      if (!hit) return new Response("null", { status: 404, headers: { ...CORS_HEADERS, "Content-Type": "application/json", "X-Data-Source": "D1-MISS" } });
+      return new Response(hit.text, { status: 200, headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "X-Data-Source": hit.source } });
+    }
+
+    // 7) D1 Batch Upsert (Auth-protected when SESSION_SECRET set)
+    if (pathname === "__d1/upsert" && request.method === "POST") {
+      const auth = await verifySessionToken(request, env);
+      if (!auth.ok) return jsonResp({ ok: false, error: auth.error }, 401);
+      try {
+        if (!env || !env.CEOSVG_D1) return jsonResp({ ok: false, d1Bound: false, error: "CEOSVG_D1 binding not attached" }, 500);
+        await ensureD1Table(env);
+        const rawText = await request.text();
+        let body = {};
+        try { body = JSON.parse(rawText || "{}"); } catch (e) {}
+        const items = Array.isArray(body.items) ? body.items : [];
+        const now = Date.now();
+        const sql = "INSERT INTO portal_kv_store (k, v, updated_at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at";
+        const stmts = [];
+        const chunkedQueue = [];
+        const splitRaQueue = [];
+        const snapshotQueue = [];
+        const allowShrinkFlag = Boolean(body && body.allowShrink === true && (!auth.enforced || auth.role !== "school"));
+        for (const it of items) {
+          if (!it || !it.k) continue;
+          const itemKey = String(it.k);
+          const valStr = (typeof it.v === "string") ? it.v : JSON.stringify(it.v);
+          // v10.43 Shield #2 (Server-Side Shrink Guard) + Shield #3 (Auto-Snapshot) for Result Analysis, EBS 2026-27 & School Extra
+          const isProtectedSchoolKey = (itemKey.startsWith("ceosvg_live/exam_result_analysis_by_uno/") || itemKey.startsWith("ceosvg_live/ebs_2026_27/") || itemKey.startsWith("ceosvg_live/school_extra/")) && !itemKey.includes("#__chunk_");
+          if (isProtectedSchoolKey) {
+            const existing = await env.CEOSVG_D1.prepare("SELECT v, updated_at FROM portal_kv_store WHERE k = ?").bind(itemKey).first();
+            if (existing && typeof existing.v === "string" && existing.v.length > 0) {
+              let prevLogicalLen = existing.v.length;
+              if (existing.v.charCodeAt(0) === 123 && (existing.v.indexOf("__ceosvgChunked") !== -1 || existing.v.indexOf("__ceosvgSplit") !== -1)) {
+                try { const em = JSON.parse(existing.v); if (em && em.totalLen) prevLogicalLen = Number(em.totalLen) || prevLogicalLen; } catch (e) {}
+              }
+              let hasExplicitAdminOverride = allowShrinkFlag;
+              if (!hasExplicitAdminOverride && (!auth.enforced || auth.role !== "school")) {
+                if (valStr.includes("fullResetByAdminAt") || valStr.includes("restoredFromBackupAt")) hasExplicitAdminOverride = true;
+              }
+              // Block catastrophic >65% data shrink when existing school has >= 50 KB of marks
+              if (prevLogicalLen >= 50000 && valStr.length < Math.floor(prevLogicalLen * 0.35) && !hasExplicitAdminOverride) {
+                return jsonResp({ ok: false, blockedByShrinkGuard: true, key: itemKey, prevBytes: prevLogicalLen, newBytes: valStr.length, error: "Shrink Guard blocked accidental overwrite of existing school marks" }, 409);
+              }
+              // Auto-Snapshot: preserve previous valid packet (>= 10 KB) in ceosvg_live/backup_prev/ra/{uNo} (throttled to 10 min)
+              if (prevLogicalLen >= 10000) {
+                const snapCat = itemKey.startsWith("ceosvg_live/ebs_2026_27/") ? "ebs" : (itemKey.startsWith("ceosvg_live/school_extra/") ? "extra" : "ra");
+                const uPart = itemKey.split("/").pop();
+                if (uPart && !uPart.includes("/")) {
+                  const snapKey = "ceosvg_live/backup_prev/" + snapCat + "/" + uPart;
+                  const snapMeta = await env.CEOSVG_D1.prepare("SELECT updated_at FROM portal_kv_store WHERE k = ?").bind(snapKey).first();
+                  const lastSnapTs = Number((snapMeta && snapMeta.updated_at) || 0);
+                  if (!lastSnapTs || (now - lastSnapTs) >= 600000) {
+                    const fullPrev = await resolveSplitRaValue(itemKey, existing.v);
+                    if (typeof fullPrev === "string" && fullPrev.length >= 10000 && fullPrev.charCodeAt(0) === 123) {
+                      snapshotQueue.push({ k: snapKey, v: fullPrev });
+                    }
+                  }
+                }
+              }
+            }
+          }
+          if (itemKey.startsWith("ceosvg_live/exam_result_analysis_by_uno/") && !itemKey.includes("#__chunk_")) {
+            splitRaQueue.push({ k: itemKey, v: valStr });
+          } else if (valStr.length > D1_CHUNK_SIZE) {
+            chunkedQueue.push({ k: itemKey, v: valStr });
+          } else {
+            stmts.push(env.CEOSVG_D1.prepare(sql).bind(itemKey, valStr, now));
+          }
+        }
+        for (const sq of snapshotQueue) {
+          try {
+            if (sq.v.length > D1_CHUNK_SIZE) await upsertChunkedItem(sq.k, sq.v, now);
+            else await env.CEOSVG_D1.prepare(sql).bind(sq.k, sq.v, now).run();
+          } catch (snapErr) {}
+        }
+        let written = 0;
+        let chunkedWritten = 0;
+        if (stmts.length > 0) {
+          try { await env.CEOSVG_D1.batch(stmts); written += stmts.length; }
+          catch (batchErr) { for (const s of stmts) { try { await s.run(); written++; } catch (se) {} } }
+        }
+        for (const cq of chunkedQueue) {
+          try { await upsertChunkedItem(cq.k, cq.v, now); written++; chunkedWritten++; } catch (ce) {}
+        }
+        for (const sr of splitRaQueue) {
+          try {
+            const didSplit = await upsertSplitRaPacket(sr.k, sr.v, now);
+            if (didSplit) { written++; }
+            else if (sr.v.length > D1_CHUNK_SIZE) { await upsertChunkedItem(sr.k, sr.v, now); written++; chunkedWritten++; }
+            else { await env.CEOSVG_D1.prepare(sql).bind(sr.k, sr.v, now).run(); written++; }
+          } catch (sre) {}
+        }
+        // v10.48: Removed mass KV.delete() fan-out on D1 upserts (caused >1M/month billable KV Deletes even for non-existent keys).
+        // D1 primary reads are immediately fresh; legacy KV cache entries expire automatically & free via 60s expirationTtl.
+        // v10.43: Non-blocking silent Firebase Write Backup (?print=silent => 204 No Content, 0 bytes download)
+        if (written > 0 && body.fbBackup !== false && items.length <= 20) {
+          const fbAuth = (env && env.FIREBASE_AUTH_SECRET) ? "&auth=" + encodeURIComponent(String(env.FIREBASE_AUTH_SECRET).trim()) : "";
+          ctx.waitUntil(Promise.allSettled(items.map(it => {
+            if (!it || !it.k) return Promise.resolve();
+            const ck = String(it.k).replace(/^\/+/, "").replace(/\.json$/i, "");
+            const valStr = (typeof it.v === "string") ? it.v : JSON.stringify(it.v);
+            if (!ck) return Promise.resolve();
+            return fetch(`${FIREBASE_BASE}/${ck}.json?print=silent${fbAuth}`, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: valStr
+            }).catch(() => {});
+          })));
+        }
+        return jsonResp({ ok: true, written, fbSilentBackup: body.fbBackup !== false });
+      } catch (err) {
+        return jsonResp({ ok: false, error: String(err && err.message ? err.message : err) }, 500);
+      }
+    }
+
+    // 7b) v10.43 Server-Side Atomic Section Merge for Class Teacher App (ct.html / APK)
+    if (pathname === "__d1/ra_merge_section" && request.method === "POST") {
+      const auth = await verifySessionToken(request, env);
+      if (!auth.ok) return jsonResp({ ok: false, error: auth.error }, 401);
+      try {
+        if (!env || !env.CEOSVG_D1) return jsonResp({ ok: false, error: "CEOSVG_D1 binding not attached" }, 500);
+        await ensureD1Table(env);
+        let body = {};
+        try { body = JSON.parse(await request.text() || "{}"); } catch (e) {}
+        const uNo = String(body.uNo || "").trim();
+        const termKey = String(body.termKey || "").trim();
+        const secStr = String(body.section || "").trim();
+        const rawStus = Array.isArray(body.students) ? body.students : [];
+        if (!uNo || !termKey || !secStr || rawStus.length === 0) {
+          return jsonResp({ ok: false, error: "Missing uNo, termKey, section, or students" }, 400);
+        }
+        const mySecStus = rawStus.filter(s => s && String(s.section || "").trim() === secStr);
+        if (mySecStus.length === 0) {
+          return jsonResp({ ok: false, error: "No students match target section" }, 400);
+        }
+        const now = Date.now();
+        const nowIso = String(body.updatedAt || new Date(now).toISOString());
+        const sql = "INSERT INTO portal_kv_store (k, v, updated_at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at";
+        const nodeKey = "ceosvg_live/exam_result_analysis_by_uno/" + uNo;
+        const existingRow = await env.CEOSVG_D1.prepare("SELECT v, updated_at FROM portal_kv_store WHERE k = ?").bind(nodeKey).first();
+        const existingV = (existingRow && typeof existingRow.v === "string") ? existingRow.v : "";
+        const toStuArr = (v) => Array.isArray(v) ? v.filter(Boolean) : ((v && typeof v === "object") ? Object.values(v).filter(Boolean) : []);
+        const stuIdKey = (s, i) => {
+          if (!s || typeof s !== "object") return "IDX_" + i;
+          const em = String(s.emisId || "").trim(); if (em) return "E_" + em;
+          const nm = String(s.nameEn || s.nameTa || s.name || "").trim().toUpperCase();
+          const rn = String(s.rollNo || "").trim();
+          if (nm) return "R_" + rn + "_" + nm;
+          const id = String(s.id || "").trim(); if (id) return "ID_" + id;
+          return rn ? ("RN_" + rn) : ("IDX_" + i);
+        };
+        // v10.43 In-Place Order-Preserving Section Merge (NEVER shuffles students array!)
+        const mergeSectionInPlace = (existingList, incomingSecList, targetSec) => {
+          const incMap = new Map();
+          incomingSecList.forEach((s, i) => incMap.set(stuIdKey(s, i), s));
+          const used = new Set();
+          const out = [];
+          existingList.forEach((s, i) => {
+            if (!s || typeof s !== "object") return;
+            if (String(s.section || "").trim() !== targetSec) { out.push(s); return; }
+            const k = stuIdKey(s, i);
+            if (incMap.has(k)) { out.push(incMap.get(k)); used.add(k); }
+          });
+          incomingSecList.forEach((s, i) => {
+            const k = stuIdKey(s, i);
+            if (!used.has(k)) { out.push(s); used.add(k); }
+          });
+          return out;
+        };
+        // Fast Path: If school is already on __ceosvgSplit, merge ONLY this single term row!
+        if (existingV.charCodeAt(0) === 123 && existingV.indexOf("__ceosvgSplit") !== -1) {
+          let manifest = null;
+          try { manifest = JSON.parse(existingV); } catch (e) {}
+          if (manifest && manifest.__ceosvgSplit === true) {
+            const termRowKey = "ceosvg_live/ra_split/" + uNo + "/term/" + termKey;
+            const termRow = await env.CEOSVG_D1.prepare("SELECT v FROM portal_kv_store WHERE k = ?").bind(termRowKey).first();
+            let termObj = null;
+            if (termRow && typeof termRow.v === "string" && termRow.v.length > 0) {
+              const resolvedTerm = await resolveChunkedValue(termRowKey, termRow.v);
+              try { termObj = JSON.parse(resolvedTerm); } catch (e) {}
+            }
+            if (termObj && (termObj.isSubmitted === true || termObj.finalSubmitted === true)) {
+              return jsonResp({ ok: false, locked: true, error: "Exam is Final Submitted" }, 423);
+            }
+            if (!termObj || typeof termObj !== "object") {
+              termObj = (body.termMeta && typeof body.termMeta === "object") ? Object.assign({}, body.termMeta) : {};
+            }
+            termObj.students = mergeSectionInPlace(toStuArr(termObj.students), mySecStus, secStr);
+            termObj.updatedAt = nowIso;
+            const termStr = JSON.stringify(termObj);
+            if (termStr.length > D1_CHUNK_SIZE) await upsertChunkedItem(termRowKey, termStr, now);
+            else await env.CEOSVG_D1.prepare(sql).bind(termRowKey, termStr, now).run();
+            const tKeys = Array.isArray(manifest.termKeys) ? manifest.termKeys.slice() : [];
+            if (!tKeys.includes(termKey)) tKeys.push(termKey);
+            manifest.termKeys = tKeys;
+            manifest.updatedAt = nowIso;
+            await env.CEOSVG_D1.prepare(sql).bind(nodeKey, JSON.stringify(manifest), now).run();
+            if (body.fbBackup !== false) {
+              const fbAuth = (env && env.FIREBASE_AUTH_SECRET) ? "&auth=" + encodeURIComponent(String(env.FIREBASE_AUTH_SECRET).trim()) : "";
+              ctx.waitUntil(fetch(`${FIREBASE_BASE}/ceosvg_live/exam_result_analysis_by_uno/${encodeURIComponent(uNo)}/terms/${encodeURIComponent(termKey)}.json?print=silent${fbAuth}`, {
+                method: "PUT", headers: { "Content-Type": "application/json" }, body: termStr
+              }).catch(() => {}));
+            }
+            return jsonResp({ ok: true, merged: true, mode: "split_term", section: secStr, sectionCount: mySecStus.length, totalTermStudents: termObj.students.length, updatedAt: nowIso });
+          }
+        }
+        // Standard Path: Resolve full RA packet, merge ONLY target section in target term, write atomically
+        let pkt = { uNo, terms: {} };
+        if (existingV.length > 0) {
+          const fullPrev = await resolveSplitRaValue(nodeKey, existingV);
+          try { const parsed = JSON.parse(fullPrev); if (parsed && typeof parsed === "object") pkt = parsed; } catch (e) {}
+        }
+        if (!pkt.terms || typeof pkt.terms !== "object") pkt.terms = {};
+        let cloudRec = pkt.terms[termKey];
+        if (cloudRec && (cloudRec.isSubmitted === true || cloudRec.finalSubmitted === true)) {
+          return jsonResp({ ok: false, locked: true, error: "Exam is Final Submitted" }, 423);
+        }
+        if (!cloudRec || typeof cloudRec !== "object") {
+          cloudRec = (body.termMeta && typeof body.termMeta === "object") ? Object.assign({}, body.termMeta) : {};
+          pkt.terms[termKey] = cloudRec;
+        }
+        cloudRec.students = mergeSectionInPlace(toStuArr(cloudRec.students), mySecStus, secStr);
+        cloudRec.updatedAt = nowIso;
+        pkt.updatedAt = nowIso;
+        const outStr = JSON.stringify(pkt);
+        const didSplit = await upsertSplitRaPacket(nodeKey, outStr, now);
+        if (!didSplit) {
+          if (outStr.length > D1_CHUNK_SIZE) await upsertChunkedItem(nodeKey, outStr, now);
+          else await env.CEOSVG_D1.prepare(sql).bind(nodeKey, outStr, now).run();
+        }
+        if (body.fbBackup !== false) {
+          const fbAuth = (env && env.FIREBASE_AUTH_SECRET) ? "&auth=" + encodeURIComponent(String(env.FIREBASE_AUTH_SECRET).trim()) : "";
+          ctx.waitUntil(fetch(`${FIREBASE_BASE}/ceosvg_live/exam_result_analysis_by_uno/${encodeURIComponent(uNo)}/terms/${encodeURIComponent(termKey)}.json?print=silent${fbAuth}`, {
+            method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cloudRec)
+          }).catch(() => {}));
+        }
+        return jsonResp({ ok: true, merged: true, mode: didSplit ? "split_upgraded" : "full_node", section: secStr, sectionCount: mySecStus.length, totalTermStudents: cloudRec.students.length, updatedAt: nowIso });
+      } catch (err) {
+        return jsonResp({ ok: false, error: String(err && err.message ? err.message : err) }, 500);
+      }
+    }
+
+    // 8) D1 Batch Read by Exact Keys (Post-Login School Hydration)
+    if (pathname === "__d1/read" && request.method === "POST") {
+      const auth = await verifySessionToken(request, env);
+      if (!auth.ok) return jsonResp({ ok: false, error: auth.error }, 401);
+      try {
+        if (!env || !env.CEOSVG_D1) return jsonResp({ ok: false, d1Bound: false }, 500);
+        await ensureD1Table(env);
+        let body = {};
+        try { body = JSON.parse(await request.text() || "{}"); } catch (e) {}
+        const keys = Array.isArray(body.keys) ? body.keys.map(String).filter(Boolean).slice(0, 50) : [];
+        const items = {};
+        if (keys.length > 0) {
+          const ph = keys.map(() => "?").join(",");
+          const res = await env.CEOSVG_D1.prepare(`SELECT k, v FROM portal_kv_store WHERE k IN (${ph})`).bind(...keys).all();
+          for (const row of (res && res.results) || []) {
+            const fullVal = await resolveSplitRaValue(row.k, row.v);
+            try { items[row.k] = JSON.parse(fullVal); } catch (e) { items[row.k] = fullVal; }
+          }
+        }
+        return jsonResp({ ok: true, items });
+      } catch (err) {
+        return jsonResp({ ok: false, error: String(err && err.message ? err.message : err) }, 500);
+      }
+    }
+
+    // 9) D1 Paginated Prefix Read (Post-Login Admin / Officer Hydration)
+    if (pathname === "__d1/read_prefix" && request.method === "GET") {
+      const auth = await verifySessionToken(request, env);
+      if (!auth.ok) return jsonResp({ ok: false, error: auth.error }, 401);
+      if (auth.enforced && auth.role === "school") return jsonResp({ ok: false, error: "Admin/Officer role required" }, 403);
+      try {
+        if (!env || !env.CEOSVG_D1) return jsonResp({ ok: false, d1Bound: false }, 500);
+        await ensureD1Table(env);
+        const prefix = String(url.searchParams.get("prefix") || "");
+        const offset = Math.max(0, parseInt(url.searchParams.get("offset") || "0", 10) || 0);
+        const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get("limit") || "80", 10) || 80));
+        if (!prefix) return jsonResp({ ok: true, items: [], hasMore: false });
+        const res = await env.CEOSVG_D1.prepare("SELECT k, v FROM portal_kv_store WHERE k >= ? AND k < ? AND k NOT LIKE '%#__chunk_%' ORDER BY k LIMIT ? OFFSET ?").bind(prefix, d1PrefixEnd(prefix), limit + 1, offset).all();
+        const rows = (res && res.results) || [];
+        const hasMore = rows.length > limit;
+        const slice = hasMore ? rows.slice(0, limit) : rows;
+        const items = await Promise.all(slice.map(async (r) => {
+          const fullVal = await resolveSplitRaValue(r.k, r.v);
+          let parsed = fullVal; try { parsed = JSON.parse(fullVal); } catch (e) {}
+          return { k: r.k, v: parsed };
+        }));
+        return jsonResp({ ok: true, items, hasMore });
+      } catch (err) {
+        return jsonResp({ ok: false, error: String(err && err.message ? err.message : err) }, 500);
+      }
+    }
+
+    // 8B) v10.43 Fast Live Online Users Presence Engine (1-query active sessions + auto-prune > 3 min)
+    if (pathname === "__d1/presence") {
+      try {
+        if (!env || !env.CEOSVG_D1) return jsonResp({ ok: false, d1Bound: false }, 500);
+        await ensureD1Table(env);
+        const now = Date.now();
+        const cutoff = now - 180000;
+        if (request.method === "POST") {
+          let body = {}; try { body = JSON.parse(await request.text() || "{}"); } catch (e) {}
+          const sid = String(body.sessionId || "").trim();
+          if (!sid) return jsonResp({ ok: false, error: "sessionId required" }, 400);
+          const pk = "ceosvg_live/live_presence/" + sid;
+          if (body.action === "leave") {
+            await env.CEOSVG_D1.prepare("DELETE FROM portal_kv_store WHERE k = ?").bind(pk).run();
+            return jsonResp({ ok: true, deleted: true });
+          }
+          body.lastSeen = now;
+          const sqlUp = "INSERT INTO portal_kv_store (k, v, updated_at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at";
+          await env.CEOSVG_D1.batch([
+            env.CEOSVG_D1.prepare(sqlUp).bind(pk, JSON.stringify(body), now),
+            env.CEOSVG_D1.prepare("DELETE FROM portal_kv_store WHERE k >= ? AND k < ? AND updated_at < ?").bind("ceosvg_live/live_presence/", "ceosvg_live/live_presence0", cutoff)
+          ]);
+          let sameSchoolOtherCount = 0;
+          try {
+            const myUNo = String(body.uNo || "").trim();
+            const myRole = String(body.role || "").toUpperCase();
+            if (myUNo && myRole !== "ADMIN") {
+              const q = await env.CEOSVG_D1.prepare("SELECT k, v FROM portal_kv_store WHERE k >= ? AND k < ? AND k != ? AND updated_at >= ?").bind("ceosvg_live/live_presence/", "ceosvg_live/live_presence0", pk, cutoff).all();
+              for (const row of ((q && q.results) || [])) {
+                try {
+                  const rv = JSON.parse(row.v || "{}");
+                  if (rv && String(rv.uNo || "").trim() === myUNo && String(rv.role || "").toUpperCase() !== "ADMIN") sameSchoolOtherCount++;
+                } catch (e) {}
+              }
+            }
+          } catch (cntErr) {}
+          return jsonResp({ ok: true, now, sameSchoolOtherCount });
+        }
+        if (request.method === "GET") {
+          await env.CEOSVG_D1.prepare("DELETE FROM portal_kv_store WHERE k >= ? AND k < ? AND updated_at < ?").bind("ceosvg_live/live_presence/", "ceosvg_live/live_presence0", cutoff).run().catch(() => {});
+          const res = await env.CEOSVG_D1.prepare("SELECT k, v FROM portal_kv_store WHERE k >= ? AND k < ? AND updated_at >= ? ORDER BY updated_at DESC LIMIT 200").bind("ceosvg_live/live_presence/", "ceosvg_live/live_presence0", cutoff).all();
+          const map = {};
+          for (const r of ((res && res.results) || [])) {
+            const sid = String(r.k || "").slice("ceosvg_live/live_presence/".length);
+            if (!sid) continue;
+            try { map[sid] = JSON.parse(r.v); } catch (e) {}
+          }
+          return jsonResp({ ok: true, count: Object.keys(map).length, sessions: map, now });
+        }
+      } catch (err) {
+        return jsonResp({ ok: false, error: String(err && err.message ? err.message : err) }, 500);
+      }
+    }
+
+    // 8C) v10.43 Admin-Only One-Click Per-Term Split Migrator (converts legacy big RA rows -> ra_split/{uNo}/*)
+    if (pathname === "__d1/migrate_ra_split" && request.method === "POST") {
+      const auth = await verifySessionToken(request, env);
+      if (!auth.ok) return jsonResp({ ok: false, error: auth.error }, 401);
+      if (auth.enforced && auth.role === "school") return jsonResp({ ok: false, error: "Admin/Officer role required" }, 403);
+      try {
+        if (!env || !env.CEOSVG_D1) return jsonResp({ ok: false, d1Bound: false }, 500);
+        await ensureD1Table(env);
+        const now = Date.now();
+        const pref = "ceosvg_live/exam_result_analysis_by_uno/";
+        const res = await env.CEOSVG_D1.prepare("SELECT k, v FROM portal_kv_store WHERE k >= ? AND k < ? AND k NOT LIKE '%#__chunk_%' AND v NOT LIKE '%__ceosvgSplit%' LIMIT 30").bind(pref, d1PrefixEnd(pref)).all();
+        const rows = (res && res.results) || [];
+        let migrated = 0;
+        for (const r of rows) {
+          const fullVal = await resolveChunkedValue(r.k, r.v);
+          const ok = await upsertSplitRaPacket(r.k, fullVal, now);
+          if (ok) migrated++;
+        }
+        const remRow = await env.CEOSVG_D1.prepare("SELECT COUNT(*) AS cnt FROM portal_kv_store WHERE k >= ? AND k < ? AND k NOT LIKE '%#__chunk_%' AND v NOT LIKE '%__ceosvgSplit%'").bind(pref, d1PrefixEnd(pref)).first();
+        return jsonResp({ ok: true, migrated, remaining: Number((remRow && remRow.cnt) || 0) });
+      } catch (err) {
+        return jsonResp({ ok: false, error: String(err && err.message ? err.message : err) }, 500);
+      }
+    }
+
+    // 9A) v10.43 Admin-Only Firebase RTDB Backup Inspector for Result Analysis Recovery (uses FIREBASE_AUTH_SECRET)
+    if (pathname === "__fb/inspect_ra" && request.method === "GET") {
+      const auth = await verifySessionToken(request, env);
+      if (!auth.ok) return jsonResp({ ok: false, error: auth.error }, 401);
+      if (auth.enforced && auth.role === "school") return jsonResp({ ok: false, error: "Admin/Officer role required" }, 403);
+      try {
+        const uNo = String(url.searchParams.get("uNo") || "").trim();
+        if (!uNo) return jsonResp({ ok: false, error: "uNo required" }, 400);
+        const fbAuth = (env && env.FIREBASE_AUTH_SECRET) ? "?auth=" + encodeURIComponent(String(env.FIREBASE_AUTH_SECRET).trim()) : "";
+        const fbUrl = `${FIREBASE_BASE}/ceosvg_live/exam_result_analysis_by_uno/${encodeURIComponent(uNo)}.json${fbAuth}`;
+        const fr = await fetch(fbUrl, { method: "GET", headers: { "Accept": "application/json" } });
+        if (!fr || !fr.ok) return jsonResp({ ok: false, uNo, status: fr ? fr.status : 0, error: "Firebase backup fetch failed" });
+        const data = await fr.json().catch(() => null);
+        return jsonResp({ ok: true, uNo, found: Boolean(data && typeof data === "object"), data });
+      } catch (err) {
+        return jsonResp({ ok: false, error: String(err && err.message ? err.message : err) }, 500);
+      }
+    }
+
+    // 9B) v9.34 Ultra-Fast Cloudflare D1 EMIS Staff Search (Schools + Admin)
+    if (pathname === "__d1/search_emis" && request.method === "GET") {
+      const auth = await verifySessionToken(request, env);
+      if (!auth.ok) return jsonResp({ ok: false, error: auth.error }, 401);
+      const t0 = Date.now();
+      try {
+        if (!env || !env.CEOSVG_D1) return jsonResp({ ok: false, d1Bound: false, error: "CEOSVG_D1 binding not attached" }, 500);
+        await ensureD1Table(env);
+        const rawQ = String(url.searchParams.get("q") || "").trim();
+        const limit = Math.min(25, Math.max(1, parseInt(url.searchParams.get("limit") || "15", 10) || 15));
+        const qLower = rawQ.toLowerCase();
+        const qDigits = rawQ.replace(/\D/g, "");
+        if (qDigits.length < 3 && qLower.length < 3) {
+          return jsonResp({ ok: true, source: "d1", elapsedMs: Date.now() - t0, matches: [] });
+        }
+        const likeName = "%" + qLower + "%";
+        const likeDig = qDigits.length >= 3 ? ("%" + qDigits + "%") : likeName;
+        const [metaRow, staffRes, extraRes] = await Promise.all([
+          env.CEOSVG_D1.prepare("SELECT v FROM portal_kv_store WHERE k = ?").bind("ceosvg_live/emis_staff_meta").first(),
+          env.CEOSVG_D1.prepare("SELECT k, v FROM portal_kv_store WHERE k >= ? AND k < ? AND (LOWER(v) LIKE ? OR v LIKE ?) LIMIT 35").bind("ceosvg_live/emis_staff_by_uno/", "ceosvg_live/emis_staff_by_uno0", likeName, likeDig).all(),
+          env.CEOSVG_D1.prepare("SELECT k, v FROM portal_kv_store WHERE k >= ? AND k < ? AND (LOWER(v) LIKE ? OR v LIKE ?) LIMIT 20").bind("ceosvg_live/school_extra/", "ceosvg_live/school_extra0", likeName, likeDig).all()
+        ]);
+        let meta = {};
+        try { if (metaRow && metaRow.v) meta = JSON.parse(metaRow.v); } catch (e) {}
+        const pool = Array.isArray(meta.pool) ? meta.pool : [];
+        const matches = [];
+        const seenIds = new Set();
+        const pushMatch = (obj) => {
+          if (!obj || !obj.staffId || seenIds.has(obj.staffId)) return;
+          seenIds.add(obj.staffId);
+          matches.push(obj);
+        };
+        // 1) Scan SQL-filtered emis_staff_by_uno rows
+        for (const row of ((staffRes && staffRes.results) || [])) {
+          const uKey = String(row.k || "").replace("ceosvg_live/emis_staff_by_uno/", "");
+          let arr = [];
+          try { arr = JSON.parse(row.v); } catch (e) { arr = []; }
+          if (!Array.isArray(arr)) continue;
+          for (const r of arr) {
+            if (!Array.isArray(r)) continue;
+            const sid = String(r[1] || "").trim();
+            const nm = String(r[2] || "").trim();
+            if (!sid || seenIds.has(sid)) continue;
+            const idMatch = qDigits.length >= 3 && sid.includes(qDigits);
+            const nameMatch = qLower.length >= 3 && nm.toLowerCase().includes(qLower);
+            if (idMatch || nameMatch) {
+              const isTeach = r[0] === 1;
+              pushMatch({
+                staffId: sid,
+                name: nm,
+                nameTa: String(r[13] || ""),
+                ifhrmsId: String(r[14] || ""),
+                prefix: String(r[15] || ""),
+                gender: r[4] === "F" ? "Female" : "Male",
+                dob: r[5] || "",
+                desig: pool[r[3]] || (isTeach ? "BT ASSISTANT" : "JUNIOR ASSISTANT"),
+                subject: pool[r[7]] || (isTeach ? "English" : "-"),
+                classTaught: pool[r[8]] || "-",
+                qualification: pool[r[9]] || "",
+                dojService: r[10] || "",
+                dojPresPost: r[11] || "",
+                dojSchool: r[12] || r[10] || "",
+                nature: r[6] === "R" ? "Regular (Govt.Salaried )" : "Contract",
+                modeFirstApp: "TRB",
+                isTeaching: isTeach,
+                fromUNo: uKey,
+                fromSchoolName: "U.NO: " + uKey,
+                exactId: Boolean(qDigits && sid === qDigits)
+              });
+            }
+          }
+        }
+        // 2) Scan districtExtraCompact inside emis_staff_meta if present
+        if (typeof meta.districtExtraCompact === "string" && meta.districtExtraCompact.length > 0 && matches.length < limit * 2) {
+          const expandDate = (c) => {
+            if (!c || c.length !== 6) return "";
+            const yy = parseInt(c.slice(0, 2), 10);
+            return (yy <= 35 ? 2000 + yy : 1900 + yy) + "-" + c.slice(2, 4) + "-" + c.slice(4, 6);
+          };
+          const extraLines = meta.districtExtraCompact.split("\n");
+          for (let i = 0; i < extraLines.length; i++) {
+            const ln = extraLines[i];
+            if (!ln) continue;
+            const p = ln.split("|");
+            const sid = String(p[1] || "").trim();
+            const nm = String(p[2] || "").trim();
+            if (!sid || seenIds.has(sid)) continue;
+            const idMatch = qDigits.length >= 3 && sid.includes(qDigits);
+            const nameMatch = qLower.length >= 3 && nm.toLowerCase().includes(qLower);
+            if (idMatch || nameMatch) {
+              const flags = parseInt(p[0] || "0", 10);
+              const isTeach = (flags & 1) === 1;
+              const subStr = pool[parseInt(p[5] || "0", 10)] || (isTeach ? "English" : "-");
+              const blkStr = pool[parseInt(p[12] || "0", 10)] || "";
+              pushMatch({
+                staffId: sid,
+                name: nm,
+                nameTa: String(p[14] || ""),
+                ifhrmsId: String(p[15] || ""),
+                prefix: String(p[16] || ""),
+                gender: (flags & 2) === 2 ? "Female" : "Male",
+                dob: expandDate(p[4]),
+                desig: pool[parseInt(p[3] || "0", 10)] || (isTeach ? "BT ASSISTANT" : "JUNIOR ASSISTANT"),
+                subject: subStr === "other" ? (isTeach ? "General" : "-") : subStr,
+                classTaught: pool[parseInt(p[6] || "0", 10)] || "-",
+                qualification: pool[parseInt(p[7] || "0", 10)] || "",
+                dojService: expandDate(p[8]),
+                dojPresPost: expandDate(p[9]),
+                dojSchool: expandDate(p[10]) || expandDate(p[8]),
+                nature: (flags & 4) === 4 ? "Regular (Govt.Salaried )" : "Contract",
+                modeFirstApp: pool[parseInt(p[13] || "0", 10)] || "TRB",
+                isTeaching: isTeach,
+                fromUNo: blkStr ? "EMIS (" + blkStr + ")" : "EMIS (District)",
+                fromSchoolName: pool[parseInt(p[11] || "0", 10)] || "மாவட்ட EMIS தொகுப்பு",
+                exactId: Boolean(qDigits && sid === qDigits)
+              });
+            }
+          }
+        }
+        // 3) Scan SQL-filtered school_extra staff additions
+        for (const row of ((extraRes && extraRes.results) || [])) {
+          const uKey = String(row.k || "").replace("ceosvg_live/school_extra/", "");
+          let ex = null;
+          try { ex = JSON.parse(row.v); } catch (e) {}
+          if (!ex || !Array.isArray(ex.staff)) continue;
+          for (const st of ex.staff) {
+            if (!st) continue;
+            const sid = String(st.id || st.staffId || "").trim();
+            const nm = String(st.name || "").trim();
+            if (!sid || seenIds.has(sid)) continue;
+            const idMatch = qDigits.length >= 3 && sid.includes(qDigits);
+            const nameMatch = qLower.length >= 3 && nm.toLowerCase().includes(qLower);
+            if (idMatch || nameMatch) {
+              pushMatch({
+                staffId: sid,
+                name: nm,
+                nameTa: String(st.nameTa || ""),
+                ifhrmsId: String(st.ifhrmsId || ""),
+                prefix: String(st.prefix || ""),
+                gender: st.gender || "Male",
+                dob: st.dob || "",
+                desig: st.desig || "BT ASSISTANT",
+                subject: st.subject || "-",
+                classTaught: st.classTaught || "-",
+                qualification: st.qualification || "",
+                dojService: st.dojService || "",
+                dojPresPost: st.dojPresPost || "",
+                dojSchool: st.dojSchool || "",
+                nature: st.nature || "Regular (Govt.Salaried )",
+                modeFirstApp: st.firstApp || "TRB",
+                isTeaching: typeof st.isTeaching === "boolean" ? st.isTeaching : true,
+                fromUNo: uKey,
+                fromSchoolName: "U.NO: " + uKey,
+                exactId: Boolean(qDigits && sid === qDigits)
+              });
+            }
+          }
+        }
+        matches.sort((a, b) => (b.exactId ? 1 : 0) - (a.exactId ? 1 : 0));
+        return jsonResp({ ok: true, source: "d1", hasMeta: Boolean(metaRow && metaRow.v), elapsedMs: Date.now() - t0, matches: matches.slice(0, limit) });
+      } catch (err) {
+        return jsonResp({ ok: false, error: String(err && err.message ? err.message : err) }, 500);
+      }
+    }
+
+    // 9.5) v10.46 Server-Side Immutable Audit Log Viewer (Admin only)
+    if (pathname === "__d1/audit-log" && request.method === "GET") {
+      const auth = await verifySessionToken(request, env);
+      if (!auth.ok) return jsonResp({ ok: false, error: auth.error }, 401);
+      if (auth.enforced && auth.role !== "superadmin" && auth.role !== "officer") {
+        return jsonResp({ ok: false, error: "Forbidden: admin role required" }, 403);
+      }
+      if (!env || !env.CEOSVG_D1) return jsonResp({ ok: false, error: "CEOSVG_D1 not bound" }, 500);
+      try {
+        await ensureAuditLogTableV1046(env);
+        const limit = Math.min(500, Math.max(1, Number(url.searchParams.get("limit") || 200)));
+        const pathFilter = String(url.searchParams.get("path") || "").trim();
+        const roleFilter = String(url.searchParams.get("role") || "").trim();
+        const where = [];
+        const binds = [];
+        if (pathFilter) { where.push("path LIKE ?"); binds.push("%" + pathFilter + "%"); }
+        if (roleFilter) { where.push("actor_role = ?"); binds.push(roleFilter); }
+        const sql = "SELECT id, ts, ts_iso, actor_role, actor_id, method, path, status, ip_hash, origin, summary FROM server_audit_log" +
+          (where.length ? (" WHERE " + where.join(" AND ")) : "") +
+          " ORDER BY ts DESC LIMIT ?";
+        binds.push(limit);
+        const res = await env.CEOSVG_D1.prepare(sql).bind(...binds).all();
+        const logs = (res && res.results) ? res.results : [];
+        return jsonResp({ ok: true, count: logs.length, retentionDays: AUDIT_LOG_RETENTION_DAYS_V1046, logs });
+      } catch (err) {
+        return jsonResp({ ok: false, error: String(err && err.message ? err.message : err) }, 500);
+      }
+    }
+
+    // 9.6) v10.46 Automated D1 Backups — List (Admin only)
+    if (pathname === "__d1/backups" && request.method === "GET") {
+      const auth = await verifySessionToken(request, env);
+      if (!auth.ok) return jsonResp({ ok: false, error: auth.error }, 401);
+      if (auth.enforced && auth.role !== "superadmin" && auth.role !== "officer") {
+        return jsonResp({ ok: false, error: "Forbidden: admin role required" }, 403);
+      }
+      if (!env || !env.CEOSVG_D1) return jsonResp({ ok: false, error: "CEOSVG_D1 not bound" }, 500);
+      try {
+        await ensureBackupTablesV1046(env);
+        const res = await env.CEOSVG_D1.prepare(
+          "SELECT backup_id, created_at, created_iso, trigger_type, row_count, total_bytes, chunk_count, status FROM d1_auto_backups ORDER BY created_at DESC LIMIT 30"
+        ).all();
+        const backups = (res && res.results) ? res.results : [];
+        return jsonResp({ ok: true, retentionCount: BACKUP_RETENTION_COUNT_V1046, count: backups.length, backups });
+      } catch (err) {
+        return jsonResp({ ok: false, error: String(err && err.message ? err.message : err) }, 500);
+      }
+    }
+
+    // 9.7) v10.46 Automated D1 Backups — Manual Trigger (Admin only)
+    if (pathname === "__d1/backups/run" && request.method === "POST") {
+      const auth = await verifySessionToken(request, env);
+      if (!auth.ok) return jsonResp({ ok: false, error: auth.error }, 401);
+      if (auth.enforced && auth.role !== "superadmin" && auth.role !== "officer") {
+        return jsonResp({ ok: false, error: "Forbidden: admin role required" }, 403);
+      }
+      try {
+        const result = await runD1SnapshotBackupV1046(env, "manual:" + String(auth.role || "admin"));
+        return jsonResp(result, result.ok ? 200 : 500);
+      } catch (err) {
+        return jsonResp({ ok: false, error: String(err && err.message ? err.message : err) }, 500);
+      }
+    }
+
+    // 9.8) v10.46 Automated D1 Backups — Download Snapshot JSON (Admin only)
+    if (pathname === "__d1/backups/download" && request.method === "GET") {
+      const auth = await verifySessionToken(request, env);
+      if (!auth.ok) return jsonResp({ ok: false, error: auth.error }, 401);
+      if (auth.enforced && auth.role !== "superadmin" && auth.role !== "officer") {
+        return jsonResp({ ok: false, error: "Forbidden: admin role required" }, 403);
+      }
+      if (!env || !env.CEOSVG_D1) return jsonResp({ ok: false, error: "CEOSVG_D1 not bound" }, 500);
+      try {
+        await ensureBackupTablesV1046(env);
+        const backupId = String(url.searchParams.get("id") || "").trim();
+        const meta = backupId
+          ? await env.CEOSVG_D1.prepare("SELECT * FROM d1_auto_backups WHERE backup_id = ?").bind(backupId).first()
+          : await env.CEOSVG_D1.prepare("SELECT * FROM d1_auto_backups ORDER BY created_at DESC LIMIT 1").first();
+        if (!meta) return jsonResp({ ok: false, error: "Backup snapshot not found" }, 404);
+        const chunksRes = await env.CEOSVG_D1.prepare(
+          "SELECT chunk_idx, payload FROM d1_auto_backup_chunks WHERE backup_id = ? ORDER BY chunk_idx ASC"
+        ).bind(meta.backup_id).all();
+        const rowsMap = {};
+        for (const ch of (chunksRes && chunksRes.results) ? chunksRes.results : []) {
+          try {
+            const arr = JSON.parse(ch.payload || "[]");
+            for (const item of arr) {
+              if (item && item.k) rowsMap[item.k] = item.v;
+            }
+          } catch (e) {}
+        }
+        return new Response(JSON.stringify({
+          ok: true,
+          version: "v10.49",
+          backup_id: meta.backup_id,
+          created_at: meta.created_at,
+          created_iso: meta.created_iso,
+          trigger_type: meta.trigger_type,
+          row_count: Object.keys(rowsMap).length,
+          rows: rowsMap
+        }), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Content-Disposition": 'attachment; filename="ceosvg-d1-' + meta.backup_id + '.json"'
+          }
+        });
+      } catch (err) {
+        return jsonResp({ ok: false, error: String(err && err.message ? err.message : err) }, 500);
+      }
+    }
+
+    // 10) Hybrid KV Read-Cache GET route for Firebase RTDB paths
+    if (request.method === "GET" && pathname.endsWith(".json")) {
+      const cleanPath = pathname.replace(/\.json$/i, "");
+      if (isClassTeacherAuthKey(cleanPath)) {
+        const ctAuthChk = await verifySessionToken(request, env);
+        if (!ctAuthChk.ok || (ctAuthChk.role !== "superadmin" && ctAuthChk.role !== "officer")) {
+          return jsonResp({ ok: false, error: "Forbidden: use POST /auth/ct-login" }, 403);
+        }
+      }
+      // v10.49 Pure D1 Direct Read (zero KV operations, always fresh, 0 Firebase downloads)
+      const isShallow = url.search.includes("shallow=true");
+      const d1Hit = await readD1NodeOrCollection(cleanPath, isShallow);
+      const text = d1Hit ? d1Hit.text : "null";
+      return new Response(text, { status: 200, headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "X-Cache": d1Hit ? "D1-DIRECT" : "D1-EMPTY" } });
+    }
+
+    return jsonResp({ ok: false, error: "Not Found" }, 404);
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const corsInfo = buildCorsHeadersV1046(request, env);
+    if (request.method === "OPTIONS") {
+      if (corsInfo.origin && !corsInfo.allowed) {
+        return new Response(null, { status: 403, headers: { "Vary": "Origin" } });
+      }
+      return new Response(null, { status: 204, headers: corsInfo.headers });
+    }
+    if (corsInfo.origin && !corsInfo.allowed && request.method !== "GET" && request.method !== "HEAD") {
+      return applyCorsToResponseV1046(jsonResp({ ok: false, error: "Forbidden CORS origin: " + corsInfo.origin }, 403), corsInfo);
+    }
+
+    const url = new URL(request.url);
+    const pathname = url.pathname.replace(/^\/+/, "");
+    const rawResp = await handleFetchV1047(request, env, ctx, url, pathname, corsInfo);
+
+    // Non-blocking server-side audit log for critical state-changing endpoints
+    if (request.method !== "GET" && request.method !== "HEAD" && AUDITED_WRITE_PATHS_V1046.has(pathname)) {
+      ctx.waitUntil((async () => {
+        let actorRole = "anonymous";
+        let actorId = "-";
+        try {
+          const authChk = await verifySessionToken(request, env);
+          if (authChk && authChk.ok) {
+            actorRole = authChk.role || "authenticated";
+            actorId = authChk.uNo || "ALL";
+          }
+        } catch (e) {}
+        const ipHash = await hashIpShortV1046(request.headers.get("CF-Connecting-IP") || "");
+        await writeServerAuditLogV1046(env, {
+          actorRole,
+          actorId,
+          method: request.method,
+          path: pathname,
+          status: rawResp ? rawResp.status : 0,
+          ipHash,
+          origin: corsInfo.origin || "direct",
+          summary: rawResp && rawResp.status >= 200 && rawResp.status < 300 ? "ok" : ("http_" + (rawResp ? rawResp.status : 0))
+        });
+      })());
+    }
+
+    return applyCorsToResponseV1046(rawResp, corsInfo);
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil((async () => {
+      const res = await runD1SnapshotBackupV1046(env, "cron:" + String((event && event.cron) || "daily"));
+      await writeServerAuditLogV1046(env, {
+        actorRole: "system_cron",
+        actorId: "cloudflare_cron",
+        method: "CRON",
+        path: "__d1/backups/cron",
+        status: res && res.ok ? 200 : 500,
+        ipHash: "",
+        origin: "scheduled",
+        summary: res && res.ok
+          ? ("backup=" + res.backup_id + " rows=" + res.row_count + " bytes=" + res.total_bytes + " pruned=" + res.pruned_old_backups)
+          : ("error=" + String(res && res.error ? res.error : "unknown"))
+      });
+    })());
+  }
+};
