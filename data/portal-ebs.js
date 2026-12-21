@@ -1,5 +1,5 @@
 // ============================================================================
-// portal.ceosvg.in — data/portal-ebs.js (v11.84)
+// portal.ceosvg.in — data/portal-ebs.js (v11.86 — Safe Per-School EBS Raw Save & Fresh Merge)
 // Phase 1 Modular Split (3/3): EBS 2026-27 (F1-F4), SSLC/HSC 2027 Camp Teachers
 //   Reports, Full-Screen Raw Data Editor, RA Audit Monitor, Seniority List &
 //   12th PG Exclude Manager
@@ -13894,7 +13894,27 @@ if (typeof window !== "undefined") {
     const touchedSchools = new Set();
     const f1ExplicitlyEdited = new Set();
     const staffEditedSchools = new Set();
+    const f1CountAffectingSchools = new Set(); // v11.86: Only recalc F1 counts when desig/nature changed
     const dAll = window._ebsRawDirtyByFormV1178 || {};
+
+    // v11.86: Collect all affected schools up front and pull latest cloud copies so admin RAM never wipes recent school edits
+    const pendingSchoolUNos = new Set();
+    ["F1", "F2", "F3", "F4"].forEach(fk => {
+      Object.values(dAll[fk] || {}).forEach(ent => { if (ent && ent.uNo) pendingSchoolUNos.add(String(ent.uNo).trim()); });
+    });
+    if (typeof buildFirebaseEndpoint === "function" && pendingSchoolUNos.size > 0 && pendingSchoolUNos.size <= 40) {
+      await Promise.allSettled(Array.from(pendingSchoolUNos).map(async (uKey) => {
+        try {
+          const resp = await fetch(buildFirebaseEndpoint("ceosvg_live/school_extra/" + encodeURIComponent(uKey)), { cache: "no-store" });
+          if (resp && resp.ok) {
+            const freshExtra = await resp.json().catch(() => null);
+            if (freshExtra && typeof freshExtra === "object" && typeof schoolExtraDataStore !== "undefined") {
+              schoolExtraDataStore[uKey] = freshExtra;
+            }
+          }
+        } catch (_fe) {}
+      }));
+    }
 
     Object.values(dAll.F1 || {}).forEach(ent => {
       const { uNo, changes } = ent;
@@ -14015,19 +14035,52 @@ if (typeof window !== "undefined") {
         staffOverrides[String(staffId)] = Object.assign({}, staffOverrides[String(staffId)] || { staffId: String(staffId), uNo: String(uNo) }, directUpdates, { updatedAt: new Date().toISOString() });
         touchedSchools.add(uNo);
         staffEditedSchools.add(uNo);
+        if ("desig" in directUpdates || "nature" in directUpdates) {
+          f1CountAffectingSchools.add(uNo);
+        }
       });
     });
 
+    // v11.86: Fresh-merge CEOSVG_STAFF_OVERRIDES with cloud so other schools' recent teacher edits are NEVER overwritten
+    let mergedStaffOverridesV1186 = staffOverrides;
+    const editedStaffIdsV1186 = new Set();
+    ["F3", "F4"].forEach(fk => {
+      Object.values(dAll[fk] || {}).forEach(ent => { if (ent && ent.staffId) editedStaffIdsV1186.add(String(ent.staffId)); });
+    });
+    if (editedStaffIdsV1186.size > 0 && typeof buildFirebaseEndpoint === "function") {
+      try {
+        const ovResp = await fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_STAFF_OVERRIDES"), { cache: "no-store" });
+        if (ovResp && ovResp.ok) {
+          const cloudOv = await ovResp.json().catch(() => null);
+          if (cloudOv && typeof cloudOv === "object") {
+            mergedStaffOverridesV1186 = Object.assign({}, cloudOv);
+            editedStaffIdsV1186.forEach(sid => {
+              if (staffOverrides[sid]) mergedStaffOverridesV1186[sid] = staffOverrides[sid];
+            });
+          }
+        }
+      } catch (_ovErr) {}
+    }
     if (typeof safeSetStorage === "function") {
-      safeSetStorage("CEOSVG_STAFF_OVERRIDES", staffOverrides);
-      if (typeof schoolExtraDataStore !== "undefined") safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore);
+      // skipCloudPush = true prevents catastrophic district-wide PUT ceosvg_live/school_extra & stale overrides overwrite!
+      safeSetStorage("CEOSVG_STAFF_OVERRIDES", mergedStaffOverridesV1186, true);
+      if (typeof schoolExtraDataStore !== "undefined") safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore, true);
+    }
+    if (editedStaffIdsV1186.size > 0 && typeof buildFirebaseEndpoint === "function") {
+      try {
+        await fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_STAFF_OVERRIDES"), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(mergedStaffOverridesV1186)
+        });
+      } catch (_ovPutErr) {}
     }
     if (typeof districtFlattenedStaffCache !== "undefined") districtFlattenedStaffCache = null;
 
     let syncedOk = 0;
     for (const uNo of touchedSchools) {
       try {
-        if (staffEditedSchools.has(uNo) && !f1ExplicitlyEdited.has(uNo) && typeof recalcSchoolEbsF1StaffCountsFromList === "function") {
+        if (f1CountAffectingSchools.has(uNo) && !f1ExplicitlyEdited.has(uNo) && typeof recalcSchoolEbsF1StaffCountsFromList === "function") {
           recalcSchoolEbsF1StaffCountsFromList(uNo);
         }
         if (typeof saveSchoolEbs2026Data === "function") {

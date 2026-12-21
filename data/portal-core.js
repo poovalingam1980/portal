@@ -1,5 +1,5 @@
 // ============================================================================
-// portal.ceosvg.in — data/portal-core.js (v11.84)
+// portal.ceosvg.in — data/portal-core.js (v11.86 — Block District-Wide school_extra Overwrite)
 // Phase 1 Modular Split (1/3): Core Init, School/Admin Masters, EMIS Master,
 //   Infra Basic Needs, SHA-256 Vault & Real-Time Live User Presence Tracker
 // Load Order in index.html: portal-core.js -> portal-ra-core.js -> portal-ebs.js
@@ -10010,11 +10010,8 @@ if (window.CEOSVG_OFFLINE_RETRY_QUEUE) window.CEOSVG_OFFLINE_RETRY_QUEUE.remove(
 if (window.CEOSVG_OFFLINE_RETRY_QUEUE) window.CEOSVG_OFFLINE_RETRY_QUEUE.enqueue(_sePath, targetUNo, val[targetUNo], "school_extra", _seErr);
 }
 } else if (val && typeof val === "object") {
-await fetch(buildFirebaseEndpoint("ceosvg_live/school_extra"), {
-method: "PUT",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify(val)
-});
+// v11.86 Shield: NEVER PUT the entire district school_extra map (creates stale parent blob & hides individual school edits!)
+console.warn("[CEOSVG v11.86] Blocked district-wide PUT ceosvg_live/school_extra (use per-school targetUNo PUT instead).");
 }
 } else if (key === "CEOSVG_MASTER_SCHOOLS" && Array.isArray(val)) {
 if (targetUNo !== "ADMIN") {

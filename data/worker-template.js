@@ -1,5 +1,5 @@
-// Cloudflare Worker: ceosvg-fb-cache (v10.48 — Zero-Waste KV Delete Fix via Free expirationTtl + Dynamic *.ceosvg.in CORS + Daily D1 Cron Backup + Audit Log)
-// Bindings required: CEOSVG_CACHE_KV (KV Namespace), CEOSVG_D1 (D1 Database: ceosvg-portal-db)
+// Cloudflare Worker: ceosvg-fb-cache (v10.50 — Parent-Blob Guard for school_extra/ebs_2026_27 + Pure D1 Architecture: KV Cache Removed + Global D1 Rate-Limit & SSO + Dynamic *.ceosvg.in CORS + Daily Cron Backup + Audit Log)
+// Bindings required: CEOSVG_D1 (D1 Database: ceosvg-portal-db) — No KV Namespace required!
 // Optional Secret for Auth Enforcement: SESSION_SECRET (Settings -> Variables & Secrets -> Add Secret)
 const FIREBASE_BASE = "https://ceosvg-school-portal-default-rtdb.asia-southeast1.firebasedatabase.app";
 
@@ -159,45 +159,64 @@ function timingSafeHexEqual(a, b) {
   return diff === 0;
 }
 
+// v10.49: Global D1 + in-memory rate-limit (zero KV operations, strongly consistent across edge PoPs)
+let _ctRateLimitTableReadyV1049 = false;
+async function ensureCtRateLimitTableV1049(env) {
+  if (_ctRateLimitTableReadyV1049 || !env || !env.CEOSVG_D1) return;
+  await env.CEOSVG_D1.prepare(
+    "CREATE TABLE IF NOT EXISTS ct_rate_limit (rl_key TEXT PRIMARY KEY, fails INTEGER NOT NULL, expires_at INTEGER NOT NULL)"
+  ).run();
+  _ctRateLimitTableReadyV1049 = true;
+}
+
 async function checkCtRateLimit(env, rlKey) {
   const now = Date.now();
-  if (env && env.CEOSVG_CACHE_KV) {
+  const entry = _ctRateLimitMem.get(rlKey);
+  if (entry && entry.expiresAt > now && entry.count >= CT_LOGIN_MAX_FAILS) {
+    return { blocked: true, count: entry.count };
+  }
+  if (env && env.CEOSVG_D1) {
     try {
-      const raw = await env.CEOSVG_CACHE_KV.get(rlKey);
-      const count = raw ? Number(raw) : 0;
-      return { blocked: count >= CT_LOGIN_MAX_FAILS, count };
+      await ensureCtRateLimitTableV1049(env);
+      const row = await env.CEOSVG_D1.prepare("SELECT fails, expires_at FROM ct_rate_limit WHERE rl_key = ?").bind(rlKey).first();
+      if (row && Number(row.expires_at) > now) {
+        const count = Number(row.fails) || 0;
+        _ctRateLimitMem.set(rlKey, { count, expiresAt: Number(row.expires_at) });
+        return { blocked: count >= CT_LOGIN_MAX_FAILS, count };
+      }
     } catch (e) {}
   }
-  const entry = _ctRateLimitMem.get(rlKey);
   if (entry && entry.expiresAt > now) return { blocked: entry.count >= CT_LOGIN_MAX_FAILS, count: entry.count };
   return { blocked: false, count: 0 };
 }
 
 async function recordCtFailedAttempt(env, rlKey) {
   const now = Date.now();
-  if (env && env.CEOSVG_CACHE_KV) {
+  const expiresAt = now + CT_LOGIN_WINDOW_SEC * 1000;
+  const prev = _ctRateLimitMem.get(rlKey);
+  let next = (prev && prev.expiresAt > now) ? prev.count + 1 : 1;
+  if (env && env.CEOSVG_D1) {
     try {
-      const raw = await env.CEOSVG_CACHE_KV.get(rlKey);
-      const next = (raw ? Number(raw) : 0) + 1;
-      await env.CEOSVG_CACHE_KV.put(rlKey, String(next), { expirationTtl: CT_LOGIN_WINDOW_SEC });
-      return next;
+      await ensureCtRateLimitTableV1049(env);
+      const row = await env.CEOSVG_D1.prepare("SELECT fails, expires_at FROM ct_rate_limit WHERE rl_key = ?").bind(rlKey).first();
+      if (row && Number(row.expires_at) > now) next = Math.max(next, (Number(row.fails) || 0) + 1);
+      await env.CEOSVG_D1.prepare(
+        "INSERT OR REPLACE INTO ct_rate_limit (rl_key, fails, expires_at) VALUES (?, ?, ?)"
+      ).bind(rlKey, next, expiresAt).run();
     } catch (e) {}
   }
-  const prev = _ctRateLimitMem.get(rlKey);
-  const next = (prev && prev.expiresAt > now) ? prev.count + 1 : 1;
-  _ctRateLimitMem.set(rlKey, { count: next, expiresAt: now + CT_LOGIN_WINDOW_SEC * 1000 });
+  _ctRateLimitMem.set(rlKey, { count: next, expiresAt });
   return next;
 }
 
 async function clearCtFailedAttempts(env, rlKey) {
-  // v10.48: Only call KV.delete() if a rate-limit key actually exists (avoids billable KV Deletes on normal logins)
-  if (env && env.CEOSVG_CACHE_KV) {
+  const hadMem = _ctRateLimitMem.delete(rlKey);
+  if (env && env.CEOSVG_D1 && hadMem) {
     try {
-      const existing = await env.CEOSVG_CACHE_KV.get(rlKey);
-      if (existing !== null) await env.CEOSVG_CACHE_KV.delete(rlKey);
+      await ensureCtRateLimitTableV1049(env);
+      await env.CEOSVG_D1.prepare("DELETE FROM ct_rate_limit WHERE rl_key = ?").bind(rlKey).run();
     } catch (e) {}
   }
-  _ctRateLimitMem.delete(rlKey);
 }
 
 function isClassTeacherAuthKey(key) {
@@ -393,8 +412,8 @@ async function handleFetchV1047(request, env, ctx, url, pathname, corsInfo) {
     // 1) Health check
     if (pathname === "" || pathname === "__health") {
       return jsonResp({
-        ok: true, service: "ceosvg-fb-cache", version: "v10.48", corsMode: "dynamic-*.ceosvg.in", cronBackupEnabled: true, serverAuditLog: true, kvDeleteMode: "ttl-expiry-free",
-        kvBound: Boolean(env && env.CEOSVG_CACHE_KV),
+        ok: true, service: "ceosvg-fb-cache", version: "v10.50", corsMode: "dynamic-*.ceosvg.in", cronBackupEnabled: true, serverAuditLog: true, kvMode: "removed-d1-only", parentBlobGuard: true,
+        kvBound: false,
         d1Bound: Boolean(env && env.CEOSVG_D1),
         authEnforced,
         ts: new Date().toISOString()
@@ -645,17 +664,13 @@ async function handleFetchV1047(request, env, ctx, url, pathname, corsInfo) {
         targetOrigin: targetUrl.origin,
         exp: Date.now() + 60000
       };
-      const kvKey = "ceosvg_sso_code:" + codeHash;
+      // v10.49: Strongly-consistent Single-Use SSO code stored directly in D1 (zero KV)
       let stored = false;
-      if (env && env.CEOSVG_CACHE_KV) {
-        try {
-          await env.CEOSVG_CACHE_KV.put(kvKey, JSON.stringify(ssoRec), { expirationTtl: 60 });
-          stored = true;
-        } catch (e) {}
-      }
-      if (!stored && env && env.CEOSVG_D1) {
+      if (env && env.CEOSVG_D1) {
         await ensureD1Table(env);
-        await env.CEOSVG_D1.prepare("INSERT OR REPLACE INTO portal_kv_store (k, v, updated_at) VALUES (?, ?, ?)").bind("__sso_code/" + codeHash, JSON.stringify(ssoRec), Date.now()).run();
+        const nowTs = Date.now();
+        await env.CEOSVG_D1.prepare("INSERT OR REPLACE INTO portal_kv_store (k, v, updated_at) VALUES (?, ?, ?)").bind("__sso_code/" + codeHash, JSON.stringify(ssoRec), nowTs).run();
+        ctx.waitUntil(env.CEOSVG_D1.prepare("DELETE FROM portal_kv_store WHERE k >= ? AND k < ? AND updated_at < ?").bind("__sso_code/", "__sso_code0", nowTs - 120000).run().catch(() => {}));
         stored = true;
       }
       if (!stored) return jsonResp({ ok: false, error: "SSO storage unavailable" }, 500);
@@ -679,19 +694,9 @@ async function handleFetchV1047(request, env, ctx, url, pathname, corsInfo) {
         return jsonResp({ ok: false, error: "Missing or invalid SSO code" }, 400);
       }
       const codeHash = await sha256HexServer("SSO_V1045::" + code);
-      const kvKey = "ceosvg_sso_code:" + codeHash;
       let ssoRec = null;
 
-      if (env && env.CEOSVG_CACHE_KV) {
-        try {
-          const raw = await env.CEOSVG_CACHE_KV.get(kvKey);
-          if (raw) {
-            await env.CEOSVG_CACHE_KV.delete(kvKey); // Strict single-use consumption
-            ssoRec = JSON.parse(raw);
-          }
-        } catch (e) {}
-      }
-      if (!ssoRec && env && env.CEOSVG_D1) {
+      if (env && env.CEOSVG_D1) {
         await ensureD1Table(env);
         const row = await env.CEOSVG_D1.prepare("SELECT v FROM portal_kv_store WHERE k = ?").bind("__sso_code/" + codeHash).first();
         if (row && row.v) {
@@ -827,26 +832,19 @@ async function handleFetchV1047(request, env, ctx, url, pathname, corsInfo) {
       return jsonResp({ ok: true, verified: true, authEnforced, exp, token, session: safeSession }, 200, { "Cache-Control": "no-store" });
     }
 
-    // 3) Targeted KV invalidation (v10.48: Zero KV.delete() — relies on free 60s expirationTtl to eliminate overage billing)
+    // 3) Targeted cache invalidation (v10.49: Compatibility no-op — KV removed; D1 reads are always live)
     if (pathname === "__invalidate" && request.method === "POST") {
       let body = {};
       try { body = await request.json(); } catch (e) {}
       const cleanPath = String(body.path || "").replace(/^\/+/, "").replace(/\.json$/i, "");
-      return jsonResp({ ok: true, mode: "ttl-expiry-free", path: cleanPath, invalidated: [] });
+      return jsonResp({ ok: true, mode: "d1-only-no-kv", path: cleanPath, invalidated: [] });
     }
 
-    // 4) Full KV cache purge (Auth-protected when SESSION_SECRET set)
+    // 4) Cache purge (v10.49: Compatibility no-op — KV removed; D1 reads are always live)
     if (pathname === "__purge") {
       const auth = await verifySessionToken(request, env);
       if (!auth.ok) return jsonResp({ ok: false, error: auth.error }, 401);
-      let purged = 0;
-      if (env && env.CEOSVG_CACHE_KV) {
-        const listed = await env.CEOSVG_CACHE_KV.list({ limit: 1000 });
-        const delTasks = (listed.keys || []).map(k => env.CEOSVG_CACHE_KV.delete(k.name).catch(() => {}));
-        await Promise.all(delTasks);
-        purged = delTasks.length;
-      }
-      return jsonResp({ ok: true, purged });
+      return jsonResp({ ok: true, mode: "d1-only-no-kv", purged: 0 });
     }
 
     // 5) D1 Status & Counts
@@ -990,7 +988,9 @@ async function handleFetchV1047(request, env, ctx, url, pathname, corsInfo) {
     async function readD1NodeOrCollection(cleanKey, shallowOnly) {
       if (!env || !env.CEOSVG_D1 || !cleanKey) return null;
       await ensureD1Table(env);
-      if (!shallowOnly) {
+      // v10.50: Always aggregate per-school child rows for school_extra & ebs_2026_27 (ignores any stale parent blob row!)
+      const isPerSchoolCollectionV1050 = (cleanKey === "ceosvg_live/school_extra" || cleanKey === "ceosvg_live/ebs_2026_27");
+      if (!shallowOnly && !isPerSchoolCollectionV1050) {
         const exact = await env.CEOSVG_D1.prepare("SELECT v, updated_at FROM portal_kv_store WHERE k = ?").bind(cleanKey).first();
         if (exact && exact.v !== undefined && exact.v !== null) {
           const fullVal = await resolveSplitRaValue(cleanKey, exact.v);
@@ -1080,6 +1080,11 @@ async function handleFetchV1047(request, env, ctx, url, pathname, corsInfo) {
         for (const it of items) {
           if (!it || !it.k) continue;
           const itemKey = String(it.k);
+          // v10.50: Block accidental overwrites of bare collection parent keys (prevents hiding individual school edits)
+          const cleanUpKeyV1050 = itemKey.replace(/^\/+/, "").replace(/\.json$/i, "");
+          if (cleanUpKeyV1050 === "ceosvg_live/school_extra" || cleanUpKeyV1050 === "ceosvg_live/ebs_2026_27") {
+            continue;
+          }
           const valStr = (typeof it.v === "string") ? it.v : JSON.stringify(it.v);
           // v10.43 Shield #2 (Server-Side Shrink Guard) + Shield #3 (Auto-Snapshot) for Result Analysis, EBS 2026-27 & School Extra
           const isProtectedSchoolKey = (itemKey.startsWith("ceosvg_live/exam_result_analysis_by_uno/") || itemKey.startsWith("ceosvg_live/ebs_2026_27/") || itemKey.startsWith("ceosvg_live/school_extra/")) && !itemKey.includes("#__chunk_");
@@ -1705,7 +1710,7 @@ async function handleFetchV1047(request, env, ctx, url, pathname, corsInfo) {
         }
         return new Response(JSON.stringify({
           ok: true,
-          version: "v10.47",
+          version: "v10.50",
           backup_id: meta.backup_id,
           created_at: meta.created_at,
           created_iso: meta.created_iso,
@@ -1733,21 +1738,11 @@ async function handleFetchV1047(request, env, ctx, url, pathname, corsInfo) {
           return jsonResp({ ok: false, error: "Forbidden: use POST /auth/ct-login" }, 403);
         }
       }
-      const ttl = getTtlForPath(cleanPath);
-      if (env && env.CEOSVG_CACHE_KV && !url.search.includes("shallow=true")) {
-        const cached = await env.CEOSVG_CACHE_KV.get(cleanPath);
-        if (cached !== null) {
-          return new Response(cached, { status: 200, headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "X-Cache": "HIT-KV", "X-Cache-TTL": String(ttl) } });
-        }
-      }
-      // v10.43 Zero-Firebase-Read: Populate KV Cache Miss directly from Cloudflare D1 (0 Firebase downloads)
+      // v10.49 Pure D1 Direct Read (zero KV operations, always fresh, 0 Firebase downloads)
       const isShallow = url.search.includes("shallow=true");
       const d1Hit = await readD1NodeOrCollection(cleanPath, isShallow);
       const text = d1Hit ? d1Hit.text : "null";
-      if (d1Hit && env && env.CEOSVG_CACHE_KV && !isShallow && text && text !== "null") {
-        ctx.waitUntil(env.CEOSVG_CACHE_KV.put(cleanPath, text, { expirationTtl: 60 }).catch(() => {}));
-      }
-      return new Response(text, { status: 200, headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "X-Cache": d1Hit ? "MISS-D1" : "D1-EMPTY", "X-Cache-TTL": String(ttl) } });
+      return new Response(text, { status: 200, headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "X-Cache": d1Hit ? "D1-DIRECT" : "D1-EMPTY" } });
     }
 
     return jsonResp({ ok: false, error: "Not Found" }, 404);
