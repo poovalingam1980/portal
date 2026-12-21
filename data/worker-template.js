@@ -1,4 +1,4 @@
-// Cloudflare Worker: ceosvg-fb-cache (v10.47 — Dynamic *.ceosvg.in CORS + Daily D1 Cron Backup + Server-Side Immutable Audit Log + SSO + D1 Primary)
+// Cloudflare Worker: ceosvg-fb-cache (v10.48 — Zero-Waste KV Delete Fix via Free expirationTtl + Dynamic *.ceosvg.in CORS + Daily D1 Cron Backup + Audit Log)
 // Bindings required: CEOSVG_CACHE_KV (KV Namespace), CEOSVG_D1 (D1 Database: ceosvg-portal-db)
 // Optional Secret for Auth Enforcement: SESSION_SECRET (Settings -> Variables & Secrets -> Add Secret)
 const FIREBASE_BASE = "https://ceosvg-school-portal-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -190,8 +190,12 @@ async function recordCtFailedAttempt(env, rlKey) {
 }
 
 async function clearCtFailedAttempts(env, rlKey) {
+  // v10.48: Only call KV.delete() if a rate-limit key actually exists (avoids billable KV Deletes on normal logins)
   if (env && env.CEOSVG_CACHE_KV) {
-    try { await env.CEOSVG_CACHE_KV.delete(rlKey); } catch (e) {}
+    try {
+      const existing = await env.CEOSVG_CACHE_KV.get(rlKey);
+      if (existing !== null) await env.CEOSVG_CACHE_KV.delete(rlKey);
+    } catch (e) {}
   }
   _ctRateLimitMem.delete(rlKey);
 }
@@ -389,7 +393,7 @@ async function handleFetchV1047(request, env, ctx, url, pathname, corsInfo) {
     // 1) Health check
     if (pathname === "" || pathname === "__health") {
       return jsonResp({
-        ok: true, service: "ceosvg-fb-cache", version: "v10.47", corsMode: "dynamic-*.ceosvg.in", cronBackupEnabled: true, serverAuditLog: true,
+        ok: true, service: "ceosvg-fb-cache", version: "v10.48", corsMode: "dynamic-*.ceosvg.in", cronBackupEnabled: true, serverAuditLog: true, kvDeleteMode: "ttl-expiry-free",
         kvBound: Boolean(env && env.CEOSVG_CACHE_KV),
         d1Bound: Boolean(env && env.CEOSVG_D1),
         authEnforced,
@@ -823,16 +827,12 @@ async function handleFetchV1047(request, env, ctx, url, pathname, corsInfo) {
       return jsonResp({ ok: true, verified: true, authEnforced, exp, token, session: safeSession }, 200, { "Cache-Control": "no-store" });
     }
 
-    // 3) Targeted KV invalidation
+    // 3) Targeted KV invalidation (v10.48: Zero KV.delete() — relies on free 60s expirationTtl to eliminate overage billing)
     if (pathname === "__invalidate" && request.method === "POST") {
       let body = {};
       try { body = await request.json(); } catch (e) {}
       const cleanPath = String(body.path || "").replace(/^\/+/, "").replace(/\.json$/i, "");
-      const keys = getParentCacheKeys(cleanPath);
-      if (env && env.CEOSVG_CACHE_KV && cleanPath) {
-        await Promise.all(keys.map(k => env.CEOSVG_CACHE_KV.delete(k).catch(() => {})));
-      }
-      return jsonResp({ ok: true, invalidated: keys });
+      return jsonResp({ ok: true, mode: "ttl-expiry-free", path: cleanPath, invalidated: [] });
     }
 
     // 4) Full KV cache purge (Auth-protected when SESSION_SECRET set)
@@ -1147,18 +1147,8 @@ async function handleFetchV1047(request, env, ctx, url, pathname, corsInfo) {
             else { await env.CEOSVG_D1.prepare(sql).bind(sr.k, sr.v, now).run(); written++; }
           } catch (sre) {}
         }
-        // v10.43: Auto-invalidate Cloudflare KV Cache for all written keys and their parent paths (e.g. school_summary_index)
-        if (written > 0 && env && env.CEOSVG_CACHE_KV) {
-          const kvDelSet = new Set();
-          for (const it of items) {
-            if (!it || !it.k) continue;
-            const ck = String(it.k).replace(/^\/+/, "").replace(/\.json$/i, "");
-            for (const pk of getParentCacheKeys(ck)) kvDelSet.add(pk);
-          }
-          if (kvDelSet.size > 0) {
-            ctx.waitUntil(Promise.allSettled(Array.from(kvDelSet).map(k => env.CEOSVG_CACHE_KV.delete(k).catch(() => {}))));
-          }
-        }
+        // v10.48: Removed mass KV.delete() fan-out on D1 upserts (caused >1M/month billable KV Deletes even for non-existent keys).
+        // D1 primary reads are immediately fresh; legacy KV cache entries expire automatically & free via 60s expirationTtl.
         // v10.43: Non-blocking silent Firebase Write Backup (?print=silent => 204 No Content, 0 bytes download)
         if (written > 0 && body.fbBackup !== false && items.length <= 20) {
           const fbAuth = (env && env.FIREBASE_AUTH_SECRET) ? "&auth=" + encodeURIComponent(String(env.FIREBASE_AUTH_SECRET).trim()) : "";
@@ -1755,7 +1745,7 @@ async function handleFetchV1047(request, env, ctx, url, pathname, corsInfo) {
       const d1Hit = await readD1NodeOrCollection(cleanPath, isShallow);
       const text = d1Hit ? d1Hit.text : "null";
       if (d1Hit && env && env.CEOSVG_CACHE_KV && !isShallow && text && text !== "null") {
-        ctx.waitUntil(env.CEOSVG_CACHE_KV.put(cleanPath, text, { expirationTtl: Math.max(60, ttl) }).catch(() => {}));
+        ctx.waitUntil(env.CEOSVG_CACHE_KV.put(cleanPath, text, { expirationTtl: 60 }).catch(() => {}));
       }
       return new Response(text, { status: 200, headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "X-Cache": d1Hit ? "MISS-D1" : "D1-EMPTY", "X-Cache-TTL": String(ttl) } });
     }
