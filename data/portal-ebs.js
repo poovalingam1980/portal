@@ -1,5 +1,5 @@
 // ============================================================================
-// portal.ceosvg.in — data/portal-ebs.js (v11.86 — Safe Per-School EBS Raw Save & Fresh Merge)
+// portal.ceosvg.in — data/portal-ebs.js (v11.87 — School Multi-Select Filter & 1-Click F1-F4 All Excel Export)
 // Phase 1 Modular Split (3/3): EBS 2026-27 (F1-F4), SSLC/HSC 2027 Camp Teachers
 //   Reports, Full-Screen Raw Data Editor, RA Audit Monitor, Seniority List &
 //   12th PG Exclude Manager
@@ -13497,6 +13497,7 @@ if (typeof window !== "undefined") {
           <button type="button" id="ebsRawClearFltBtnV1179" class="btn btn-sm" onclick="window.clearAllEbsRawHeaderFiltersV1179()" style="display:none; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; font-size:0.72rem; font-weight:900; padding:3px 8px;">🧹 வடிப்பான் அழி</button>
           <button type="button" id="ebsRawResetFormBtnV1178" class="btn btn-sm" onclick="window.resetCurrentEbsRawFormDirtyV1178()" style="display:none; background:#fee2e2; color:#991b1b; border:1px solid #f87171; font-size:0.72rem; font-weight:900; padding:3px 8px;">↩️ ரத்து</button>
           <button type="button" id="ebsRawExportBtnV1178" class="btn btn-primary btn-sm" onclick="window.exportAdminEbsF3RawExcelV1171()" style="background:#0284c7; border-color:#38bdf8; font-size:0.72rem; font-weight:900; padding:3px 9px;">📥 Excel</button>
+          ${!isMarksMode ? `<button type="button" id="ebsRawExportAll4BtnV1187" class="btn btn-primary btn-sm" onclick="window.exportAllEbsForms1To4ExcelV1187()" style="background:#0f766e; border-color:#14b8a6; font-size:0.72rem; font-weight:900; padding:3px 9px;" title="படிவம் 1, 2, 3 &amp; 4 அனைத்தையும் ஒரே Excel கோப்பில் (4 Sheets) பதிவிறக்கம் செய்">📦 F1–F4 அனைத்தும்</button>` : ""}
           <label id="ebsRawImportLblV1179" class="btn btn-primary btn-sm" style="display:${isMarksMode ? "none" : "inline-flex"}; background:#7c3aed; border-color:#a78bfa; font-size:0.72rem; font-weight:900; padding:3px 9px; margin:0; cursor:pointer;">
             📤 பதிவேற்று
             <input type="file" id="ebsF3RawImportInpV1171" accept=".xlsx,.xls" style="display:none;" onchange="window.importAdminEbsF3RawExcelV1171(this)">
@@ -13597,7 +13598,7 @@ if (typeof window !== "undefined") {
     const NAME_W = 165;
 
     const allFormRowsForDrop = (window._ebsRawRowsByFormV1178 && window._ebsRawRowsByFormV1178[fk]) || [];
-    const DROPDOWN_FORCE_COLS = new Set(["block", "mgmt1", "prefix", "gender", "desig", "qualification", "subject", "resDistrict", "prefCamp", "nature", "typeOfContract", "modeFirstApp", "firstJoinPost", "modePresPost", "sub6", "med6", "sub7", "med7", "sub8", "med8", "sub9", "med9", "sub10", "med10", "sub11", "med11", "sub12", "med12", "pracSslc1", "pracHsc1", "pracHsc2", "dutySslcWork", "dutyHseWork", "dutyCampWork", "exemptionGround", "section", "medium", "groupCode", "resultType"]);
+    const DROPDOWN_FORCE_COLS = new Set(["schoolName", "block", "mgmt1", "prefix", "gender", "desig", "qualification", "subject", "resDistrict", "prefCamp", "nature", "typeOfContract", "modeFirstApp", "firstJoinPost", "modePresPost", "sub6", "med6", "sub7", "med7", "sub8", "med8", "sub9", "med9", "sub10", "med10", "sub11", "med11", "sub12", "med12", "pracSslc1", "pracHsc1", "pracHsc2", "dutySslcWork", "dutyHseWork", "dutyCampWork", "exemptionGround", "section", "medium", "groupCode", "resultType"]);
 
     if (thead && (rebuildHeader !== false || !thead.innerHTML.trim())) {
       const hdrFltCtrl = (colKey, ph, isNum) => {
@@ -13826,6 +13827,79 @@ if (typeof window !== "undefined") {
     const fname = meta.isMarksForm ? `${fk}_${window._ebsRawMarksTermV1179 || "EXAM"}_MARKS.xlsx` : meta.xlsName;
     XLSX.writeFile(wb, fname);
     if (typeof showToast === "function") showToast(`✅ ${fk}: ${out.length} வரிசைகள் Excel (.xlsx) பதிவிறக்கப்பட்டன!`, "#15803d");
+  };
+
+  // v11.87: 1-Click Export All Forms (F1, F2, F3, F4) into a single 4-sheet Excel workbook
+  // Respects active school-level filters (uNo, schoolName, block, mgmt1) if applied!
+  window.exportAllEbsForms1To4ExcelV1187 = function() {
+    if (typeof XLSX === "undefined") {
+      if (typeof showToast === "function") showToast("⚠️ Excel நூலகம் (XLSX) இன்னும் ஏற்றப்படவில்லை.", "#d97706");
+      return;
+    }
+    const formKeys = ["F1", "F2", "F3", "F4"];
+    const flts = window._ebsRawColFiltersV1179 || {};
+    const sharedFilterCols = ["uNo", "schoolName", "block", "mgmt1"].filter(k => isHeaderFilterActiveV1183(flts[k]));
+    const wb = XLSX.utils.book_new();
+    const summaryParts = [];
+    let totalRows = 0;
+
+    formKeys.forEach(fk => {
+      const meta = EBS_RAW_FORM_META_V1178[fk];
+      if (!meta) return;
+      const allRows = (window._ebsRawRowsByFormV1178 && window._ebsRawRowsByFormV1178[fk]) || [];
+      const dirty = (window._ebsRawDirtyByFormV1178 && window._ebsRawDirtyByFormV1178[fk]) || {};
+      const rows = sharedFilterCols.length ? allRows.filter(r => {
+        const dRec = dirty[r.rowKey];
+        for (let i = 0; i < sharedFilterCols.length; i++) {
+          const ck = sharedFilterCols[i];
+          const v = (dRec && Object.prototype.hasOwnProperty.call(dRec.changes, ck)) ? dRec.changes[ck] : r[ck];
+          if (!matchesHeaderFilterValV1179(v, flts[ck])) return false;
+        }
+        return true;
+      }) : allRows;
+
+      const out = rows.map(r => {
+        const dRec = dirty[r.rowKey];
+        const getVal = (k) => (dRec && Object.prototype.hasOwnProperty.call(dRec.changes, k)) ? dRec.changes[k] : r[k];
+        let obj;
+        if (meta.isStaffForm) {
+          obj = { "U.No": r.uNo, "School_Name": r.schoolName, "Name": getVal("name"), "EMIS_ID": r.staffId, "Block": r.block };
+        } else {
+          obj = { "U.No": r.uNo, "School_Name": r.schoolName, "UDISE_No": r.staffId, "Block": r.block };
+        }
+        meta.fields.forEach(f => {
+          if (meta.isStaffForm && f.isPinnedName) return;
+          obj[f.xlsCol] = getVal(f.key);
+        });
+        return obj;
+      });
+
+      let ws;
+      if (out.length) {
+        ws = XLSX.utils.json_to_sheet(out);
+      } else {
+        const hdrs = meta.isStaffForm
+          ? ["U.No", "School_Name", "Name", "EMIS_ID", "Block"]
+          : ["U.No", "School_Name", "UDISE_No", "Block"];
+        meta.fields.forEach(f => {
+          if (meta.isStaffForm && f.isPinnedName) return;
+          hdrs.push(f.xlsCol);
+        });
+        ws = XLSX.utils.aoa_to_sheet([hdrs]);
+      }
+      XLSX.utils.book_append_sheet(wb, ws, meta.sheetName);
+      summaryParts.push(`${fk}:${out.length}`);
+      totalRows += out.length;
+    });
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const fname = sharedFilterCols.length
+      ? `EBS_FORMS_1_TO_4_FILTERED_${todayStr}.xlsx`
+      : `EBS_FORMS_1_TO_4_ALL_${todayStr}.xlsx`;
+    XLSX.writeFile(wb, fname);
+    if (typeof showToast === "function") {
+      showToast(`✅ படிவம் 1–4 (${summaryParts.join(", ")} | மொத்தம் ${totalRows}) பதிவிறக்கப்பட்டது!`, "#0f766e");
+    }
   };
 
   window.importAdminEbsF3RawExcelV1171 = function(inputEl) {
@@ -14708,7 +14782,7 @@ if (typeof window !== "undefined") {
     };
 
     const rect = anchorEl.getBoundingClientRect();
-    const popW = Math.max(240, Math.min(340, rect.width + 80));
+    const popW = cfg.width ? Math.min(cfg.width, window.innerWidth - 20) : Math.max(240, Math.min(340, rect.width + 80));
     let left = rect.left;
     if (left + popW > window.innerWidth - 10) left = Math.max(8, window.innerWidth - popW - 10);
     let top = rect.bottom + 4;
@@ -14799,9 +14873,24 @@ if (typeof window !== "undefined") {
   // Triggered by EBS Raw Data Header-Row Dropdown button (Multi-Select!)
   window.openEbsRawColMultiPopV1183 = function(btnEl, colKey) {
     const fk = window._ebsRawActiveFormV1178 || "F3";
-    const rows = (window._ebsRawRowsByFormV1178 && window._ebsRawRowsByFormV1178[fk]) || [];
+    const allRows = (window._ebsRawRowsByFormV1178 && window._ebsRawRowsByFormV1178[fk]) || [];
     const dirty = (window._ebsRawDirtyByFormV1178 && window._ebsRawDirtyByFormV1178[fk]) || {};
+    const flts = window._ebsRawColFiltersV1179 || {};
+    const cur = Array.isArray(flts[colKey]) ? flts[colKey] : (flts[colKey] ? [String(flts[colKey])] : []);
+    const isSchoolCol = colKey === "schoolName";
+    const otherFltKeys = isSchoolCol ? Object.keys(flts).filter(k => k !== colKey && isHeaderFilterActiveV1183(flts[k])) : [];
+    const rows = otherFltKeys.length ? allRows.filter(r => {
+      const dRec = dirty[r.rowKey];
+      for (let i = 0; i < otherFltKeys.length; i++) {
+        const ck = otherFltKeys[i];
+        const v = (dRec && Object.prototype.hasOwnProperty.call(dRec.changes, ck)) ? dRec.changes[ck] : r[ck];
+        if (!matchesHeaderFilterValV1179(v, flts[ck])) return false;
+      }
+      return true;
+    }) : allRows;
+
     const valCounts = {};
+    const schoolUnoMap = {};
     let blankCnt = 0;
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
@@ -14809,19 +14898,40 @@ if (typeof window !== "undefined") {
       const rawV = (dRec && Object.prototype.hasOwnProperty.call(dRec.changes, colKey)) ? dRec.changes[colKey] : r[colKey];
       const v = String(rawV == null ? "" : rawV).trim();
       if (!v) blankCnt++;
-      else valCounts[v] = (valCounts[v] || 0) + 1;
+      else {
+        valCounts[v] = (valCounts[v] || 0) + 1;
+        if (isSchoolCol && r.uNo && !schoolUnoMap[v]) schoolUnoMap[v] = String(r.uNo).trim();
+      }
+    }
+    // Always keep any currently-selected school values visible so user can uncheck them
+    if (isSchoolCol && cur.length) {
+      cur.forEach(sv => {
+        if (sv.startsWith("__EQ__")) {
+          const rawName = sv.slice(6);
+          if (rawName && !Object.prototype.hasOwnProperty.call(valCounts, rawName)) {
+            valCounts[rawName] = 0;
+          }
+        }
+      });
     }
     const items = [];
     if (blankCnt) items.push({ value: "__BLANK__", label: "(காலி / Blank)", count: blankCnt });
     if (rows.length - blankCnt > 0) items.push({ value: "__NONBLANK__", label: "(நிரப்பப்பட்டது)", count: rows.length - blankCnt });
-    Object.keys(valCounts).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })).forEach(v => {
-      items.push({ value: "__EQ__" + v, label: v, count: valCounts[v] });
+    Object.keys(valCounts).sort((a, b) => {
+      if (isSchoolCol) {
+        const uA = parseInt(schoolUnoMap[a] || "999999", 10);
+        const uB = parseInt(schoolUnoMap[b] || "999999", 10);
+        if (uA !== uB) return uA - uB;
+      }
+      return a.localeCompare(b, "en", { sensitivity: "base" });
+    }).forEach(v => {
+      const lbl = (isSchoolCol && schoolUnoMap[v]) ? `[${schoolUnoMap[v]}] ${v}` : v;
+      items.push({ value: "__EQ__" + v, label: lbl, count: valCounts[v] });
     });
 
-    const flts = window._ebsRawColFiltersV1179 || {};
-    const cur = Array.isArray(flts[colKey]) ? flts[colKey] : (flts[colKey] ? [String(flts[colKey])] : []);
     window.openCeoMultiSelectPopV1183(btnEl, {
-      title: `வடிகட்டி: ${colKey} (Multi-Select)`,
+      title: isSchoolCol ? "பள்ளி (School) — Multi-Select" : `வடிகட்டி: ${colKey} (Multi-Select)`,
+      width: isSchoolCol ? 390 : undefined,
       items,
       selected: cur,
       onChange: function(newArr) {
