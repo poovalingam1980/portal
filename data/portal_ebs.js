@@ -1,5 +1,5 @@
 // ============================================================================
-// portal.ceosvg.in — data/portal-ebs.js (v11.89 — Exam Duty Module Removed & HSS Group Templates D1-Only)
+// portal.ceosvg.in — data/portal-ebs.js (v11.94 — Fixed tr is not defined in EBS Raw Grid Re-render after D1 Save)
 // Phase 1 Modular Split (3/3): EBS 2026-27 (F1-F4), SSLC/HSC 2027 Camp Teachers
 //   Reports, Full-Screen Raw Data Editor, RA Audit Monitor, Seniority List &
 //   12th PG Exclude Manager
@@ -11376,6 +11376,92 @@ if (typeof window !== "undefined") {
   });
 
   // Note: "name" (English) is pinned right after School Name for F3 & F4, so scrollable fields omit duplicate "name"
+  // v11.93: EBS Designation Code & Subject Code (Main / 10th / 12th) resolvers from EBS_DROPDOWN_DATA
+  function resolveEbsDesigCodeStrV1193(desigVal, isHssSchool) {
+    const raw = String(desigVal || "").trim();
+    if (!raw) return "";
+    const parenM = raw.match(/\((\d{1,3})\)\s*$/);
+    if (parenM) return parenM[1];
+    const prefM = raw.match(/^(\d{1,3})\s*[-–:]/);
+    if (prefM) return prefM[1];
+    const ddList = (typeof EBS_DROPDOWN_DATA === "object" && EBS_DROPDOWN_DATA && Array.isArray(EBS_DROPDOWN_DATA.designations))
+      ? EBS_DROPDOWN_DATA.designations : [];
+    const norm = raw.toUpperCase().replace(/^\d+\s*[-–:]\s*/, "").replace(/\s*\(\d+\)\s*$/, "").trim();
+    for (let i = 0; i < ddList.length; i++) {
+      const it = ddList[i];
+      if (it && String(it.name || "").toUpperCase().trim() === norm && it.code != null && String(it.code).trim() !== "") {
+        return String(it.code).trim();
+      }
+    }
+    if (typeof getEbsDesignationCodeNum === "function") {
+      const n = getEbsDesignationCodeNum(raw, isHssSchool);
+      if (typeof n === "number" && !isNaN(n) && n !== 99) return String(n);
+    }
+    return "";
+  }
+
+  function resolveEbsSingleSubCodeV1193(token, mode) {
+    const raw = String(token || "").trim();
+    if (!raw) return "";
+    const prefM = raw.match(/^(\d{1,3})\s*[-–:]/);
+    if (prefM) return prefM[1];
+    const parenM = raw.match(/\((\d{1,3})\)\s*$/);
+    if (parenM) return parenM[1];
+    const norm = raw.toUpperCase().replace(/\s+/g, " ").trim();
+    const dd = (typeof EBS_DROPDOWN_DATA === "object" && EBS_DROPDOWN_DATA) ? EBS_DROPDOWN_DATA : {};
+    const desigSubs = Array.isArray(dd.designationSubjects) ? dd.designationSubjects : [];
+    const teachSubs = Array.isArray(dd.teachingSubjects) ? dd.teachingSubjects : [];
+
+    const matchList = (arr, filterFn) => {
+      for (let i = 0; i < arr.length; i++) {
+        const it = arr[i];
+        if (!it || it.code == null || String(it.code).trim() === "") continue;
+        if (filterFn && !filterFn(it)) continue;
+        const nm = String(it.name || "").toUpperCase().replace(/\s+/g, " ").trim();
+        if (nm === norm) return String(it.code).trim();
+      }
+      return "";
+    };
+
+    let found = "";
+    if (mode === "MAIN") {
+      found = matchList(desigSubs) || matchList(teachSubs);
+    } else if (mode === "10") {
+      found = matchList(teachSubs, it => {
+        const cr = (typeof normalizeClientTeachingClassRange === "function") ? normalizeClientTeachingClassRange(it.classRange) : String(it.classRange || "");
+        return !cr || cr === "6-10" || cr === "6-12" || cr.startsWith("6");
+      }) || matchList(teachSubs) || matchList(desigSubs);
+    } else if (mode === "12") {
+      found = matchList(teachSubs, it => {
+        const cr = (typeof normalizeClientTeachingClassRange === "function") ? normalizeClientTeachingClassRange(it.classRange) : String(it.classRange || "");
+        return !cr || cr === "11-12" || cr === "6-12" || cr.includes("12");
+      }) || matchList(teachSubs) || matchList(desigSubs);
+      if (!found && typeof resolveHsc2027ColKeyV1168 === "function" && typeof getDgeCodeForColKeyV1169 === "function") {
+        const ck = resolveHsc2027ColKeyV1168(raw, "", "", typeof loadHsc12SubjectCodeMapV1169 === "function" ? loadHsc12SubjectCodeMapV1169() : {});
+        if (ck) found = getDgeCodeForColKeyV1169(ck) || "";
+      }
+      if (!found && typeof HSS_12TH_SUBJECT_CODE_MAP_V1191 === "object" && HSS_12TH_SUBJECT_CODE_MAP_V1191[norm]) {
+        found = HSS_12TH_SUBJECT_CODE_MAP_V1191[norm];
+      }
+    }
+    return found;
+  }
+
+  function resolveEbsSubjectCodeStrV1193(rawSubVal, mode) {
+    const raw = String(rawSubVal || "").trim();
+    if (!raw || raw === "-" || /^none$/i.test(raw)) return "";
+    // Try whole string first (handles names containing '/' like 'BOTANY / ZOOLOGY' if in dropdown)
+    const direct = resolveEbsSingleSubCodeV1193(raw, mode);
+    if (direct) return direct;
+    const parts = raw.split(/[,;|\/]+/).map(s => s.trim()).filter(Boolean);
+    const codes = [];
+    parts.forEach(p => {
+      const c = resolveEbsSingleSubCodeV1193(p, mode);
+      if (c && !codes.includes(c)) codes.push(c);
+    });
+    return codes.join(", ");
+  }
+
   const EBS_F3_RAW_FIELDS_V1171 = [
     { key: "prefix", grp: "BASIC", label: "முன்னொட்டு", width: 82, xlsCol: "Prefix", type: "select", opts: ["திரு.", "திருமதி.", "செல்வி.", "முனைவர்."] },
     { key: "name", grp: "BASIC", label: "ஆசிரியர் பெயர் (English)", width: 165, xlsCol: "Name", isPinnedName: true },
@@ -11385,8 +11471,10 @@ if (typeof window !== "undefined") {
     { key: "dob", grp: "BASIC", label: "பிறந்த தேதி", width: 100, xlsCol: "DOB" },
     { key: "age", grp: "BASIC", label: "வயது", width: 58, xlsCol: "Age" },
     { key: "dor", grp: "BASIC", label: "ஓய்வு தேதி", width: 100, xlsCol: "DOR" },
+    { key: "desigCode", grp: "BASIC", label: "பதவிக் குறியீடு", width: 82, xlsCol: "Desig_Code", computedCode: true },
     { key: "desig", grp: "BASIC", label: "பதவி (Designation)", width: 148, xlsCol: "Designation" },
     { key: "qualification", grp: "BASIC", label: "கல்வித் தகுதி", width: 125, xlsCol: "Qualification" },
+    { key: "mainSubCode", grp: "BASIC", label: "பாடக் குறியீடு", width: 84, xlsCol: "Main_Sub_Code", computedCode: true },
     { key: "subject", grp: "BASIC", label: "முதன்மைப் பாடம்", width: 125, xlsCol: "Main_Subject" },
     { key: "mobile", grp: "BASIC", label: "அலைபேசி", width: 102, xlsCol: "Mobile" },
     { key: "altMobile", grp: "BASIC", label: "மாற்று அலைபேசி", width: 102, xlsCol: "Alt_Mobile" },
@@ -11411,10 +11499,12 @@ if (typeof window !== "undefined") {
     { key: "med8", grp: "CLASSES", label: "8th ஊடகம்", width: 74, xlsCol: "Class8_Medium", type: "select", opts: ["", "TM", "EM", "Both"] },
     { key: "sub9", grp: "CLASSES", label: "9th பாடம்", width: 105, xlsCol: "Class9_Subject" },
     { key: "med9", grp: "CLASSES", label: "9th ஊடகம்", width: 74, xlsCol: "Class9_Medium", type: "select", opts: ["", "TM", "EM", "Both"] },
+    { key: "sub10Code", grp: "CLASSES", label: "10th பாடக் குறியீடு", width: 86, xlsCol: "Class10_Sub_Code", computedCode: true },
     { key: "sub10", grp: "CLASSES", label: "10th பாடம்", width: 115, xlsCol: "Class10_Subject" },
     { key: "med10", grp: "CLASSES", label: "10th ஊடகம்", width: 74, xlsCol: "Class10_Medium", type: "select", opts: ["", "TM", "EM", "Both"] },
     { key: "sub11", grp: "CLASSES", label: "11th பாடம்", width: 115, xlsCol: "Class11_Subject" },
     { key: "med11", grp: "CLASSES", label: "11th ஊடகம்", width: 74, xlsCol: "Class11_Medium", type: "select", opts: ["", "TM", "EM", "Both"] },
+    { key: "sub12Code", grp: "CLASSES", label: "12th பாடக் குறியீடு", width: 88, xlsCol: "Class12_Sub_Code", computedCode: true },
     { key: "sub12", grp: "CLASSES", label: "12th பாடம்", width: 140, xlsCol: "Class12_Subject" },
     { key: "med12", grp: "CLASSES", label: "12th ஊடகம்", width: 74, xlsCol: "Class12_Medium", type: "select", opts: ["", "TM", "EM", "Both"] },
     { key: "pracSslc1", grp: "DUTY", label: "SSLC செய்முறை", width: 112, xlsCol: "Prac_SSLC" },
@@ -11433,7 +11523,7 @@ if (typeof window !== "undefined") {
   ];
 
   const EBS_F4_RAW_FIELDS_V1178 = EBS_F3_RAW_FIELDS_V1171.filter(f =>
-    f.grp !== "CLASSES" && f.key !== "subject" && f.key !== "pracSslc1" && f.key !== "pracHsc1" && f.key !== "pracHsc2"
+    f.grp !== "CLASSES" && f.key !== "subject" && f.key !== "mainSubCode" && f.key !== "pracSslc1" && f.key !== "pracHsc1" && f.key !== "pracHsc2"
   );
 
   const EBS_M10_RAW_FIELDS_V1179 = [
@@ -11514,10 +11604,10 @@ if (typeof window !== "undefined") {
       xlsName: "EBS_FORM3_ALL_53_FIELDS_EDITABLE.xlsx",
       sheetName: "EBS_Form3_RawData",
       groups: [
-        { key: "ALL", label: "📋 அனைத்தும் (53)" },
-        { key: "BASIC", label: "👤 அடிப்படை & வசிப்பிடம் (17)" },
+        { key: "ALL", label: "📋 அனைத்தும் (57)" },
+        { key: "BASIC", label: "👤 அடிப்படை & வசிப்பிடம் (19)" },
         { key: "SERVICE", label: "📅 நியமனம் & பணி (9)" },
-        { key: "CLASSES", label: "📚 வகுப்புகள் 6–12 (14)" },
+        { key: "CLASSES", label: "📚 வகுப்புகள் 6–12 (16)" },
         { key: "DUTY", label: "🎯 செய்முறை, தேர்வுப் பணி & விலக்கு (13)" }
       ]
     },
@@ -11531,8 +11621,8 @@ if (typeof window !== "undefined") {
       xlsName: "EBS_FORM4_NONTEACHING_EDITABLE.xlsx",
       sheetName: "EBS_Form4_RawData",
       groups: [
-        { key: "ALL", label: "📋 அனைத்தும் (35)" },
-        { key: "BASIC", label: "👤 அடிப்படை & வசிப்பிடம் (16)" },
+        { key: "ALL", label: "📋 அனைத்தும் (36)" },
+        { key: "BASIC", label: "👤 அடிப்படை & வசிப்பிடம் (17)" },
         { key: "SERVICE", label: "📅 நியமனம் & பணி (9)" },
         { key: "DUTY", label: "🎯 தேர்வுப் பணி & விலக்கு (10)" }
       ]
@@ -11729,8 +11819,10 @@ if (typeof window !== "undefined") {
           dob: String(st.dob || "").trim(),
           age: String(st.age || "").trim(),
           dor: String(st.dor || "").trim(),
+          desigCode: resolveEbsDesigCodeStrV1193(st.desig, isHss),
           desig: String(st.desig || "").trim(),
           qualification: String(st.qualification || "").trim(),
+          mainSubCode: resolveEbsSubjectCodeStrV1193(st.subject, "MAIN"),
           subject: String(st.subject || "").trim(),
           mobile: String(st.mobile || "").trim(),
           altMobile: String(st.altMobile || "").trim(),
@@ -11751,8 +11843,10 @@ if (typeof window !== "undefined") {
           sub7: String(c("7").sub || "").trim(), med7: String(c("7").med || "").trim(),
           sub8: String(c("8").sub || "").trim(), med8: String(c("8").med || "").trim(),
           sub9: String(c("9").sub || "").trim(), med9: String(c("9").med || "").trim(),
+          sub10Code: resolveEbsSubjectCodeStrV1193(c("10").sub, "10"),
           sub10: String(c("10").sub || "").trim(), med10: String(c("10").med || "").trim(),
           sub11: String(c("11").sub || "").trim(), med11: String(c("11").med || "").trim(),
+          sub12Code: resolveEbsSubjectCodeStrV1193(c("12").sub, "12"),
           sub12: String(c("12").sub || "").trim(), med12: String(c("12").med || "").trim(),
           pracSslc1: String(st.pracSslc1 || "").trim(),
           pracHsc1: String(st.pracHsc1 || "").trim(),
@@ -12277,7 +12371,15 @@ if (typeof window !== "undefined") {
       }
 
       const cells = visFields.map((f, cIdx) => {
-        const curVal = (dRec && Object.prototype.hasOwnProperty.call(dRec.changes, f.key)) ? dRec.changes[f.key] : r[f.key];
+        let curVal = (dRec && Object.prototype.hasOwnProperty.call(dRec.changes, f.key)) ? dRec.changes[f.key] : r[f.key];
+        if (f.computedCode) {
+          const isHssRow = /HSS|HR\s*SEC|HIGHER/i.test(r.level || "");
+          if (f.key === "desigCode") curVal = resolveEbsDesigCodeStrV1193((dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "desig")) ? dRec.changes.desig : r.desig, isHssRow);
+          else if (f.key === "mainSubCode") curVal = resolveEbsSubjectCodeStrV1193((dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "subject")) ? dRec.changes.subject : r.subject, "MAIN");
+          else if (f.key === "sub10Code") curVal = resolveEbsSubjectCodeStrV1193((dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "sub10")) ? dRec.changes.sub10 : r.sub10, "10");
+          else if (f.key === "sub12Code") curVal = resolveEbsSubjectCodeStrV1193((dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "sub12")) ? dRec.changes.sub12 : r.sub12, "12");
+          return `<td data-code-rk="${esc(r.rowKey)}" data-code-fk="${f.key}" style="border:1px solid #cbd5e1; padding:3px 5px; text-align:center; font-family:monospace; font-weight:900; color:#0369a1; background:#f0f9ff; white-space:nowrap;">${esc(curVal || "-")}</td>`;
+        }
         if (meta.readOnly) {
           const isPass = f.key === "resultType" && curVal === "PASS";
           const isFail = f.key === "resultType" && (curVal === "FAIL" || curVal === "FAIL_1S");
@@ -12354,6 +12456,19 @@ if (typeof window !== "undefined") {
         tr.children[4].style.background = bg;
       }
     }
+    if (tr && (fieldKey === "desig" || fieldKey === "subject" || fieldKey === "sub10" || fieldKey === "sub12")) {
+      const codeMap = { desig: "desigCode", subject: "mainSubCode", sub10: "sub10Code", sub12: "sub12Code" };
+      const targetCodeKey = codeMap[fieldKey];
+      const codeTd = tr.querySelector(`td[data-code-fk="${targetCodeKey}"]`);
+      if (codeTd) {
+        let newCode = "";
+        if (fieldKey === "desig") newCode = resolveEbsDesigCodeStrV1193(val, /HSS|HR\s*SEC|HIGHER/i.test(row.level || ""));
+        else if (fieldKey === "subject") newCode = resolveEbsSubjectCodeStrV1193(val, "MAIN");
+        else if (fieldKey === "sub10") newCode = resolveEbsSubjectCodeStrV1193(val, "10");
+        else if (fieldKey === "sub12") newCode = resolveEbsSubjectCodeStrV1193(val, "12");
+        codeTd.textContent = newCode || "-";
+      }
+    }
     updateEbsRawLiveIndicatorsV1178();
   };
 
@@ -12396,7 +12511,13 @@ if (typeof window !== "undefined") {
     const dirty = (window._ebsRawDirtyByFormV1178 && window._ebsRawDirtyByFormV1178[fk]) || {};
     const out = filtered.map(r => {
       const dRec = dirty[r.rowKey];
-      const getVal = (k) => (dRec && Object.prototype.hasOwnProperty.call(dRec.changes, k)) ? dRec.changes[k] : r[k];
+      const getVal = (k) => {
+          if (k === "desigCode") return resolveEbsDesigCodeStrV1193((dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "desig")) ? dRec.changes.desig : r.desig, /HSS|HR\s*SEC|HIGHER/i.test(r.level || ""));
+          if (k === "mainSubCode") return resolveEbsSubjectCodeStrV1193((dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "subject")) ? dRec.changes.subject : r.subject, "MAIN");
+          if (k === "sub10Code") return resolveEbsSubjectCodeStrV1193((dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "sub10")) ? dRec.changes.sub10 : r.sub10, "10");
+          if (k === "sub12Code") return resolveEbsSubjectCodeStrV1193((dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "sub12")) ? dRec.changes.sub12 : r.sub12, "12");
+          return (dRec && Object.prototype.hasOwnProperty.call(dRec.changes, k)) ? dRec.changes[k] : r[k];
+        };
       let obj;
       if (meta.isMarksForm) {
         obj = { "U.No": r.uNo, "School_Name": r.schoolName, "Student_Name": r.name, "EMIS_Roll": r.staffId };
@@ -12449,7 +12570,13 @@ if (typeof window !== "undefined") {
 
       const out = rows.map(r => {
         const dRec = dirty[r.rowKey];
-        const getVal = (k) => (dRec && Object.prototype.hasOwnProperty.call(dRec.changes, k)) ? dRec.changes[k] : r[k];
+        const getVal = (k) => {
+          if (k === "desigCode") return resolveEbsDesigCodeStrV1193((dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "desig")) ? dRec.changes.desig : r.desig, /HSS|HR\s*SEC|HIGHER/i.test(r.level || ""));
+          if (k === "mainSubCode") return resolveEbsSubjectCodeStrV1193((dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "subject")) ? dRec.changes.subject : r.subject, "MAIN");
+          if (k === "sub10Code") return resolveEbsSubjectCodeStrV1193((dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "sub10")) ? dRec.changes.sub10 : r.sub10, "10");
+          if (k === "sub12Code") return resolveEbsSubjectCodeStrV1193((dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "sub12")) ? dRec.changes.sub12 : r.sub12, "12");
+          return (dRec && Object.prototype.hasOwnProperty.call(dRec.changes, k)) ? dRec.changes[k] : r[k];
+        };
         let obj;
         if (meta.isStaffForm) {
           obj = { "U.No": r.uNo, "School_Name": r.schoolName, "Name": getVal("name"), "EMIS_ID": r.staffId, "Block": r.block };
@@ -12518,6 +12645,7 @@ if (typeof window !== "undefined") {
           if (!orig) return;
           let rowChanged = false;
           meta.fields.forEach(f => {
+            if (f.computedCode) return;
             if (!Object.prototype.hasOwnProperty.call(rec, f.xlsCol)) return;
             const nv = String(rec[f.xlsCol] == null ? "" : rec[f.xlsCol]).trim();
             if (nv !== String(orig[f.key] == null ? "" : orig[f.key])) {
