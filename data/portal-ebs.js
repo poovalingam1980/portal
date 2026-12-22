@@ -11629,14 +11629,14 @@ if (typeof window !== "undefined") {
       ]
     },
     F3B: {
-      title: "படிவம் 3(B) — மெட்ரிக் (3P) 9 & 10 கற்பிக்காத ஆசிரியர்கள்",
+      title: "படிவம் 3(B) — மெட்ரிக் (3P) 9–12 வகுப்புகள் கற்பிக்காத ஆசிரியர்கள்",
       fields: EBS_F3_RAW_FIELDS_V1171,
       isStaffForm: true,
       isMarksForm: false,
       readOnly: false,
       pinnedNameLabel: "ஆசிரியர் பெயர் (English)",
-      xlsName: "EBS_FORM3B_3P_NON_9_10_EDITABLE.xlsx",
-      sheetName: "EBS_Form3B_3P_Non9_10",
+      xlsName: "EBS_FORM3B_3P_NON_9_12_EDITABLE.xlsx",
+      sheetName: "EBS_Form3B_3P_Non9_12",
       groups: [
         { key: "ALL", label: "📋 அனைத்தும் (57)" },
         { key: "BASIC", label: "👤 அடிப்படை & வசிப்பிடம் (19)" },
@@ -11797,7 +11797,7 @@ if (typeof window !== "undefined") {
     const isContract = /contract|temp|pta|consolidat/i.test(nat) || (nat && !/regular/i.test(nat));
 
     if (isGovt && isContract) return "F3A";
-    if (is3P && !isMeaningfulClassSubV1197(rowObj.sub9) && !isMeaningfulClassSubV1197(rowObj.sub10)) return "F3B";
+    if (is3P && !isMeaningfulClassSubV1197(rowObj.sub9) && !isMeaningfulClassSubV1197(rowObj.sub10) && !isMeaningfulClassSubV1197(rowObj.sub11) && !isMeaningfulClassSubV1197(rowObj.sub12)) return "F3B";
     return "F3";
   }
 
@@ -13073,7 +13073,7 @@ if (typeof window !== "undefined") {
       if (fk === "F3A" || fk === "F3B") {
         const subTitle = fk === "F3A"
           ? "📋 F3(A) — அரசுப்பள்ளிகளில் பணியாற்றும் தற்காலிகப் (Contract) பணியாளர்கள் (பணி ஒதுக்கீட்டிலிருந்து தனியாகப் பிரிக்கப்பட்டது)"
-          : "📋 F3(B) — மெட்ரிக் (3P) பள்ளிகளில் 9 &amp; 10 ஆம் வகுப்பு கற்பிக்காத ஆசிரியர்கள் (பணி ஒதுக்கீட்டிலிருந்து தனியாகப் பிரிக்கப்பட்டது)";
+          : "📋 F3(B) — மெட்ரிக் (3P) பள்ளிகளில் 9 முதல் 12 ஆம் வகுப்பு வரை கற்பிக்காத ஆசிரியர்கள் (பணி ஒதுக்கீட்டிலிருந்து தனியாகப் பிரிக்கப்பட்டது)";
         const selCnt = selKeysCur.length;
         subBanner.style.display = "flex";
         subBanner.innerHTML = `
@@ -13245,7 +13245,7 @@ if (typeof window !== "undefined") {
         <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F2" onclick="window.switchEbsRawFormTabV1178('F2')" style="font-size:0.72rem; font-weight:900; padding:3px 9px; border:1px solid rgba(255,255,255,0.3);">F2 (${counts.F2.length})<span class="ebs-dirty-badge"></span></button>
         <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F3" onclick="window.switchEbsRawFormTabV1178('F3')" style="font-size:0.72rem; font-weight:900; padding:3px 9px; border:1px solid rgba(255,255,255,0.3);">F3 (${counts.F3.length})<span class="ebs-dirty-badge"></span></button>
         <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F3A" onclick="window.switchEbsRawFormTabV1178('F3A')" style="font-size:0.72rem; font-weight:900; padding:3px 9px; border:1px solid rgba(255,255,255,0.3);" title="அரசுப்பள்ளி தற்காலிக (Contract) ஆசிரியர்கள் — பணி ஒதுக்கீட்டிலிருந்து விலக்கப்பட்டது">F3(A) (${(counts.F3A || []).length})<span class="ebs-dirty-badge"></span></button>
-        <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F3B" onclick="window.switchEbsRawFormTabV1178('F3B')" style="font-size:0.72rem; font-weight:900; padding:3px 9px; border:1px solid rgba(255,255,255,0.3);" title="மெட்ரிக் (3P) 9 &amp; 10 கற்பிக்காத ஆசிரியர்கள் — பணி ஒதுக்கீட்டிலிருந்து விலக்கப்பட்டது">F3(B) (${(counts.F3B || []).length})<span class="ebs-dirty-badge"></span></button>
+        <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F3B" onclick="window.switchEbsRawFormTabV1178('F3B')" style="font-size:0.72rem; font-weight:900; padding:3px 9px; border:1px solid rgba(255,255,255,0.3);" title="மெட்ரிக் (3P) 9–12 வகுப்புகள் கற்பிக்காத ஆசிரியர்கள் — பணி ஒதுக்கீட்டிலிருந்து விலக்கப்பட்டது">F3(B) (${(counts.F3B || []).length})<span class="ebs-dirty-badge"></span></button>
         <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F4" onclick="window.switchEbsRawFormTabV1178('F4')" style="font-size:0.72rem; font-weight:900; padding:3px 9px; border:1px solid rgba(255,255,255,0.3);">F4 (${counts.F4.length})<span class="ebs-dirty-badge"></span></button>
         <button type="button" id="ebsTabBtnErrV1196" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="ERR" onclick="window.switchEbsRawFormTabV1178('ERR')" style="font-size:0.72rem; font-weight:900; padding:3px 9px; background:#dc2626; color:#fff; border:1px solid #fca5a5;" title="F3 &amp; F4 பிழைகளை மட்டும் தனித்தாவலில் பார்த்துத் திருத்த">🚨 பிழைகள் (0)</button>
         <select id="ebsRawColGrpSelV1179" onchange="window.switchEbsF3RawColGrpV1177(this.value)" style="background:#fffbeb; color:#78350f; border:1px solid #f59e0b; border-radius:6px; font-size:0.73rem; font-weight:900; padding:3px 8px; cursor:pointer; max-width:245px;"></select>
