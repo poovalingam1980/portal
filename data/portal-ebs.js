@@ -7029,7 +7029,7 @@ formatEbsChildCentrePrintValue(st.childCentre1, ""), formatEbsChildCentrePrintVa
 });
 return { f1Row, f2Row, f3Rows, f4Rows };
 }
-async function saveSchoolEbs2026Data(showNotification, optionalUNo, skipBlockingSheetSync) {
+async function saveSchoolEbs2026Data(showNotification, optionalUNo, skipBlockingSheetSync, forceManualSheetSync) {
 const resolvedUNo = String(
 optionalUNo ||
 (activeSchoolSession && activeSchoolSession.uNo) ||
@@ -7145,6 +7145,17 @@ if (typeof pushCloudUpdate === "function") {
 pushCloudUpdate("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore, `School [${uNo}] updated EBS 2026-27 (F1-F4)`, uNo, packet);
 }
 let sheetSyncRes = null;
+// v12.04: Save directly to Cloudflare D1 only — Google Sheet sync runs ONLY when explicitly triggered manually
+if (typeof window !== "undefined" && window.CEOSVG_MANUAL_SHEET_SYNC_ONLY_V1204 !== false && !forceManualSheetSync) {
+  const _tsV1204 = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  if (typeof window.updateEbsGoogleSheetSyncStatusBadge === "function") {
+    window.updateEbsGoogleSheetSyncStatusBadge("ok", `☁️ D1 சேமிப்பு முடிந்தது (${_tsV1204} | U.NO ${uNo}) • Sheet Sync: தேவைப்படும்போது மட்டும்`, uNo);
+  }
+  if (showNotification && _ebsCloudSaveOkV1160 && typeof showToast === "function") {
+    showToast(`✅ பள்ளி [${uNo}] EBS 2026-27 (F1–F4) விவரங்கள் Cloudflare D1-இல் சேமிக்கப்பட்டன!`, "#1d4ed8");
+  }
+  return { ok: _ebsCloudSaveOkV1160, d1Saved: _ebsCloudSaveOkV1160, manualSheetSyncOnlyV1204: true, error: _ebsCloudSaveErrV1160 };
+}
 const _runGoogleSheetSyncV1188 = async () => {
 if (typeof sendToGoogleSheetBackend === "function") {
   if (typeof window.updateEbsGoogleSheetSyncStatusBadge === "function") {
@@ -7152,6 +7163,7 @@ if (typeof sendToGoogleSheetBackend === "function") {
   }
   const _ebsSheetPayloadV1003 = {
     action: "sync_ebs_school_data",
+    manualSheetSync: Boolean(forceManualSheetSync),
     ebsSheetId: ebsSheetId,
     uNo: uNo,
     f4Headers: typeof EBS_F4_XLSX_HEADERS !== "undefined" ? EBS_F4_XLSX_HEADERS : undefined,
@@ -7207,6 +7219,11 @@ if (skipBlockingSheetSync) {
   return { ok: _ebsCloudSaveOkV1160, d1Saved: _ebsCloudSaveOkV1160, sheetSyncBackground: true, error: _ebsCloudSaveErrV1160 };
 }
 return await _runGoogleSheetSyncV1188();
+}
+if (typeof window !== "undefined") {
+  window.manualSyncSingleSchoolEbsToGoogleSheetV1204 = async function(optionalUNo) {
+    return await saveSchoolEbs2026Data(true, optionalUNo, false, true);
+  };
 }
 // v11.89: Legacy Exam Duty Allotment Module removed (planned for new redesign)
 

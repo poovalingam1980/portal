@@ -3992,6 +3992,7 @@ isTeaching: isTeach
 };
 }
 window.CEOSVG_EBS_PRIMARY_MODE_V1202 = true;
+window.CEOSVG_MANUAL_SHEET_SYNC_ONLY_V1204 = true;
 function initSchoolStaffFromEmis(s, extra) {
 if (!s || !extra) return;
 // v12.02 EBS-First Architecture: EBS D1 is Primary Source of Truth; static EMIS is Read-Only Staffs Bank (on-demand import only).
@@ -11481,6 +11482,25 @@ showToast(`✅ School-Master கூகுள் சீட் ஒத்திச�
 }
 }
 async function sendToAppsScript(payload) {
+  // v12.04: Manual-Only Google Sheet Sync — skip background per-edit sheet pushes unless explicitly requested
+  if (typeof window !== "undefined" && window.CEOSVG_MANUAL_SHEET_SYNC_ONLY_V1204 !== false && payload && !payload.manualSheetSync) {
+    const _actV1204 = String(payload.action || "").trim();
+    const _autoSkipActionsV1204 = new Set([
+      "sync_ebs_school_data",
+      "auto_dual_sync",
+      "update_school_profile",
+      "admin_upsert_school",
+      "syncHssGroupMaster",
+      "syncTeachersEmisUpload",
+      "syncGroupWiseStudents",
+      "school_register",
+      "password_reset",
+      "admin_reset_school_password"
+    ]);
+    if (_autoSkipActionsV1204.has(_actV1204)) {
+      return { ok: true, skippedAutoSheetSyncV1204: true, action: _actV1204 };
+    }
+  }
   const targetUrl = (typeof appsScriptUrl === "string" && appsScriptUrl.trim().startsWith("http"))
     ? appsScriptUrl.trim()
     : "https://script.google.com/macros/s/AKfycbzuu9CZez1T8Sam8ofLAJHIF8Jp-jgkgd3ErxuhiD9OtiFrSd-RbInw9393pWaqKPFC/exec";
