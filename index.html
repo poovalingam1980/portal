@@ -8,7 +8,7 @@
 <script>
 // === CEOSVG v11.49: Auto-Detect Newer Live index.html & Bypass Stale Browser Cache ===
 (function(){
-  var CUR_VER = "v12.04";
+  var CUR_VER = "v12.05";
   document.addEventListener("DOMContentLoaded", function() {
     var b = document.getElementById("portalVersionLoginBadge");
     if (b) b.textContent = "பதிப்பு " + CUR_VER;
@@ -997,9 +997,83 @@ document.addEventListener("click", function(ev) {
     color: #1e40af !important;
     border: 1px solid #bfdbfe !important;
   }
+
+  /* v12.05: Permanently hide superseded MOD 02 (EMIS Staff Master) even if JS toggles display */
+  #admModuleCardEmisStaff {
+    display: none !important;
+  }
+
+  /* v12.05: Remove all stale inner stat-pill boxes inside Admin Home module cards */
+  .adm-module-card div[style*="border-radius:10px"],
+  .portal-chooser-card div[style*="border-radius:10px"] {
+    display: none !important;
+  }
+
+  /* v12.05: Clean, compact, balanced Admin Home card grid */
+  .adm-module-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(275px, 1fr)) !important;
+    gap: 14px !important;
+  }
+  .adm-module-card,
+  .portal-chooser-card {
+    padding: 16px 16px 14px !important;
+    border-radius: 10px !important;
+    min-height: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+  }
+  .adm-module-card .adm-module-icon-wrap {
+    width: 34px !important;
+    height: 34px !important;
+    font-size: 1.05rem !important;
+    border-radius: 8px !important;
+    margin-bottom: 6px !important;
+  }
+  .adm-module-card h4,
+  .adm-module-card h3,
+  .portal-chooser-card h4,
+  .portal-chooser-card h3 {
+    font-size: 1.02rem !important;
+    line-height: 1.35 !important;
+    margin: 4px 0 4px 0 !important;
+    color: #0f294a !important;
+  }
+  .adm-module-card p,
+  .portal-chooser-card p {
+    font-size: 0.80rem !important;
+    line-height: 1.45 !important;
+    color: #475569 !important;
+    margin: 0 0 10px 0 !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 3 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+  }
+  .adm-module-card div[style*="font-size:0.92rem"],
+  .adm-module-card div[style*="font-size:0.90rem"] {
+    display: none !important;
+  }
+  .adm-module-card button.btn-primary,
+  .portal-chooser-card button.btn-primary {
+    padding: 8px 12px !important;
+    font-size: 0.86rem !important;
+    font-weight: 800 !important;
+    border-radius: 7px !important;
+    margin-top: auto !important;
+  }
+  /* Floating Class Teacher App banner in clean Blue & White */
+  #ceosvgClassTeacherFloatingBanner,
+  div[style*="position:fixed"][style*="bottom:"] a[href*=".apk"],
+  div[style*="position:fixed"][style*="bottom:"] button {
+    background: #1d4ed8 !important;
+    border-color: #1e40af !important;
+    color: #ffffff !important;
+  }
 }
 </style>
-
 </head>
 <body class="auth-mode">
 <div class="container">
@@ -3097,7 +3171,7 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 <span style="font-size:1.3rem;">📊</span>
 <div>
 <div style="font-size:0.95rem; font-weight:900; color:#0f294a;">சிவகங்கை மாவட்ட ஒருங்கிணைந்த நிகழ்நேரப் புள்ளிவிவரம் (District At-a-Glance)</div>
-<div style="font-size:0.76rem; color:#64748b;">TN EMIS அதிகாரப்பூர்வத் தரவுத் தொகுப்பு • 12 கல்வி ஒன்றியங்கள்</div>
+<div style="font-size:0.76rem; color:#64748b;">Cloudflare D1 முதன்மைத் தரவுத் தொகுப்பு • 12 கல்வி ஒன்றியங்கள்</div>
 </div>
 </div>
 <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
@@ -3129,13 +3203,13 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 </div>
 <div onclick="openAdminModule('ebsMaster')" style="cursor:pointer; background:#f0f9ff; border:1.5px solid #bae6fd; border-left:4px solid #0284c7; border-radius:8px; padding:8px 12px;">
 <div style="font-size:0.72rem; font-weight:800; color:#0369a1;">மொத்தப் பணியாளர்கள் (STAFF)</div>
-<div style="font-size:1.45rem; font-weight:900; color:#0c4a6e;">7,081</div>
-<div style="font-size:0.70rem; color:#0369a1; font-weight:700;">ஆசிரியர்: 6,125 | அலுவலகம்: 956</div>
+<div style="font-size:1.45rem; font-weight:900; color:#0f294a;" id="admExecTotalStaffNum">...</div>
+<div style="font-size:0.70rem; color:#475569; font-weight:700;" id="admExecStaffSubText">EBS 2026-27 நேரடித் தரவு</div>
 </div>
 <div onclick="openAdminModule('studentsMaster')" style="cursor:pointer; background:#f0fdf4; border:1.5px solid #bbf7d0; border-left:4px solid #16a34a; border-radius:8px; padding:8px 12px;">
 <div style="font-size:0.72rem; font-weight:800; color:#166534;">மொத்த மாணவர்கள் (STUDENTS)</div>
-<div style="font-size:1.45rem; font-weight:900; color:#14532d;">73,171</div>
-<div style="font-size:0.70rem; color:#15803d; font-weight:700;">6 முதல் 12-ஆம் வகுப்பு வரை</div>
+<div style="font-size:1.45rem; font-weight:900; color:#0f294a;" id="admExecTotalStudentsNum">...</div>
+<div style="font-size:0.70rem; color:#475569; font-weight:700;" id="admExecStudentsSubText">6 முதல் 12-ஆம் வகுப்பு வரை</div>
 </div>
 <div onclick="openOtherExamCentresManager()" style="cursor:pointer; background:#fdf4ff; border:1.5px solid #f5d0fe; border-left:4px solid #9333ea; border-radius:8px; padding:8px 12px;">
 <div style="font-size:0.72rem; font-weight:800; color:#7e22ce;">10th, +2 &amp; மற்ற தேர்வு மையங்கள்</div>
@@ -3144,7 +3218,7 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 </div>
 <div onclick="openAdminModule('infraNeeds')" style="cursor:pointer; background:#fff7ed; border:1.5px solid #fed7aa; border-left:4px solid #ea580c; border-radius:8px; padding:8px 12px;">
 <div style="font-size:0.72rem; font-weight:800; color:#c2410c;">🏗️ அடிப்படைத் தேவைகள் (INFRA NEEDS)</div>
-<div style="font-size:1.35rem; font-weight:900; color:#9a3412;" id="admKpiInfraSchoolsCount">24 பள்ளிகள்</div>
+<div style="font-size:1.35rem; font-weight:900; color:#0f294a;" id="admKpiInfraSchoolsCount">...</div>
 <div style="font-size:0.70rem; color:#c2410c; font-weight:700;" id="admKpiInfraSubSummary">ஒன்றியம் &amp; பள்ளி வாரியான CSV</div>
 </div>
 </div>
@@ -3195,7 +3269,7 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 <h4 style="font-size:1.35rem; font-weight:900; color:#0f294a; margin:4px 0 8px 0;">1. SCHOOL MASTER</h4>
 <div style="font-size:0.92rem; font-weight:800; color:#1e3a8a; margin-bottom:8px;">சிவகங்கை மாவட்டப் பள்ளிகள் முதன்மை மேலாண்மை</div>
 <p style="font-size:0.84rem; color:#475569; line-height:1.55; margin-bottom:14px;">
-309 பள்ளிகளின் முதன்மை விவரங்கள், நிர்வாகப் பிரிவுகள் (1G அரசு / 2A அரசு உதவிபெறும் / 3P தனியார்), ஒன்றியங்கள், புதிய பள்ளிகள் சேர்த்தல், கடவுச்சொற்கள் மேலாண்மை மற்றும் 12_Ex_Cen தேர்வு மையங்கள் &amp; சுற்றறிக்கைகள்.
+மாவட்டப் பள்ளிகளின் முதன்மை விவரங்கள், நிர்வாகப் பிரிவுகள் (1G / 2A / 3P), ஒன்றியங்கள், புதிய பள்ளி சேர்த்தல் மற்றும் கடவுச்சொல் மேலாண்மை.
 </p>
 <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; margin-bottom:16px;">
 <div style="font-size:0.75rem; font-weight:800; color:#64748b; margin-bottom:6px; text-transform:uppercase;">மேலாண்மை சுருக்கம் (Overview):</div>
@@ -3248,7 +3322,7 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 <h4 style="font-size:1.35rem; font-weight:900; color:#0f294a; margin:4px 0 8px 0;">3. STUDENTS MASTER</h4>
 <div style="font-size:0.92rem; font-weight:800; color:#047857; margin-bottom:8px;">மாணவர்கள் முதன்மைப் பதிவேடு &amp; சேர்க்கை மேலாண்மை</div>
 <p style="font-size:0.84rem; color:#475569; line-height:1.55; margin-bottom:14px;">
-சிவகங்கை மாவட்டத்தின் 541 பள்ளிகளில் உள்ள 1,10,801 மாணவ-மாணவிகளின் வகுப்பு வாரியான சேர்க்கை, EMIS மாணவர் பதிவேடு, தேடல், வடிகட்டி, அடையாள அட்டை &amp; பெயர்ப்பட்டியல் (Nominal Roll) அச்சு மேலாண்மை.
+பள்ளிகளின் வகுப்பு வாரியான மாணவர் எண்ணிக்கை, தேடல், வடிகட்டி மற்றும் பெயர்ப்பட்டியல் (Nominal Roll) மேலாண்மை.
 </p>
 <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:10px 12px; margin-bottom:16px;">
 <div style="font-size:0.75rem; font-weight:800; color:#166534; margin-bottom:6px; text-transform:uppercase;">மாணவர் தரவு நிலவரம் (Live EMIS Status):</div>
@@ -3273,7 +3347,7 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 <h4 style="font-size:1.35rem; font-weight:900; color:#0f294a; margin:4px 0 8px 0;">5. சுற்றறிக்கை அனுப்புதல்</h4>
 <div style="font-size:0.92rem; font-weight:800; color:#b91c1c; margin-bottom:8px;">பள்ளிகளுக்கு உடனடி சுற்றறிக்கை &amp; அறிவிப்புகள் அனுப்பும் பெட்டி</div>
 <p style="font-size:0.84rem; color:#475569; line-height:1.55; margin-bottom:14px;">
-முதன்மைக் கல்வி அலுவலர் (CEO) மற்றும் மாவட்ட நிர்வாகி அனைத்துப் பள்ளிகளுக்கும் அல்லது குறிப்பிட்ட வகைப் பள்ளிகளுக்கு (1G / 2A / 3P / HSS / HS) உடனடி சுற்றறிக்கைகள், ந.க.எண் ஆணைகள் மற்றும் Google Form / Sheet இணைப்புகளை நேரடியாக அனுப்பும் வசதி.
+அனைத்துப் பள்ளிகளுக்கும் அல்லது குறிப்பிட்ட வகைப் பள்ளிகளுக்கும் உடனடி சுற்றறிக்கைகள் &amp; ஆணைகள் அனுப்பும் மையம்.
 </p>
 <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:10px; padding:10px 12px; margin-bottom:16px;">
 <div style="font-size:0.75rem; font-weight:800; color:#b91c1c; margin-bottom:6px; text-transform:uppercase;">சுற்றறிக்கை நிலவரம் (Active Circulars):</div>
@@ -3321,7 +3395,7 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 <h4 style="font-size:1.30rem; font-weight:900; color:#0f294a; margin:4px 0 8px 0;">7. 🏗️ பள்ளி அடிப்படைத் தேவைகள் தொகுப்பு அறிக்கை</h4>
 <div style="font-size:0.90rem; font-weight:800; color:#c2410c; margin-bottom:8px;">ஒன்றியம் வாரியான &amp; மாவட்ட அளவிலான உடனடித் தேவைகள் எக்செல் (CSV) அறிக்கை</div>
 <p style="font-size:0.84rem; color:#475569; line-height:1.55; margin-bottom:14px;">
-பள்ளிகள் தங்களின் உள்நுழைவில் (Tab 4: அடிப்படைத் தேவைகள்) பதிவு செய்யும் கூடுதல் வகுப்பறை, அறிவியல் ஆய்வகம், ஆண்/பெண் கழிப்பறை, குடிநீர்/போர்வெல், சுற்றுச்சுவர், மேசை/இருக்கை மற்றும் கூடுதல் ஆசிரியர் தேவைகளை ஒன்றியம் வாரியாகவும் பள்ளி வாரியாகவும் தொகுத்துப் பார்த்து எக்செல் (CSV) அறிக்கையாகப் பதிவிறக்கும் வசதி.
+வகுப்பறை, ஆய்வகம், கழிப்பறை, குடிநீர் மற்றும் ஆசிரியர் தேவைகளை ஒன்றியம் &amp; பள்ளி வாரியாகத் தொகுத்து CSV அறிக்கையாகப் பதிவிறக்க.
 </p>
 <div style="background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; padding:10px 12px; margin-bottom:16px;">
 <div style="font-size:0.75rem; font-weight:800; color:#c2410c; margin-bottom:6px; text-transform:uppercase;">மாவட்ட உள்கட்டமைப்புத் தேவை நிலவரம் (Live Needs Summary):</div>
@@ -3346,7 +3420,7 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 <h4 style="font-size:1.30rem; font-weight:900; color:#0f294a; margin:4px 0 8px 0;">8. 📋 EBS 2026-27 (படிவங்கள் F1–F4 &amp; தனி Google Sheet)</h4>
 <div style="font-size:0.90rem; font-weight:800; color:#5b21b6; margin-bottom:8px;">பள்ளி விவரம் (F1), +2 பாடவாரியான மாணவர் (F2), ஆசிரியர்கள் (F3) &amp; பணியாளர்கள் (F4)</div>
 <p style="font-size:0.84rem; color:#475569; line-height:1.55; margin-bottom:14px;">
-நமது போர்ட்டலின் நிலையான ஆசிரியர்கள் (7,081) மற்றும் மாணவர்கள் (1,10,801) தரவுகளை அடிப்படையாகக் கொண்டு, 2026-27 ஆம் ஆண்டிற்கான <strong>FORM I, II, III, IV A4 அறிக்கைகளைப்</strong> பதிவிறக்கும் வசதி மற்றும் <strong>CEO_Sivagangai_EBS_2026_27_DB</strong> தனி கூகுள் ஷீட் ஒத்திசைவு மையம்.
+2026-27 EBS முதன்மைத் தரவுத்தளம் — <strong>FORM I, II, III, IV</strong> நேரடித் திருத்தம், A4 PDF / Excel பதிவிறக்கம் மற்றும் தேவைப்படும்போது Google Sheet ஒத்திசைவு.
 </p>
 <div style="background:#f5f3ff; border:1px solid #ddd6fe; border-radius:10px; padding:10px 12px; margin-bottom:16px;">
 <div style="font-size:0.75rem; font-weight:800; color:#5b21b6; margin-bottom:6px; text-transform:uppercase;">2026-27 EBS தொகுப்பு நிலவரம்:</div>
@@ -8051,9 +8125,9 @@ if (typeof window.showPortalAlertToastV1131 !== "function") {
   };
 }
 </script>
-<script src="data/portal-core.js?v=12.04"></script>
+<script src="data/portal-core.js?v=12.05"></script>
 <script src="data/portal-ra-core.js?v=11.84"></script>
-<script src="data/portal-ebs.js?v=12.04"></script>
+<script src="data/portal-ebs.js?v=12.05"></script>
 
 <!-- HM FINAL DECLARATION LOCK MODAL -->
 <div id="ebsHmFinalLockModal" class="modal-backdrop">

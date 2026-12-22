@@ -1881,7 +1881,81 @@ setTxt("admMod1PrivateBadge", `🏢 ${c3P} தனியார் (3P)`);
 setTxt("admMod1BlocksBadge", `🗂️ ${divisionsRegistry.block.length} ஒன்றியங்கள்`);
 setTxt("headerTotalSchoolsBadge", `${total} உயர் மற்றும் மேல்நிலைப்பள்ளிகள்`);
 setTxt("headerTotalDivisionsBadge", `${divisionsRegistry.block.length} ஒன்றியங்கள் | ${divisionsRegistry.mgmt1.length} முதன்மை நிர்வாகப் பிரிவுகள்`);
-setTxt("sheetSyncStatusText", `School-Master Google Sheet இணைக்கப்பட்டுள்ளது (${total} பள்ளிகள்)`);
+setTxt("sheetSyncStatusText", `☁️ Cloudflare D1 தரவுத்தளம் இணைக்கப்பட்டுள்ளது (${total} பள்ளிகள்)`);
+// v12.05: Live District At-a-Glance KPIs from D1 (no stale hardcoded numbers)
+try {
+  const _extStoreV1205 = (typeof schoolExtraDataStore === "object" && schoolExtraDataStore) ? schoolExtraDataStore : {};
+  let _tCount = 0, _ntCount = 0, _stuCount = 0, _infraSchCount = 0;
+  const _nonTeachRe = /\b(OFFICE|JUNIOR|SENIOR|ASSISTANT|CLERK|OA|WATCHMAN|SWEEPER|SCAVENGER|RECORD|LAB\s*ASST|TYPIST|STENO|LIBRARIAN|DRIVER|NIGHT|WATER|GARDENER|ATTENDER|PEON|NON[- ]?TEACH)\b/i;
+  realAll.forEach(s => {
+    const u = String(s.uNo || "").trim();
+    const ext = _extStoreV1205[u];
+    if (!ext) return;
+    // Live EBS Staff (F3 Teaching vs F4 Non-Teaching)
+    const profs = ext.ebs2026 && ext.ebs2026.staffProfiles && typeof ext.ebs2026.staffProfiles === "object"
+      ? Object.values(ext.ebs2026.staffProfiles) : [];
+    profs.forEach(p => {
+      if (!p || p.deleted || p.isDeleted || p.removed) return;
+      const cat = String(p.staffCategory || p.category || p.type || "").toUpperCase();
+      const desig = String(p.designation || p.postName || p.post || "");
+      const isNt = (typeof window.isEbsNonTeachingStaff === "function")
+        ? window.isEbsNonTeachingStaff(p)
+        : (cat.includes("NON") || cat === "F4" || cat === "OFFICE" || _nonTeachRe.test(desig));
+      if (isNt) _ntCount++; else _tCount++;
+    });
+    // Live Student Strength (6-12)
+    let _sTot = 0;
+    const st = ext.studentStrength || ext.studentsStrength || (ext.ebs2026 && ext.ebs2026.studentStrength);
+    if (st && typeof st === "object") {
+      if (Number(st.grandTotal || st.total || 0) > 0) {
+        _sTot = Number(st.grandTotal || st.total || 0);
+      } else {
+        Object.keys(st).forEach(k => {
+          const v = st[k];
+          if (v && typeof v === "object") {
+            _sTot += (Number(v.boys || 0) + Number(v.girls || 0)) || Number(v.total || 0);
+          }
+        });
+      }
+    }
+    if (_sTot === 0 && typeof EMIS_STUDENT_STRENGTH_BY_UNO === "object" && EMIS_STUDENT_STRENGTH_BY_UNO && EMIS_STUDENT_STRENGTH_BY_UNO[u]) {
+      const es = EMIS_STUDENT_STRENGTH_BY_UNO[u];
+      _sTot = Number(es.grandTotal || es.total || 0);
+    }
+    _stuCount += _sTot;
+    // Live Infra Needs count
+    const inf = ext.infraNeeds || ext.basicNeeds;
+    if (inf && typeof inf === "object") {
+      const hasNeed = Object.keys(inf).some(k => k !== "updatedAt" && k !== "remarks" && Number(inf[k] || 0) > 0);
+      if (hasNeed) _infraSchCount++;
+    }
+  });
+  const _totStaff = _tCount + _ntCount;
+  if (_totStaff > 0) {
+    setTxt("admExecTotalStaffNum", _totStaff.toLocaleString("en-IN"));
+    setTxt("admExecStaffSubText", `ஆசிரியர்: ${_tCount.toLocaleString("en-IN")} | அலுவலகம்: ${_ntCount.toLocaleString("en-IN")}`);
+  } else {
+    setTxt("admExecTotalStaffNum", "EBS D1");
+    setTxt("admExecStaffSubText", "EBS 2026-27 நேரடிப் பணியாளர் தரவு");
+  }
+  if (_stuCount > 0) {
+    setTxt("admExecTotalStudentsNum", _stuCount.toLocaleString("en-IN"));
+    setTxt("admExecStudentsSubText", "6 முதல் 12-ஆம் வகுப்பு (நேரடி D1)");
+  } else {
+    setTxt("admExecTotalStudentsNum", "D1 தரவு");
+    setTxt("admExecStudentsSubText", "6 முதல் 12-ஆம் வகுப்பு மாணவர் விவரம்");
+  }
+  const _c10 = Array.isArray(typeof examCentres10 !== "undefined" ? examCentres10 : null) ? examCentres10.length : 0;
+  const _c12 = Array.isArray(typeof examCentres12 !== "undefined" ? examCentres12 : null) ? examCentres12.length : 0;
+  if (_c10 > 0 || _c12 > 0) {
+    setTxt("admExecCentresSummaryNum", `10th: ${_c10} | +2: ${_c12} | மற்றவை`);
+  }
+  if (_infraSchCount > 0) {
+    setTxt("admKpiInfraSchoolsCount", `${_infraSchCount} பள்ளிகள்`);
+  } else {
+    setTxt("admKpiInfraSchoolsCount", "நேரடி அறிக்கை");
+  }
+} catch (_kpiErr) {}
 }
 function cycleFlashNews() {
 if (districtCirculars.length === 0) return;
