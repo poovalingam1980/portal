@@ -3991,8 +3991,15 @@ source: "EMIS",
 isTeaching: isTeach
 };
 }
+window.CEOSVG_EBS_PRIMARY_MODE_V1202 = true;
 function initSchoolStaffFromEmis(s, extra) {
 if (!s || !extra) return;
+// v12.02 EBS-First Architecture: EBS D1 is Primary Source of Truth; static EMIS is Read-Only Staffs Bank (on-demand import only).
+// CBSE/ICSE/Central Govt schools stay cleanly empty unless staff are imported from Staffs Bank.
+if (window.CEOSVG_EBS_PRIMARY_MODE_V1202 !== false) {
+  if (!Array.isArray(extra.staff)) extra.staff = [];
+  return;
+}
 const emis = getEmisStaffData();
 if (!emis || !emis.byUNo) return;
 const pool = emis.pool || [];

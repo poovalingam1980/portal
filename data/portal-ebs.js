@@ -442,13 +442,14 @@ function getSchoolFixedPortalStaffList(uNo) {
 uNo = String(uNo || "").trim();
 const sch = masterSchools.find(m => String(m.uNo) === uNo) || { uNo, nameEn: "", nameTa: "", block: "", mgmt1: "1G" };
 const extra = getSchoolExtra(uNo);
+const _ebsPrimaryModeV1202 = (window.CEOSVG_EBS_PRIMARY_MODE_V1202 !== false);
 const isCurrentActiveSchool = Boolean(activeSchoolSession && String(activeSchoolSession.uNo) === uNo);
-if (isCurrentActiveSchool) {
+if (isCurrentActiveSchool && !_ebsPrimaryModeV1202) {
   initSchoolStaffFromEmis(sch, extra);
 }
-const emis = getEmisStaffData();
+const emis = _ebsPrimaryModeV1202 ? null : getEmisStaffData();
 const rawMap = {};
-if (emis && emis.byUNo) {
+if (!_ebsPrimaryModeV1202 && emis && emis.byUNo) {
 const cleanU = uNo.replace(/^0+/, "");
 const rows = emis.byUNo[uNo] || emis.byUNo[cleanU] || [];
 const pool = emis.pool || [];
@@ -3203,19 +3204,29 @@ if (cfWorkerBase) {
       reqHeaders["X-CEOSVG-Token"] = tok;
     }
   } catch (e) {}
-  fetch(`${cfWorkerBase}/__d1/search_emis?q=${encodeURIComponent(rawQuery)}&limit=15`, {
+  const _bankUrlV1202 = `${cfWorkerBase}/__staff_bank/lookup?emisId=${encodeURIComponent(rawQuery)}&q=${encodeURIComponent(rawQuery)}&limit=15`;
+  const _legacySearchUrlV1202 = `${cfWorkerBase}/__d1/search_emis?q=${encodeURIComponent(rawQuery)}&limit=15`;
+  fetch(_bankUrlV1202, {
     method: "GET",
     headers: reqHeaders,
     signal: ctrl ? ctrl.signal : undefined
   })
-    .then(r => r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status)))
+    .then(r => r.ok ? r.json() : fetch(_legacySearchUrlV1202, { method: "GET", headers: reqHeaders, signal: ctrl ? ctrl.signal : undefined }).then(r2 => r2.ok ? r2.json() : Promise.reject(new Error("HTTP " + r2.status))))
     .then(data => {
       if (timeoutId) clearTimeout(timeoutId);
       if (mySearchSeq !== _ebsAddStaffSearchSeq) return;
       if (_ebsAddStaffSearchAbortCtrl === ctrl) _ebsAddStaffSearchAbortCtrl = null;
       if (data && data.ok && Array.isArray(data.matches) && data.matches.length > 0) {
         const ms = (typeof data.elapsedMs === "number") ? ` (${data.elapsedMs}ms)` : "";
-        renderCloudEmisMatches(data.matches, `⚡ Cloudflare D1 அதிவேகத் தேடல்${ms} — ${data.matches.length} பதிவு(கள்)`);
+        const enriched = data.matches.map(m => {
+          if (m && m.alreadyInSchool && m.alreadyInSchool.uNo) {
+            return Object.assign({}, m, {
+              fromSchoolName: `⚠️ ஏற்கனவே U.NO ${m.alreadyInSchool.uNo} (${m.alreadyInSchool.schoolName}) பள்ளியில் உள்ளார் | ${m.fromSchoolName || "EMIS Staffs Bank"}`
+            });
+          }
+          return m;
+        });
+        renderCloudEmisMatches(enriched, `🏦 EMIS Staffs Bank (Read-Only)${ms} — ${enriched.length} பதிவு(கள்)`);
       } else if (data && data.ok && data.hasMeta) {
         if (resEl) resEl.innerHTML = buildNotFoundHtml(false);
       } else {
