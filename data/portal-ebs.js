@@ -11462,6 +11462,407 @@ if (typeof window !== "undefined") {
     return codes.join(", ");
   }
 
+
+  // =========================================================================
+  // v11.99: EBS DESIGNATION CODE & SUBJECT CODE MASTER MANAGER (D1 SYNCED)
+  // =========================================================================
+  window._ebsCodeMasterTabV1199 = "DESIG"; // "DESIG" | "MAINSUB" | "TEACHSUB"
+  window._ebsCodeMasterSearchV1199 = "";
+  window._ebsCodeMasterDraftV1199 = null;
+  window._ebsCodeMasterDirtyV1199 = false;
+
+  // Non-blocking startup hydrate from Cloudflare D1 so all browsers get latest Desig/Sub codes
+  (function hydrateEbsCodeMasterFromD1V1199() {
+    if (typeof window === "undefined" || typeof fetch !== "function") return;
+    setTimeout(async () => {
+      try {
+        if (typeof buildFirebaseEndpoint !== "function") return;
+        const resp = await fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_EBS_DROPDOWN_LIVE_V5"), { cache: "no-store" });
+        if (!resp || !resp.ok) return;
+        const cloudDd = await resp.json().catch(() => null);
+        if (!cloudDd || typeof cloudDd !== "object") return;
+        ["designations", "designationSubjects", "teachingSubjects"].forEach(k => {
+          if (Array.isArray(cloudDd[k]) && cloudDd[k].length > 0) {
+            EBS_DROPDOWN_DATA[k] = cloudDd[k];
+          }
+        });
+        if (typeof safeSetStorage === "function") {
+          safeSetStorage("CEOSVG_EBS_DROPDOWN_LIVE_V5", EBS_DROPDOWN_DATA, true);
+        }
+      } catch (_e) {}
+    }, 1200);
+  })();
+
+  function getEbsCodeMasterKeyByTabV1199(tab) {
+    if (tab === "MAINSUB") return "designationSubjects";
+    if (tab === "TEACHSUB") return "teachingSubjects";
+    return "designations";
+  }
+
+  function collectUnmappedEbsItemsV1199(tab) {
+    const allRows = window._ebsRawRowsByFormV1178 || {};
+    const f3 = allRows.F3 || [], f3a = allRows.F3A || [], f3b = allRows.F3B || [], f4 = allRows.F4 || [];
+    const staffRows = [...f3, ...f3a, ...f3b, ...f4];
+    const counts = {};
+    const draft = window._ebsCodeMasterDraftV1199 || EBS_DROPDOWN_DATA || {};
+    const curKey = getEbsCodeMasterKeyByTabV1199(tab);
+    const existingSet = new Set((draft[curKey] || []).map(it => String(it && it.name || "").toUpperCase().replace(/\s+/g, " ").trim()).filter(Boolean));
+
+    staffRows.forEach(r => {
+      if (tab === "DESIG") {
+        const nm = String(r.desig || "").replace(/\s*\(\d+\)\s*$/, "").trim();
+        const norm = nm.toUpperCase().replace(/\s+/g, " ").trim();
+        if (norm && !existingSet.has(norm) && !resolveEbsDesigCodeStrV1193(nm, /HSS|HR\s*SEC|HIGHER/i.test(r.level || ""))) {
+          counts[nm] = (counts[nm] || 0) + 1;
+        }
+      } else if (tab === "MAINSUB") {
+        if (!r.isTeaching) return;
+        const nm = String(r.subject || "").trim();
+        const norm = nm.toUpperCase().replace(/\s+/g, " ").trim();
+        if (norm && !/^(none|not\s*applicable|-)$/i.test(norm) && !existingSet.has(norm) && !resolveEbsSubjectCodeStrV1193(nm, "MAIN")) {
+          counts[nm] = (counts[nm] || 0) + 1;
+        }
+      } else if (tab === "TEACHSUB") {
+        if (!r.isTeaching) return;
+        [r.sub10, r.sub12].forEach((rawV, idx) => {
+          const mode = idx === 0 ? "10" : "12";
+          String(rawV || "").split(/[,;|\/]+/).map(s => s.trim()).filter(Boolean).forEach(tok => {
+            const norm = tok.toUpperCase().replace(/\s+/g, " ").trim();
+            if (!norm || /^(none|not\s*applicable|n\/a|nil|-)$/i.test(norm)) return;
+            if (!existingSet.has(norm) && !resolveEbsSubjectCodeStrV1193(tok, mode)) {
+              counts[tok] = (counts[tok] || 0) + 1;
+            }
+          });
+        });
+      }
+    });
+    return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 25);
+  }
+
+  window.openAdminEbsCodeMasterModalV1199 = async function(initialTab) {
+    if (initialTab) window._ebsCodeMasterTabV1199 = initialTab;
+    window._ebsCodeMasterSearchV1199 = "";
+    window._ebsCodeMasterDirtyV1199 = false;
+
+    // Pull latest from D1 first if available so admin never overwrites another session's codes
+    try {
+      if (typeof buildFirebaseEndpoint === "function") {
+        const resp = await fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_EBS_DROPDOWN_LIVE_V5"), { cache: "no-store" });
+        if (resp && resp.ok) {
+          const cloudDd = await resp.json().catch(() => null);
+          if (cloudDd && typeof cloudDd === "object") {
+            ["designations", "designationSubjects", "teachingSubjects"].forEach(k => {
+              if (Array.isArray(cloudDd[k]) && cloudDd[k].length > 0) EBS_DROPDOWN_DATA[k] = cloudDd[k];
+            });
+          }
+        }
+      }
+    } catch (_e) {}
+
+    const cloneArr = (arr) => (Array.isArray(arr) ? arr.map(x => Object.assign({}, x)) : []);
+    window._ebsCodeMasterDraftV1199 = {
+      designations: cloneArr(EBS_DROPDOWN_DATA.designations),
+      designationSubjects: cloneArr(EBS_DROPDOWN_DATA.designationSubjects),
+      teachingSubjects: cloneArr(EBS_DROPDOWN_DATA.teachingSubjects)
+    };
+
+    let modal = document.getElementById("admEbsCodeMasterModalV1199");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "admEbsCodeMasterModalV1199";
+      document.body.appendChild(modal);
+    }
+    modal.style.cssText = "position:fixed; inset:0; z-index:99998; background:rgba(15,23,42,0.62); display:flex; align-items:center; justify-content:center; padding:14px;";
+    window.renderAdminEbsCodeMasterModalV1199();
+  };
+
+  window.switchEbsCodeMasterTabV1199 = function(tab) {
+    window._ebsCodeMasterTabV1199 = tab || "DESIG";
+    window._ebsCodeMasterSearchV1199 = "";
+    window.renderAdminEbsCodeMasterModalV1199();
+  };
+
+  window.onSearchEbsCodeMasterV1199 = function(val) {
+    window._ebsCodeMasterSearchV1199 = String(val || "").trim();
+    window.renderAdminEbsCodeMasterModalV1199(true);
+  };
+
+  window.prefillAddEbsCodeV1199 = function(nameVal) {
+    const nmInp = document.getElementById("ebsCodeAddNameV1199");
+    const cdInp = document.getElementById("ebsCodeAddCodeV1199");
+    if (nmInp) nmInp.value = nameVal || "";
+    if (cdInp) { cdInp.focus(); cdInp.select(); }
+  };
+
+  window.addEbsCodeMasterItemV1199 = function() {
+    const tab = window._ebsCodeMasterTabV1199 || "DESIG";
+    const key = getEbsCodeMasterKeyByTabV1199(tab);
+    const draft = window._ebsCodeMasterDraftV1199;
+    if (!draft) return;
+
+    const code = String((document.getElementById("ebsCodeAddCodeV1199") || {}).value || "").trim();
+    const name = String((document.getElementById("ebsCodeAddNameV1199") || {}).value || "").trim();
+    const extraSel = document.getElementById("ebsCodeAddExtraV1199");
+    const extraVal = extraSel ? String(extraSel.value || "").trim() : "";
+
+    if (!code || !name) {
+      if (typeof showToast === "function") showToast("⚠️ குறியீடு (Code) மற்றும் பெயர் (Name) இரண்டையும் உள்ளிடவும்.", "#d97706");
+      return;
+    }
+
+    const list = draft[key] || [];
+    const normNew = name.toUpperCase().replace(/\s+/g, " ").trim();
+    const dup = list.find(it => String(it && it.name || "").toUpperCase().replace(/\s+/g, " ").trim() === normNew && (tab !== "TEACHSUB" || String(it.classRange || "") === extraVal));
+    if (dup) {
+      if (typeof showToast === "function") showToast(`⚠️ "${name}" ஏற்கனவே பட்டியலில் உள்ளது (Code: ${dup.code}). கீழே நேரடியாகத் திருத்தலாம்.`, "#d97706");
+      return;
+    }
+
+    const item = { code, name };
+    if (tab === "DESIG") item.category = extraVal || "Teaching";
+    if (tab === "TEACHSUB") item.classRange = extraVal || "6-12";
+    list.push(item);
+    draft[key] = list;
+    window._ebsCodeMasterDirtyV1199 = true;
+
+    window.renderAdminEbsCodeMasterModalV1199();
+    if (typeof showToast === "function") showToast(`✅ "${code} - ${name}" சேர்க்கப்பட்டது! '💾 சேமி & D1' அழுத்தி நிரந்தரமாக்கவும்.`, "#15803d");
+  };
+
+  window.editEbsCodeMasterItemV1199 = function(idx, field, val) {
+    const tab = window._ebsCodeMasterTabV1199 || "DESIG";
+    const key = getEbsCodeMasterKeyByTabV1199(tab);
+    const list = window._ebsCodeMasterDraftV1199 && window._ebsCodeMasterDraftV1199[key];
+    if (!list || !list[idx]) return;
+    list[idx][field] = String(val == null ? "" : val).trim();
+    window._ebsCodeMasterDirtyV1199 = true;
+    const saveBtn = document.getElementById("ebsCodeMasterSaveBtnV1199");
+    if (saveBtn) {
+      saveBtn.style.background = "#15803d";
+      saveBtn.style.borderColor = "#86efac";
+      saveBtn.textContent = "💾 சேமி & D1 ஒத்திசைவு *";
+    }
+  };
+
+  window.deleteEbsCodeMasterItemV1199 = function(idx) {
+    const tab = window._ebsCodeMasterTabV1199 || "DESIG";
+    const key = getEbsCodeMasterKeyByTabV1199(tab);
+    const list = window._ebsCodeMasterDraftV1199 && window._ebsCodeMasterDraftV1199[key];
+    if (!list || !list[idx]) return;
+    const rem = list[idx];
+    if (!confirm(`"${rem.code} - ${rem.name}" என்பதை நீக்க வேண்டுமா?`)) return;
+    list.splice(idx, 1);
+    window._ebsCodeMasterDirtyV1199 = true;
+    window.renderAdminEbsCodeMasterModalV1199();
+  };
+
+  window.exportEbsCodeMasterExcelV1199 = function() {
+    if (typeof XLSX === "undefined") {
+      if (typeof showToast === "function") showToast("⚠️ XLSX நூலகம் கிடைக்கவில்லை.", "#dc2626");
+      return;
+    }
+    const d = window._ebsCodeMasterDraftV1199 || EBS_DROPDOWN_DATA || {};
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet((d.designations || []).map((x, i) => ({ S_No: i + 1, Desig_Code: x.code || "", Designation_Name: x.name || "", Category: x.category || x.type || "" }))), "Designation_Codes");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet((d.designationSubjects || []).map((x, i) => ({ S_No: i + 1, Main_Sub_Code: x.code || "", Main_Subject_Name: x.name || "" }))), "Main_Subject_Codes");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet((d.teachingSubjects || []).map((x, i) => ({ S_No: i + 1, Teaching_Sub_Code: x.code || "", Teaching_Subject_Name: x.name || "", Class_Range: x.classRange || "" }))), "Teaching_Sub_Codes");
+    XLSX.writeFile(wb, `EBS_DESIGNATION_SUBJECT_CODES_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    if (typeof showToast === "function") showToast("📥 EBS Designation & Subject Codes Excel பதிவிறக்கம் செய்யப்பட்டது.", "#0369a1");
+  };
+
+  window.saveEbsCodeMasterToD1V1199 = async function() {
+    const draft = window._ebsCodeMasterDraftV1199;
+    if (!draft) return;
+    const saveBtn = document.getElementById("ebsCodeMasterSaveBtnV1199");
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = "⏳ D1-இல் சேமிக்கிறது..."; }
+
+    // Clean empty rows and apply into live EBS_DROPDOWN_DATA
+    const cleanList = (arr) => (arr || []).filter(x => x && String(x.name || "").trim() !== "").map(x => {
+      const o = Object.assign({}, x);
+      o.code = String(o.code || "").trim();
+      o.name = String(o.name || "").trim();
+      return o;
+    });
+    EBS_DROPDOWN_DATA.designations = cleanList(draft.designations);
+    EBS_DROPDOWN_DATA.designationSubjects = cleanList(draft.designationSubjects);
+    EBS_DROPDOWN_DATA.teachingSubjects = cleanList(draft.teachingSubjects);
+
+    if (typeof safeSetStorage === "function") {
+      safeSetStorage("CEOSVG_EBS_DROPDOWN_LIVE_V5", EBS_DROPDOWN_DATA, true);
+    }
+
+    let d1Ok = false;
+    try {
+      if (typeof buildFirebaseEndpoint === "function") {
+        const resp = await fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_EBS_DROPDOWN_LIVE_V5"), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(EBS_DROPDOWN_DATA)
+        });
+        d1Ok = !!(resp && resp.ok);
+      }
+    } catch (_e) {}
+
+    window._ebsCodeMasterDirtyV1199 = false;
+
+    // Live-refresh computed codes in open EBS Raw Data Editor + Error Detector
+    if (window._ebsRawRowsByFormV1178) {
+      ["F3", "F3A", "F3B", "F4"].forEach(fk => {
+        (window._ebsRawRowsByFormV1178[fk] || []).forEach(r => {
+          const isHss = /HSS|HR\s*SEC|HIGHER/i.test(r.level || "");
+          r.desigCode = resolveEbsDesigCodeStrV1193(r.desig, isHss);
+          if (fk !== "F4") {
+            r.mainSubCode = resolveEbsSubjectCodeStrV1193(r.subject, "MAIN");
+            r.sub10Code = resolveEbsSubjectCodeStrV1193(r.sub10, "10");
+            r.sub12Code = resolveEbsSubjectCodeStrV1193(r.sub12, "12");
+          }
+        });
+      });
+      const rawModal = document.getElementById("admEbsF3RawEditorModalV1171");
+      if (rawModal && rawModal.style.display !== "none") {
+        if (window._ebsRawActiveFormV1178 === "ERR" && typeof window.renderEbsDedicatedErrTabV1196 === "function") {
+          window.renderEbsDedicatedErrTabV1196();
+        } else if (typeof window.renderAdminEbsF3RawGridV1171 === "function") {
+          window.renderAdminEbsF3RawGridV1171(false);
+        }
+      }
+    }
+
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = d1Ok ? "✅ D1-இல் சேமிக்கப்பட்டது" : "✅ சேமிக்கப்பட்டது";
+      saveBtn.style.background = "#16a34a";
+    }
+    if (typeof showToast === "function") {
+      showToast(
+        d1Ok
+          ? `✅ EBS Designation (${EBS_DROPDOWN_DATA.designations.length}) & Subject Codes (${EBS_DROPDOWN_DATA.designationSubjects.length + EBS_DROPDOWN_DATA.teachingSubjects.length}) Cloudflare D1-இல் சேமிக்கப்பட்டு நேரலையில் புதுப்பிக்கப்பட்டன!`
+          : `✅ EBS குறியீடுகள் உள்ளூரில் சேமிக்கப்பட்டன (D1 இணைப்பைச் சரிபார்க்கவும்).`,
+        d1Ok ? "#15803d" : "#d97706"
+      );
+    }
+  };
+
+  window.renderAdminEbsCodeMasterModalV1199 = function(keepSearchFocus) {
+    const modal = document.getElementById("admEbsCodeMasterModalV1199");
+    const draft = window._ebsCodeMasterDraftV1199;
+    if (!modal || !draft) return;
+
+    const esc = (s) => (typeof escapeHtmlAttr === "function") ? escapeHtmlAttr(String(s == null ? "" : s)) : String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const tab = window._ebsCodeMasterTabV1199 || "DESIG";
+    const key = getEbsCodeMasterKeyByTabV1199(tab);
+    const fullList = draft[key] || [];
+    const q = (window._ebsCodeMasterSearchV1199 || "").toUpperCase();
+
+    const rowsWithIdx = [];
+    fullList.forEach((it, origIdx) => {
+      if (!it) return;
+      if (q) {
+        const hay = `${it.code || ""} ${it.name || ""} ${it.category || ""} ${it.classRange || ""}`.toUpperCase();
+        if (!hay.includes(q)) return;
+      }
+      rowsWithIdx.push({ it, origIdx });
+    });
+
+    const unmapped = collectUnmappedEbsItemsV1199(tab);
+    const tabBtnStyle = (active) =>
+      `cursor:pointer; border-radius:7px; font-size:0.75rem; font-weight:900; padding:5px 12px; border:1.5px solid ${active ? "#f59e0b" : "rgba(255,255,255,0.28)"}; background:${active ? "#f59e0b" : "rgba(255,255,255,0.12)"}; color:${active ? "#111827" : "#fff"};`;
+
+    if (!keepSearchFocus || !document.getElementById("ebsCodeMasterTbodyV1199")) {
+      const extraAddCtrl = tab === "DESIG"
+        ? `<select id="ebsCodeAddExtraV1199" style="border:1.5px solid #cbd5e1; border-radius:6px; padding:5px 8px; font-size:0.76rem; font-weight:800;"><option value="Teaching">Teaching</option><option value="Non-Teaching">Non-Teaching</option></select>`
+        : (tab === "TEACHSUB"
+          ? `<select id="ebsCodeAddExtraV1199" style="border:1.5px solid #cbd5e1; border-radius:6px; padding:5px 8px; font-size:0.76rem; font-weight:800;"><option value="6-10">6-10</option><option value="11-12">11-12</option><option value="6-12" selected>6-12</option></select>`
+          : "");
+
+      const unmappedHtml = unmapped.length
+        ? `<div style="padding:6px 14px; background:#fef2f2; border-bottom:1px solid #fecaca; display:flex; align-items:center; flex-wrap:wrap; gap:5px; font-size:0.71rem;">
+            <strong style="color:#991b1b;">🔎 F3/F4-இல் குறியீடு இல்லாதவை (${unmapped.length}):</strong>
+            ${unmapped.map(([nm, cnt]) => `<button type="button" onclick="window.prefillAddEbsCodeV1199('${esc(nm)}')" style="cursor:pointer; background:#fff; color:#991b1b; border:1px solid #fca5a5; border-radius:999px; padding:2px 8px; font-size:0.69rem; font-weight:800;" title="கிளிக் செய்து குறியீடு சேர்க்கவும்">+ ${esc(nm)} (${cnt})</button>`).join("")}
+          </div>`
+        : "";
+
+      modal.innerHTML = `
+        <div style="background:#fff; border-radius:12px; width:min(1040px, 96vw); height:min(86vh, 760px); display:flex; flex-direction:column; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.42); border:2px solid #f59e0b;">
+          <div style="background:linear-gradient(135deg,#0f294a,#1e3a8a); color:#fff; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+            <div>
+              <div style="font-size:0.95rem; font-weight:900;">⚙️ EBS Designation Code &amp; Subject Code மாஸ்டர் அமைப்பு</div>
+              <div style="font-size:0.72rem; color:#bfdbfe; font-weight:700;">புதிய குறியீடுகள் சேர்க்க, உள்ளவற்றைத் திருத்த &amp; Cloudflare D1-இல் உடனடியாக ஒத்திசைக்க</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <button type="button" onclick="window.exportEbsCodeMasterExcelV1199()" class="btn btn-sm" style="background:#0284c7; color:#fff; border:1px solid #38bdf8; font-size:0.73rem; font-weight:900; padding:4px 10px;">📥 Excel</button>
+              <button type="button" id="ebsCodeMasterSaveBtnV1199" onclick="window.saveEbsCodeMasterToD1V1199()" class="btn btn-sm" style="background:${window._ebsCodeMasterDirtyV1199 ? "#15803d" : "#0f766e"}; color:#fff; border:1px solid #5eead4; font-size:0.74rem; font-weight:900; padding:4px 12px;">💾 சேமி &amp; D1 ஒத்திசைவு${window._ebsCodeMasterDirtyV1199 ? " *" : ""}</button>
+              <button type="button" onclick="document.getElementById('admEbsCodeMasterModalV1199').style.display='none'" class="btn btn-danger btn-sm" style="font-size:0.73rem; font-weight:900; padding:4px 10px;">✖ மூடு</button>
+            </div>
+          </div>
+
+          <div style="background:#1e293b; padding:7px 14px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <button type="button" onclick="window.switchEbsCodeMasterTabV1199('DESIG')" style="${tabBtnStyle(tab === 'DESIG')}">🏷️ பதவிக் குறியீடுகள் (${(draft.designations || []).length})</button>
+              <button type="button" onclick="window.switchEbsCodeMasterTabV1199('MAINSUB')" style="${tabBtnStyle(tab === 'MAINSUB')}">📘 முதன்மைப் பாடக் குறியீடுகள் (${(draft.designationSubjects || []).length})</button>
+              <button type="button" onclick="window.switchEbsCodeMasterTabV1199('TEACHSUB')" style="${tabBtnStyle(tab === 'TEACHSUB')}">📚 கற்பிக்கும் பாடக் குறியீடுகள் (${(draft.teachingSubjects || []).length})</button>
+            </div>
+            <input type="text" id="ebsCodeMasterSearchInpV1199" value="${esc(window._ebsCodeMasterSearchV1199 || "")}" oninput="window.onSearchEbsCodeMasterV1199(this.value)" placeholder="🔍 குறியீடு / பெயர் தேடு..." style="border:1.5px solid #64748b; border-radius:6px; padding:4px 9px; font-size:0.75rem; font-weight:700; width:220px; outline:none;">
+          </div>
+
+          <div style="padding:8px 14px; background:#f0fdf4; border-bottom:1.5px solid #86efac; display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+            <strong style="font-size:0.76rem; color:#166534;">➕ புதியது சேர்:</strong>
+            <input type="text" id="ebsCodeAddCodeV1199" placeholder="குறியீடு (எ.கா. 15 / 501)" style="border:1.5px solid #86efac; border-radius:6px; padding:5px 8px; font-size:0.76rem; font-weight:900; width:150px;">
+            <input type="text" id="ebsCodeAddNameV1199" placeholder="${tab === "DESIG" ? "பதவிப் பெயர் (எ.கா. PG ASSISTANT)" : "பாடப் பெயர் (எ.கா. MATHEMATICS)"}" style="border:1.5px solid #86efac; border-radius:6px; padding:5px 8px; font-size:0.76rem; font-weight:800; flex:1; min-width:210px;">
+            ${extraAddCtrl}
+            <button type="button" onclick="window.addEbsCodeMasterItemV1199()" style="cursor:pointer; background:#16a34a; color:#fff; border:1px solid #15803d; border-radius:6px; padding:5px 14px; font-size:0.76rem; font-weight:900;">➕ சேர்</button>
+          </div>
+
+          ${unmappedHtml}
+
+          <div style="flex:1; min-height:0; overflow:auto; padding:0;">
+            <table style="border-collapse:collapse; width:100%; font-size:0.77rem;">
+              <thead>
+                <tr style="background:#f1f5f9; color:#0f172a; position:sticky; top:0; z-index:4;">
+                  <th style="border:1px solid #cbd5e1; padding:6px 8px; width:46px; text-align:center;">#</th>
+                  <th style="border:1px solid #cbd5e1; padding:6px 8px; width:130px;">குறியீடு (Code)</th>
+                  <th style="border:1px solid #cbd5e1; padding:6px 8px;">${tab === "DESIG" ? "பதவிப் பெயர் (Designation Name)" : "பாடப் பெயர் (Subject Name)"}</th>
+                  ${tab === "DESIG" ? `<th style="border:1px solid #cbd5e1; padding:6px 8px; width:145px;">வகை</th>` : ""}
+                  ${tab === "TEACHSUB" ? `<th style="border:1px solid #cbd5e1; padding:6px 8px; width:125px;">வகுப்பு வரம்பு</th>` : ""}
+                  <th style="border:1px solid #cbd5e1; padding:6px 8px; width:72px; text-align:center;">நீக்கு</th>
+                </tr>
+              </thead>
+              <tbody id="ebsCodeMasterTbodyV1199"></tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    const tbody = document.getElementById("ebsCodeMasterTbodyV1199");
+    if (tbody) {
+      const colSpan = (tab === "MAINSUB") ? 4 : 5;
+      tbody.innerHTML = rowsWithIdx.length ? rowsWithIdx.map(({ it, origIdx }, i) => {
+        const bg = i % 2 ? "#f8fafc" : "#fff";
+        const extraTd = tab === "DESIG"
+          ? `<td style="border:1px solid #cbd5e1; padding:2px 4px;"><select onchange="window.editEbsCodeMasterItemV1199(${origIdx}, 'category', this.value)" style="width:100%; border:1px solid transparent; background:transparent; font-size:0.75rem; font-weight:700; padding:3px;">
+              <option value="Teaching" ${(it.category || it.type || "Teaching") === "Teaching" ? "selected" : ""}>Teaching</option>
+              <option value="Non-Teaching" ${(it.category || it.type) === "Non-Teaching" ? "selected" : ""}>Non-Teaching</option>
+            </select></td>`
+          : (tab === "TEACHSUB"
+            ? `<td style="border:1px solid #cbd5e1; padding:2px 4px;"><select onchange="window.editEbsCodeMasterItemV1199(${origIdx}, 'classRange', this.value)" style="width:100%; border:1px solid transparent; background:transparent; font-size:0.75rem; font-weight:800; padding:3px;">
+                <option value="6-10" ${(it.classRange || "") === "6-10" ? "selected" : ""}>6-10</option>
+                <option value="11-12" ${(it.classRange || "") === "11-12" ? "selected" : ""}>11-12</option>
+                <option value="6-12" ${(!it.classRange || it.classRange === "6-12") ? "selected" : ""}>6-12</option>
+              </select></td>`
+            : "");
+
+        return `<tr style="background:${bg};">
+          <td style="border:1px solid #cbd5e1; padding:4px 6px; text-align:center; font-weight:800; color:#64748b;">${i + 1}</td>
+          <td style="border:1px solid #cbd5e1; padding:2px 4px;"><input type="text" value="${esc(it.code || "")}" oninput="window.editEbsCodeMasterItemV1199(${origIdx}, 'code', this.value)" style="width:100%; border:1px solid transparent; background:transparent; font-family:monospace; font-size:0.78rem; font-weight:900; color:#0369a1; padding:3px 5px;"></td>
+          <td style="border:1px solid #cbd5e1; padding:2px 4px;"><input type="text" value="${esc(it.name || "")}" oninput="window.editEbsCodeMasterItemV1199(${origIdx}, 'name', this.value)" style="width:100%; border:1px solid transparent; background:transparent; font-size:0.76rem; font-weight:800; color:#0f172a; padding:3px 5px;"></td>
+          ${extraTd}
+          <td style="border:1px solid #cbd5e1; padding:2px 4px; text-align:center;"><button type="button" onclick="window.deleteEbsCodeMasterItemV1199(${origIdx})" style="cursor:pointer; background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:5px; padding:2px 7px; font-size:0.72rem; font-weight:800;">🗑️</button></td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="${colSpan}" style="text-align:center; padding:24px; color:#64748b; font-weight:800;">பொருந்தும் குறியீடுகள் ஏதும் இல்லை</td></tr>`;
+    }
+  };
+
   const EBS_F3_RAW_FIELDS_V1171 = [
     { key: "prefix", grp: "BASIC", label: "முன்னொட்டு", width: 82, xlsCol: "Prefix", type: "select", opts: ["திரு.", "திருமதி.", "செல்வி.", "முனைவர்."] },
     { key: "name", grp: "BASIC", label: "ஆசிரியர் பெயர் (English)", width: 165, xlsCol: "Name", isPinnedName: true },
@@ -13272,6 +13673,7 @@ if (typeof window !== "undefined") {
         </div>
         <div style="display:flex; align-items:center; flex-wrap:wrap; gap:5px;">
           ${isMarksMode ? `<button type="button" id="ebsMarksReloadD1BtnV1180" class="btn btn-sm" onclick="window.reloadAdminMarksRawFromD1V1180()" style="background:#d1fae5; color:#065f46; border:1px solid #34d399; font-size:0.72rem; font-weight:900; padding:3px 8px;">🔄 D1 புதுப்பி</button>` : ""}
+          ${!isMarksMode ? `<button type="button" id="ebsRawCodeMasterBtnV1199" class="btn btn-sm" onclick="window.openAdminEbsCodeMasterModalV1199()" style="background:#0ea5e9; color:#fff; border:1px solid #7dd3fc; font-size:0.72rem; font-weight:900; padding:3px 9px;" title="EBS Designation Code &amp; Subject Code சேர்த்தல் மற்றும் மாற்றியமைத்தல்">⚙️ குறியீடுகள்</button>` : ""}
           ${!isMarksMode ? `<button type="button" id="ebsRawErrToggleBtnV1195" class="btn btn-sm" onclick="window.toggleEbsRawErrPanelV1195()" style="display:none; background:#ef4444; color:#fff; border:1px solid #fca5a5; font-size:0.72rem; font-weight:900; padding:3px 9px;" title="F3 &amp; F4 போலி, இரட்டை மற்றும் விடுபட்ட தரவுப் பிழைகளைக் கண்டறிதல் &amp; தானியங்கி திருத்தி">🔍 பிழைக் கண்டறிவி (0)</button>` : ""}
           ${!isMarksMode ? `<button type="button" id="ebsRawSeniorityBtnV1182" class="btn btn-sm" onclick="window.openEbsRawSeniorityModalV1182()" style="background:linear-gradient(135deg,#f59e0b,#d97706); color:#111827; border:1px solid #fde68a; font-size:0.72rem; font-weight:900; padding:3px 9px;">🏆 முன்னுரிமைப் பட்டியல்</button>` : ""}
           <button type="button" id="ebsRawSelOnlyToggleV1181" class="btn btn-sm" onclick="window.toggleEbsRawSelectedOnlyV1181()" style="display:none; background:#ecfdf5; color:#065f46; border:1px solid #34d399; font-size:0.72rem; font-weight:900; padding:3px 8px;">🎯 டிக் மட்டும் (0)</button>
