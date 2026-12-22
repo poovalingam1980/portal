@@ -8992,14 +8992,22 @@ async function downloadSchoolMidTermFormsPdfLandscape(mode, explicitUNo, btnEl) 
           margin: 0,
           jsPDF: { unit: "mm", format: "a4", orientation: "landscape" },
           html2canvas: {
-            scale: 2.4,
+            scale: 2.2,
             useCORS: true,
             backgroundColor: "#ffffff",
             logging: false,
             width: fullW,
-            windowWidth: fullW + 40,
+            height: fullH,
+            windowWidth: fullW,
+            windowHeight: fullH,
             scrollX: 0,
-            scrollY: 0
+            scrollY: 0,
+            onclone: function(clonedDoc) {
+              try {
+                clonedDoc.documentElement.style.cssText = "margin:0 !important;padding:0 !important;overflow:visible !important;background:#ffffff !important;";
+                clonedDoc.body.style.cssText = `margin:0 !important;padding:0 !important;overflow:visible !important;background:#ffffff !important;width:${fullW}px !important;`;
+              } catch (_ce) {}
+            }
           }
         }).from(pageEl);
         canvas = await singleWorker.toCanvas().get("canvas");
