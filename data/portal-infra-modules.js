@@ -8962,3 +8962,37 @@
     if (typeof _origTab30 === "function") _origTab30(tab);
   };
 })();
+
+// === v12.08: Preserve Search Input Cursor & Focus across all DCS / Practical / Audit panels ===
+(function() {
+  const _wrapFocusPreserveV1208 = function(fnName, inputId) {
+    const orig = window[fnName];
+    if (typeof orig !== "function" || orig.__v1208FocusWrapped) return;
+    window[fnName] = function() {
+      const el = document.getElementById(inputId);
+      const wasFocused = Boolean(el && document.activeElement === el);
+      const rawVal = el ? el.value : null;
+      const selStart = (wasFocused && typeof el.selectionStart === "number") ? el.selectionStart : null;
+      const selEnd = (wasFocused && typeof el.selectionEnd === "number") ? el.selectionEnd : null;
+      const ret = orig.apply(this, arguments);
+      if (wasFocused) {
+        const newEl = document.getElementById(inputId);
+        if (newEl) {
+          if (rawVal !== null && newEl.value !== rawVal) newEl.value = rawVal;
+          newEl.focus();
+          if (selStart !== null && typeof newEl.setSelectionRange === "function") {
+            try { newEl.setSelectionRange(selStart, selEnd !== null ? selEnd : selStart); } catch (e) {}
+          }
+        }
+      }
+      return ret;
+    };
+    window[fnName].__v1208FocusWrapped = true;
+  };
+  _wrapFocusPreserveV1208("renderAdmin10thDcsMappingPanelV1119", "admDcs10SearchInpV1119");
+  _wrapFocusPreserveV1208("renderAdmin12thDcsMappingPanelV1122", "admDcs12SearchInpV1122");
+  _wrapFocusPreserveV1208("renderAdmin12thPracPanelV1124", "admPrac12SearchV1124");
+  _wrapFocusPreserveV1208("renderAdmin10thPracPanelV1125", "admPrac10SearchV1125");
+  _wrapFocusPreserveV1208("renderAdminUnmappedCentresAuditV1130", "admUnmapSearchV1130");
+  _wrapFocusPreserveV1208("renderAdminSchoolFacTableV1142", "admSchoolFacSearchV1142");
+})();
