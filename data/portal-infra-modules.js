@@ -3611,29 +3611,19 @@
           }
         });
       });
+      // v12.07 Fast & Safe Fix: Update dcs12Link in-memory/localStorage ONLY — skip 328-request school_extra D1 GET/PUT storm!
+      // School Dashboards already read live 2026-27 centres directly from CEOSVG_DCS_12TH_MAPPING_V1 (< 1.5 sec total save, zero EBS data risk).
       const listU = Array.from(uNoSet);
-      for (let i = 0; i < listU.length; i += 10) {
-        const chunk = listU.slice(i, i + 10);
-        await Promise.all(chunk.map(async (uNo) => {
-          const newLink = linkByUNo[uNo] || null;
-          const ext = typeof getSchoolExtra === "function" ? getSchoolExtra(uNo) : (schoolExtraDataStore[uNo] = schoolExtraDataStore[uNo] || {});
-          if (newLink) {
-            ext.dcs12Link = newLink;
-            if (newLink.is12thCentreHost) { ext.centre12 = newLink.attachedCentre12Code; ext.isExamCentre = true; }
-          } else {
-            delete ext.dcs12Link;
-          }
-          try {
-            if (typeof buildFirebaseEndpoint !== "function") return;
-            const url = buildFirebaseEndpoint("ceosvg_live/school_extra/" + encodeURIComponent(uNo));
-            let rem = {};
-            try { const gr = await fetch(url, { method: "GET", cache: "no-store" }); if (gr && gr.ok) { const p = await gr.json(); if (p && typeof p === "object") rem = p; } } catch (e) {}
-            const merged = Object.assign({}, rem, { uNo: uNo, dcs12Link: newLink });
-            if (newLink && newLink.is12thCentreHost) { merged.centre12 = newLink.attachedCentre12Code; merged.isExamCentre = true; }
-            await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(merged) });
-          } catch (e) {}
-        }));
-      }
+      listU.forEach((uNo) => {
+        const newLink = linkByUNo[uNo] || null;
+        const ext = typeof getSchoolExtra === "function" ? getSchoolExtra(uNo) : (schoolExtraDataStore[uNo] = schoolExtraDataStore[uNo] || {});
+        if (newLink) {
+          ext.dcs12Link = newLink;
+          if (newLink.is12thCentreHost) { ext.centre12 = newLink.attachedCentre12Code; ext.isExamCentre = true; }
+        } else {
+          delete ext.dcs12Link;
+        }
+      });
       if (typeof safeSetStorage === "function") safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore, true);
     }
 
