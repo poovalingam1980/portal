@@ -1,5 +1,5 @@
 // ============================================================================
-// portal.ceosvg.in — data/portal-ebs.js (v11.87 — School Multi-Select Filter & 1-Click F1-F4 All Excel Export)
+// portal.ceosvg.in — data/portal-ebs.js (v11.88 — Instant Non-Blocking D1 Raw Save, try/finally Guard & Toast z-index Fix)
 // Phase 1 Modular Split (3/3): EBS 2026-27 (F1-F4), SSLC/HSC 2027 Camp Teachers
 //   Reports, Full-Screen Raw Data Editor, RA Audit Monitor, Seniority List &
 //   12th PG Exclude Manager
@@ -6951,7 +6951,7 @@ formatEbsChildCentrePrintValue(st.childCentre1, ""), formatEbsChildCentrePrintVa
 });
 return { f1Row, f2Row, f3Rows, f4Rows };
 }
-async function saveSchoolEbs2026Data(showNotification, optionalUNo) {
+async function saveSchoolEbs2026Data(showNotification, optionalUNo, skipBlockingSheetSync) {
 const resolvedUNo = String(
 optionalUNo ||
 (activeSchoolSession && activeSchoolSession.uNo) ||
@@ -7032,6 +7032,7 @@ if (typeof pushCloudUpdate === "function") {
 pushCloudUpdate("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore, `School [${uNo}] updated EBS 2026-27 (F1-F4)`, uNo, packet);
 }
 let sheetSyncRes = null;
+const _runGoogleSheetSyncV1188 = async () => {
 if (typeof sendToGoogleSheetBackend === "function") {
   if (typeof window.updateEbsGoogleSheetSyncStatusBadge === "function") {
     window.updateEbsGoogleSheetSyncStatusBadge("syncing", `⏳ பள்ளி [${uNo}] EBS ➔ Google Sheet ஒத்திசைக்கப்படுகிறது...`, uNo);
@@ -7087,6 +7088,12 @@ if (typeof sendToGoogleSheetBackend === "function") {
   showToast(`✅ பள்ளி [${uNo}] EBS 2026-27 (F1–F4) விவரங்கள் Firebase & D1-இல் சேமிக்கப்பட்டன!`, "#16a34a");
 }
 return sheetSyncRes;
+};
+if (skipBlockingSheetSync) {
+  _runGoogleSheetSyncV1188().catch(() => {});
+  return { ok: _ebsCloudSaveOkV1160, d1Saved: _ebsCloudSaveOkV1160, sheetSyncBackground: true, error: _ebsCloudSaveErrV1160 };
+}
+return await _runGoogleSheetSyncV1188();
 }
 const EXAM_DUTY_STORAGE_KEY = "CEOSVG_EXAM_DUTY_APPOINTMENTS_V1";
 const EXAM_DUTY_META_KEY = "CEOSVG_EXAM_DUTY_META_V1";
@@ -13964,6 +13971,7 @@ if (typeof window !== "undefined") {
     }
     const btn = document.getElementById("ebsF3RawSaveBtnV1171");
     if (btn) { btn.disabled = true; btn.textContent = "⏳ D1-இல் சேமிக்கிறது..."; }
+    try {
 
     const touchedSchools = new Set();
     const f1ExplicitlyEdited = new Set();
@@ -14158,8 +14166,8 @@ if (typeof window !== "undefined") {
           recalcSchoolEbsF1StaffCountsFromList(uNo);
         }
         if (typeof saveSchoolEbs2026Data === "function") {
-          await saveSchoolEbs2026Data(false, uNo);
-          syncedOk++;
+          const _sRes = await saveSchoolEbs2026Data(false, uNo, true);
+          if (!_sRes || _sRes.d1Saved !== false) syncedOk++;
         }
       } catch (e) {}
     }
@@ -14174,8 +14182,25 @@ if (typeof window !== "undefined") {
     window.renderAdminEbsF3RawGridV1171(false);
     if (typeof renderAdminEbsMasterUI === "function") renderAdminEbsMasterUI();
 
+    if (btn) {
+      btn.textContent = `✅ சேமிக்கப்பட்டது (${syncedOk})`;
+      btn.style.background = "#16a34a";
+      btn.style.borderColor = "#16a34a";
+      setTimeout(() => { updateEbsRawLiveIndicatorsV1178(); }, 2600);
+    }
     if (typeof showToast === "function") {
-      showToast(`✅ EBS (F1–F4) ${allTot.rows} வரிசைகளின் திருத்தங்கள் (${syncedOk}/${touchedSchools.size} பள்ளிகள்) D1-இல் சேமிக்கப்பட்டன!`, "#15803d");
+      showToast(`✅ EBS (F1–F4) ${allTot.rows} வரிசைகளின் திருத்தங்கள் (${syncedOk}/${touchedSchools.size} பள்ளிகள்) D1-இல் சேமிக்கப்பட்டன!`, "#15803d", true);
+    }
+    } catch (_rawSaveErr) {
+      console.error("[EBS Raw Save v11.88] Error:", _rawSaveErr);
+      if (typeof showToast === "function") {
+        showToast(`⚠️ D1 சேமிப்பில் பிழை: ${(_rawSaveErr && _rawSaveErr.message) ? _rawSaveErr.message : String(_rawSaveErr)}`, "#dc2626", true);
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+      if (typeof updateEbsRawLiveIndicatorsV1178 === "function" && btn && !btn.textContent.startsWith("✅")) {
+        updateEbsRawLiveIndicatorsV1178();
+      }
     }
   };
 
