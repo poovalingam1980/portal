@@ -842,21 +842,37 @@ if (!boxEl) return;
 boxEl.textContent = computePresentPostTenureTamil(dojEl ? dojEl.value : "");
 }
 function formatDateDisplayDMY(dateStr) {
-  if (!dateStr) return "";
+  if (dateStr == null || dateStr === "") return "";
+  if (typeof dateStr === "number" && Number.isFinite(dateStr) && dateStr > 10000 && dateStr < 80000) {
+    const dt = new Date(Math.round((dateStr - 25569) * 86400 * 1000));
+    if (!isNaN(dt.getTime())) {
+      return `${String(dt.getUTCDate()).padStart(2, "0")}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${dt.getUTCFullYear()}`;
+    }
+  }
   const s = String(dateStr).trim();
   if (!s || s === "-") return s;
-  // YYYY-MM-DD or YYYY/MM/DD (with optional time suffix)
-  const mIso = s.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})(?:[T\s,].*)?$/);
+  if (/^\d{5}$/.test(s)) {
+    const num = Number(s);
+    if (num > 10000 && num < 80000) {
+      const dt = new Date(Math.round((num - 25569) * 86400 * 1000));
+      if (!isNaN(dt.getTime())) {
+        return `${String(dt.getUTCDate()).padStart(2, "0")}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${dt.getUTCFullYear()}`;
+      }
+    }
+  }
+  // YYYY-MM-DD or YYYY/MM/DD or YYYY.MM.DD (with optional time suffix)
+  const mIso = s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})(?:[T\s,].*)?$/);
   if (mIso) {
     return `${String(mIso[3]).padStart(2, "0")}-${String(mIso[2]).padStart(2, "0")}-${mIso[1]}`;
   }
-  // DD/MM/YYYY or D-M-YYYY (with optional time suffix)
-  const mDmy = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})(?:[T\s,].*)?$/);
+  // DD/MM/YYYY or D-M-YYYY or DD.MM.YYYY (with optional time suffix)
+  const mDmy = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})(?:[T\s,].*)?$/);
   if (mDmy) {
     return `${String(mDmy[1]).padStart(2, "0")}-${String(mDmy[2]).padStart(2, "0")}-${mDmy[3]}`;
   }
   return s;
 }
+window.normalizeEbsDateToDMYV1201 = formatDateDisplayDMY;
 
 function formatDateTimeDisplayDMY(dtStr) {
   if (!dtStr) return "";
@@ -5637,6 +5653,50 @@ function closeEbsStaffProfileModal() {
 const modal = document.getElementById("ebsStaffProfileModal");
 if (modal) modal.classList.remove("active");
 }
+window.compressExemptionCertDataUriV1201 = function(dataUri, maxChars) {
+  const limit = Number(maxChars) || 35000;
+  return new Promise((resolve) => {
+    try {
+      if (typeof dataUri !== "string" || !dataUri.startsWith("data:image/") || dataUri.length <= limit) return resolve(dataUri);
+      const img = new Image();
+      img.onload = function() {
+        try {
+          const steps = [[720, 0.58], [580, 0.48], [460, 0.40], [360, 0.34]];
+          let best = dataUri;
+          for (let i = 0; i < steps.length; i++) {
+            const maxDim = steps[i][0], qual = steps[i][1];
+            let w = img.naturalWidth || img.width || maxDim;
+            let h = img.naturalHeight || img.height || maxDim;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.max(1, Math.round(w * ratio));
+              h = Math.max(1, Math.round(h * ratio));
+            }
+            const c = document.createElement("canvas");
+            c.width = w; c.height = h;
+            const ctx = c.getContext("2d");
+            if (ctx) {
+              ctx.fillStyle = "#ffffff";
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              best = c.toDataURL("image/jpeg", qual);
+              if (best.length <= limit) break;
+            }
+          }
+          resolve(best);
+        } catch (_e) { resolve(dataUri); }
+      };
+      img.onerror = function() { resolve(dataUri); };
+      img.src = dataUri;
+    } catch (_e2) { resolve(dataUri); }
+  });
+};
+function safeSheetCertUrlV1201(val) {
+  const s = String(val || "").trim();
+  if (!s) return "";
+  if (s.startsWith("data:") || s.length > 45000) return "[சான்றிதழ் போர்ட்டலில் இணைக்கப்பட்டுள்ளது]";
+  return s;
+}
 function onEbsExemptionCertificateSelected(fileInput) {
 const file = fileInput && fileInput.files && fileInput.files[0];
 if (!file) return;
@@ -5647,15 +5707,23 @@ fileInput.value = "";
 return;
 }
 const reader = new FileReader();
-reader.onload = function(evt) {
+reader.onload = async function(evt) {
+let finalDataUri = String(evt.target.result || "");
+let finalMime = file.type || "application/pdf";
+if (finalDataUri.startsWith("data:image/") && finalDataUri.length > 35000 && typeof window.compressExemptionCertDataUriV1201 === "function") {
+  try {
+    finalDataUri = await window.compressExemptionCertDataUriV1201(finalDataUri, 35000);
+    finalMime = "image/jpeg";
+  } catch (_cmpErr) {}
+}
 _pendingExemptionCertUpload = {
 fileName: file.name,
-mimeType: file.type || "application/pdf",
-base64Data: String(evt.target.result || "")
+mimeType: finalMime,
+base64Data: finalDataUri
 };
 if (statusEl) {
 statusEl.style.color = "#b45309";
-statusEl.innerHTML = `⏳ கோப்பு தேர்ந்தெடுக்கப்பட்டது: <strong>${escapeHtmlAttr(file.name)}</strong> — Google Drive-இல் சேமிக்க <strong>"☁️ பதிவேற்று"</strong> அல்லது <strong>"💾 Save"</strong> பொத்தானை அழுத்தவும்.`;
+statusEl.innerHTML = `⏳ கோப்பு தேர்ந்தெடுக்கப்பட்டது (பாதுகாப்பாகச் சுருக்கப்பட்டது): <strong>${escapeHtmlAttr(file.name)}</strong> — சேமிக்க <strong>"☁️ பதிவேற்று"</strong> அல்லது <strong>"💾 Save"</strong> பொத்தானை அழுத்தவும்.`;
 }
 triggerUploadEbsExemptionCertificate();
 };
@@ -6918,7 +6986,7 @@ formatDateDisplayDMY(st.dojSchool),
 st.pracSslc1 || "", st.pracHsc1 || "", st.pracHsc2 || "",
 st.dutySslcWork || "", st.dutySslcCentre || "", st.dutyHseWork || "", st.dutyHseCentre || "",
 st.dutyCampWork || "", st.dutyCampCentre || "",
-formatEbsChildCentrePrintValue(st.childCentre1, ""), formatEbsChildCentrePrintValue(st.childCentre2, st.childCentre1), st.exemptionGround || "None", st.exemptionOtherSpec || (/^(none|not applicable)$/i.test(st.exemptionGround || "None") ? (st.exemptionGround || "None") : ""), st.exemptionCertUrl || "", nowStr
+formatEbsChildCentrePrintValue(st.childCentre1, ""), formatEbsChildCentrePrintValue(st.childCentre2, st.childCentre1), st.exemptionGround || "None", st.exemptionOtherSpec || (/^(none|not applicable)$/i.test(st.exemptionGround || "None") ? (st.exemptionGround || "None") : ""), safeSheetCertUrlV1201(st.exemptionCertUrl), nowStr
 ];
 });
 const f4Rows = nonTeachList.map((st, idx) => {
@@ -6945,7 +7013,7 @@ st.mobile || "", st.altMobile || "", st.email || "", st.resPlace || "", st.resDi
 st.prefCamp || "01-Sivagangai",
 st.dutySslcWork || "", st.dutySslcCentre || "", st.dutyHseWork || "", st.dutyHseCentre || "",
 st.dutyCampWork || "", st.dutyCampCentre || "",
-formatEbsChildCentrePrintValue(st.childCentre1, ""), formatEbsChildCentrePrintValue(st.childCentre2, st.childCentre1), st.exemptionGround || "None", st.exemptionOtherSpec || (/^(none|not applicable)$/i.test(st.exemptionGround || "None") ? (st.exemptionGround || "None") : ""), st.exemptionCertUrl || "", nowStr
+formatEbsChildCentrePrintValue(st.childCentre1, ""), formatEbsChildCentrePrintValue(st.childCentre2, st.childCentre1), st.exemptionGround || "None", st.exemptionOtherSpec || (/^(none|not applicable)$/i.test(st.exemptionGround || "None") ? (st.exemptionGround || "None") : ""), safeSheetCertUrlV1201(st.exemptionCertUrl), nowStr
 ];
 });
 return { f1Row, f2Row, f3Rows, f4Rows };
@@ -6962,10 +7030,37 @@ if (!resolvedUNo) return;
 const uNo = resolvedUNo;
 const schObj = (masterSchools || []).find(s => String(s.uNo) === uNo) || activeSchoolSession || { uNo, sn: 1 };
 const extra = getSchoolExtra(uNo);
+// v12.01 Guard 1: Compress oversized base64 certs (< 35 KB) & strip duplicate base64 copy from extra.staff
+try {
+  if (extra && extra.ebs2026 && extra.ebs2026.staffProfiles && typeof extra.ebs2026.staffProfiles === "object") {
+    const _spKeysV1201 = Object.keys(extra.ebs2026.staffProfiles);
+    for (let _ki = 0; _ki < _spKeysV1201.length; _ki++) {
+      const _p = extra.ebs2026.staffProfiles[_spKeysV1201[_ki]];
+      if (_p && typeof _p.exemptionCertUrl === "string" && _p.exemptionCertUrl.startsWith("data:image/") && _p.exemptionCertUrl.length > 35000 && typeof window.compressExemptionCertDataUriV1201 === "function") {
+        _p.exemptionCertUrl = await window.compressExemptionCertDataUriV1201(_p.exemptionCertUrl, 35000);
+      }
+    }
+  }
+  if (extra && Array.isArray(extra.staff)) {
+    extra.staff.forEach(_st => {
+      if (_st && typeof _st.exemptionCertUrl === "string" && _st.exemptionCertUrl.startsWith("data:")) {
+        _st.exemptionCertUrl = "";
+      }
+    });
+  }
+} catch (_certGuardErr) {}
+const packet = buildSchoolEbsSheetPacket(uNo, schObj.sn || 1);
+// v12.01 Guard 2: Empty-Staff Wipe Guard — never overwrite D1/Google Sheet with 0 staff if school previously had staff profiles!
+const _existingProfCountV1201 = (extra && extra.ebs2026 && extra.ebs2026.staffProfiles) ? Object.keys(extra.ebs2026.staffProfiles).length : 0;
+if (_existingProfCountV1201 > 0 && (!packet.f3Rows || packet.f3Rows.length === 0) && (!packet.f4Rows || packet.f4Rows.length === 0) && !window.__ceosvgAllowEmptyStaffSaveV1201) {
+  if (typeof showToast === "function") {
+    showToast(`🛡️ பாதுகாப்புத் தடை: பள்ளி [${uNo}] பணியாளர் பட்டியல் காலியாக உள்ளதால் கிளவுட் தரவு அழியாமல் தடுக்கப்பட்டது. பக்கத்தைப் புதுப்பித்து (Refresh) மீண்டும் முயற்சிக்கவும்.`, "#dc2626", true);
+  }
+  return false;
+}
 window._activeSyncTargetUNo = uNo;
 extra.updatedAt = new Date().toISOString();
 safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore, true);
-const packet = buildSchoolEbsSheetPacket(uNo, schObj.sn || 1);
 const ebsSheetId = getDedicatedEbsSheetId();
 // v11.60 Fix: Strict HTTP res.ok check + 1x auto-retry (with token refresh on 401/403) + Offline Retry Queue + real warning on failure!
 let _ebsCloudSaveOkV1160 = true;
@@ -12515,9 +12610,9 @@ if (typeof window !== "undefined") {
           nameTa: String(st.nameTa || "").trim(),
           ifhrmsId: String(st.ifhrmsId || "").trim(),
           gender: String(st.gender || "").trim(),
-          dob: String(st.dob || "").trim(),
+          dob: formatDateDisplayDMY(st.dob),
           age: String(st.age || "").trim(),
-          dor: String(st.dor || "").trim(),
+          dor: formatDateDisplayDMY(st.dor),
           desigCode: resolveEbsDesigCodeStrV1193(st.desig, isHss),
           desig: String(st.desig || "").trim(),
           qualification: String(st.qualification || "").trim(),
@@ -12532,12 +12627,12 @@ if (typeof window !== "undefined") {
           nature: String(st.nature || "").trim(),
           typeOfContract: String(st.typeOfContract || "").trim(),
           modeFirstApp: String(st.modeFirstApp || "").trim(),
-          dojService: String(st.dojService || "").trim(),
+          dojService: formatDateDisplayDMY(st.dojService),
           firstJoinPost: String(st.firstJoinPost || "").trim(),
           modePresPost: String(st.modePresPost || "").trim(),
-          dojPresPost: String(st.dojPresPost || "").trim(),
-          dojSchool: String(st.dojSchool || "").trim(),
-          unitTransferDate: String(st.unitTransferDate || "").trim(),
+          dojPresPost: formatDateDisplayDMY(st.dojPresPost),
+          dojSchool: formatDateDisplayDMY(st.dojSchool),
+          unitTransferDate: formatDateDisplayDMY(st.unitTransferDate),
           sub6: String(c("6").sub || "").trim(), med6: String(c("6").med || "").trim(),
           sub7: String(c("7").sub || "").trim(), med7: String(c("7").med || "").trim(),
           sub8: String(c("8").sub || "").trim(), med8: String(c("8").med || "").trim(),
@@ -13312,7 +13407,12 @@ if (typeof window !== "undefined") {
     const row = rows.find(r => r.rowKey === rowKey);
     if (!row) return;
 
-    const val = String(el.value == null ? "" : el.value).trim();
+    const _DATE_KEYS_V1201 = new Set(["dob", "dor", "dojService", "dojPresPost", "dojSchool", "unitTransferDate"]);
+    let val = String(el.value == null ? "" : el.value).trim();
+    if (_DATE_KEYS_V1201.has(fieldKey) && val) {
+      const _normD = formatDateDisplayDMY(val);
+      if (_normD !== val) { val = _normD; el.value = val; }
+    }
     if (!window._ebsRawDirtyByFormV1178[fk]) window._ebsRawDirtyByFormV1178[fk] = {};
     const dirty = window._ebsRawDirtyByFormV1178[fk];
     const td = el.closest("td");
@@ -14472,7 +14572,12 @@ if (typeof window !== "undefined") {
         }
 
         const directUpdates = {};
-        DIRECT_KEYS.forEach(k => { if (k in changes) directUpdates[k] = changes[k]; });
+        const _RAW_DATE_KEYS_V1201 = new Set(["dob", "dor", "dojService", "dojPresPost", "dojSchool", "unitTransferDate"]);
+        DIRECT_KEYS.forEach(k => {
+          if (k in changes) {
+            directUpdates[k] = (_RAW_DATE_KEYS_V1201.has(k) && changes[k]) ? formatDateDisplayDMY(changes[k]) : changes[k];
+          }
+        });
         if ("desig" in directUpdates && typeof normalizeCanonicalStaffDesignation === "function") {
           directUpdates.desig = normalizeCanonicalStaffDesignation(directUpdates.desig);
         }

@@ -14122,54 +14122,10 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
 
   let _autoRevokingSet = new Set();
 
+  // v12.01 Guard: NEVER auto-mutate or background-PUT D1/Google Sheet on login/load!
+  // Only explicit Admin or School edits may modify and save school data.
   async function autoRevokeFinalLockIfViolated(report) {
-    if (!report || !report.uNo || report.totalIssues === 0) return false;
-    if (!isSchoolEbsLockedRaw(report.uNo)) return false;
-    if (_autoRevokingSet.has(report.uNo)) return true;
-    _autoRevokingSet.add(report.uNo);
-    try {
-      const extra = getSchoolExtra(report.uNo);
-      if (extra && extra.ebs2026) {
-        const revObj = {
-          locked: false,
-          unlockedAt: new Date().toISOString(),
-          autoRevokedAt: new Date().toISOString(),
-          autoRevokedReason: `போலி/ஒரே அலைபேசி எண் அல்லது மின்னஞ்சல் (${report.totalIssues} முரண்பாடுகள்) கண்டறியப்பட்டதால் இறுதிப் பூட்டு தானாக இரத்து செய்யப்பட்டது.`
-        };
-        extra.ebs2026.finalLock = revObj;
-        extra.ebs2026.hmFinalLock = revObj;
-        window.__ceosvgV931AllowSystemSave = true;
-        try {
-          if (typeof saveSchoolEbs2026Data === "function") {
-            await saveSchoolEbs2026Data(false, report.uNo);
-          }
-        } finally {
-          window.__ceosvgV931AllowSystemSave = false;
-        }
-        if (typeof appendAdminAuditLog === "function") {
-          const schObj = (typeof masterSchools !== "undefined" && Array.isArray(masterSchools))
-            ? (masterSchools.find(s => String(s.uNo) === String(report.uNo)) || {})
-            : {};
-          appendAdminAuditLog({
-            category: "EBS_DATA",
-            actionType: "⚠️ Final Lock தானியங்கி இரத்து (v9.60)",
-            uNo: String(report.uNo),
-            schoolName: schObj.nameTa || schObj.nameEn || ("U.No " + report.uNo),
-            block: schObj.block || "",
-            actor: "கணினி தானியங்கி சரிபார்ப்பு (v9.60)",
-            summary: `பள்ளி [U.No: ${report.uNo}]: போலி எண் (${report.fakeMobiles.length}), ஒரே அலைபேசி (${report.dupMobiles.length}), போலி/ஒரே மின்னஞ்சல் (${report.fakeEmails.length + report.dupEmails.length}) கண்டறியப்பட்டதால் FINAL LOCK இரத்து செய்யப்பட்டது.`
-          });
-        }
-        if (typeof showToast === "function") {
-          showToast("⚠️ போலி/நகல் அலைபேசி எண் அல்லது மின்னஞ்சல் கண்டறியப்பட்டதால் உங்கள் பள்ளியின் FINAL LOCK இரத்து செய்யப்பட்டது! அவற்றைச் சரிசெய்து மீண்டும் Lock செய்யவும்.", "#dc2626", true);
-        }
-      }
-      return true;
-    } catch (e) {
-      return false;
-    } finally {
-      setTimeout(() => _autoRevokingSet.delete(report.uNo), 4000);
-    }
+    return false;
   }
 
   function escV931(s) { return window.escCeoCloudV1185(s); }
