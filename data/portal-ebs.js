@@ -4127,10 +4127,14 @@ const nm = String(c.centreName || c.nameEn || "").trim();
 return (no && nm) ? `${no} - ${nm}` : (nm || no);
 }).filter(Boolean)
 ];
+// v12.06: EBS last-year (2025-26) 12th Exam Centres Archive (independent of 2026-27 active School Dashboard centres)
+const _ebs12ArcSrcV1206 = (typeof window.getEbs2025_26Archive12thCentresV1206 === "function")
+  ? window.getEbs2025_26Archive12thCentresV1206()
+  : (INITIAL_EXAM_CENTRES || []);
 const ce12OnlyList = [
-...(INITIAL_EXAM_CENTRES || []).map(c => {
-const no = String(c.centreNo || c.cNo || "").trim();
-const nm = String(c.centreName || c.nameEn || "").trim();
+...(_ebs12ArcSrcV1206 || []).map(c => {
+const no = String(c.centreNo || c.cNo || c.centreCode || "").trim();
+const nm = String(c.centreName || c.nameEn || c.nameTa || "").trim();
 return (no && nm) ? `${no} - ${nm}` : (nm || no);
 }).filter(Boolean)
 ];
@@ -16230,4 +16234,41 @@ if (typeof window !== "undefined") {
     if (typeof showToast === "function") showToast("♻️ தவிர்க்கப்பட்ட அனைவரும் மீண்டும் சேர்க்கப்பட்டனர்.", "#15803d");
   };
 
+})();
+
+// === v12.06: 2025-26 12th Exam Centres Archive Loader for EBS Dropdowns ===
+(function() {
+  const ARC_KEY = "CEOSVG_EXAM_CENTRES_12_ARCHIVE_2025_26";
+  const ARC_PATH = "ceosvg_live/stores/" + ARC_KEY;
+  window.getEbs2025_26Archive12thCentresV1206 = function() {
+    if (Array.isArray(window._ceosvgExamCentres12Archive2025_26) && window._ceosvgExamCentres12Archive2025_26.length > 0) {
+      return window._ceosvgExamCentres12Archive2025_26;
+    }
+    try {
+      const saved = (typeof safeGetStorage === "function") ? safeGetStorage(ARC_KEY, null) : null;
+      const arr = saved && Array.isArray(saved.centres) ? saved.centres : (Array.isArray(saved) ? saved : null);
+      if (arr && arr.length > 0) {
+        window._ceosvgExamCentres12Archive2025_26 = arr;
+        return arr;
+      }
+    } catch (e) {}
+    return (typeof INITIAL_EXAM_CENTRES !== "undefined" && Array.isArray(INITIAL_EXAM_CENTRES)) ? INITIAL_EXAM_CENTRES : [];
+  };
+  window.loadEbs2025_26Archive12thCentresV1206 = async function() {
+    try {
+      if (typeof buildFirebaseEndpoint !== "function") return window.getEbs2025_26Archive12thCentresV1206();
+      const resp = await fetch(buildFirebaseEndpoint(ARC_PATH), { method: "GET", cache: "no-store" });
+      if (resp && resp.ok) {
+        const data = await resp.json().catch(() => null);
+        const arr = data && Array.isArray(data.centres) ? data.centres : (Array.isArray(data) ? data : null);
+        if (arr && arr.length > 0) {
+          window._ceosvgExamCentres12Archive2025_26 = arr;
+          if (typeof safeSetStorage === "function") safeSetStorage(ARC_KEY, data, true);
+          return arr;
+        }
+      }
+    } catch (e) {}
+    return window.getEbs2025_26Archive12thCentresV1206();
+  };
+  setTimeout(function() { window.loadEbs2025_26Archive12thCentresV1206().catch(function(){}); }, 1800);
 })();

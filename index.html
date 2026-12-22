@@ -1,19 +1,27 @@
 <!DOCTYPE html>
 <html lang="ta">
 <head>
-<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v12.03)</title>
+<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v12.06)</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <script>
 // === CEOSVG v11.49: Auto-Detect Newer Live index.html & Bypass Stale Browser Cache ===
 (function(){
-  var CUR_VER = "v12.05";
+  var CUR_VER = "v12.06";
   document.addEventListener("DOMContentLoaded", function() {
     var b = document.getElementById("portalVersionLoginBadge");
     if (b) b.textContent = "பதிப்பு " + CUR_VER;
   });
   window.CEOSVG_PORTAL_VERSION = CUR_VER;
+  try {
+    var _curU = new URL(location.href);
+    var _qv = _curU.searchParams.get("v");
+    if (_qv && _qv !== CUR_VER && typeof history !== "undefined" && typeof history.replaceState === "function") {
+      _curU.searchParams.delete("v");
+      history.replaceState(null, "", _curU.pathname + (_curU.search || "") + (_curU.hash || ""));
+    }
+  } catch (_uErr) {}
   try {
     if (location.protocol.indexOf("http") !== 0) return;
     if (sessionStorage.getItem("CEOSVG_VER_CHECKED") === CUR_VER) return;
@@ -3984,14 +3992,14 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
       </div>
       <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
         <button type="button" class="btn btn-primary btn-sm" onclick="window.openAddNew12thCentreModalV1122()" style="font-weight:900; background:#1d4ed8; border-color:#1e40af;">➕ புதிய 12th மையம் சேர்</button>
-        <button type="button" class="btn btn-primary btn-sm" onclick="window.openAdmin12thDcsUploadModalV1122()" style="font-weight:900; background:#7c3aed; border-color:#6d28d9;">🎓 12th DCS Excel பதிவேற்று</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.openAdmin12thDcsUploadModalV1122()" style="font-weight:900; background:#7c3aed; border-color:#6d28d9;">🎓 12th DCS (CSV / Excel) பதிவேற்று</button>
         <button type="button" class="btn btn-outline btn-sm" onclick="window.loadAdmin12thDcsMappingFromD1V1122(true)" style="font-weight:800; color:#0369a1; border-color:#38bdf8; background:#f0f9ff;">🔄 Refresh D1</button>
         <button type="button" class="btn btn-success btn-sm" onclick="window.exportAdmin12thDcsCsvV1122()" style="font-weight:800; background:#15803d; border-color:#15803d;">📥 CSV பதிவிறக்கு</button>
         <button type="button" class="btn btn-outline btn-sm" onclick="window.printAdmin12thDcsReportV1122()" style="font-weight:800; color:#4c1d95; border-color:#c4b5fd; background:#f5f3ff;">🖨️ Print A4</button>
       </div>
     </div>
     <div id="admDcs12BodyV1122" style="font-size:0.84rem; color:#64748b; text-align:center; padding:12px;">
-      ⏳ D1 தரவு சரிபார்க்கப்படுகிறது... அல்லது <strong>🎓 12th DCS Excel பதிவேற்று</strong> பொத்தானைக் கிளிக் செய்யவும்.
+      ⏳ D1 தரவு சரிபார்க்கப்படுகிறது... அல்லது <strong>🎓 12th DCS (CSV / Excel) பதிவேற்று</strong> பொத்தானைக் கிளிக் செய்யவும்.
     </div>
   </div>
   <div id="admDcs10PracPaneWrapV1125" style="display:none;">
@@ -8127,7 +8135,7 @@ if (typeof window.showPortalAlertToastV1131 !== "function") {
 </script>
 <script src="data/portal-core.js?v=12.05"></script>
 <script src="data/portal-ra-core.js?v=11.84"></script>
-<script src="data/portal-ebs.js?v=12.05"></script>
+<script src="data/portal-ebs.js?v=12.06"></script>
 
 <!-- HM FINAL DECLARATION LOCK MODAL -->
 <div id="ebsHmFinalLockModal" class="modal-backdrop">
@@ -9322,7 +9330,7 @@ label[for] { cursor: pointer; }
 
   const MODULES = {
     ra: "data/portal-ra-engine.js?v=11.64",
-    infra: "data/portal-infra-modules.js?v=11.60"
+    infra: "data/portal-infra-modules.js?v=12.06"
   };
   const loaded = { ra: false, infra: false };
   const loading = { ra: null, infra: null };

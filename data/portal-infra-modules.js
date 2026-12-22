@@ -3518,6 +3518,7 @@
 // ============================================================================
 (function() {
   const DCS12_CLOUD_PATH = "ceosvg_live/stores/CEOSVG_DCS_12TH_MAPPING_V1";
+  const DCS12_ARCHIVE_2025_26_PATH = "ceosvg_live/stores/CEOSVG_EXAM_CENTRES_12_ARCHIVE_2025_26";
   window._ceosvgDcs12LiveDataV1122 = null;
   window._ceosvgDcs12ParsedDraftV1122 = null;
 
@@ -3652,19 +3653,20 @@
     modal.style.cssText = "position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.74);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:14px;";
     modal.innerHTML = `
       <div style="background:#fff;width:100%;max-width:1000px;max-height:92vh;border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,0.4);display:flex;flex-direction:column;overflow:hidden;border:2px solid #7c3aed;">
-        <div style="background:linear-gradient(135deg,#4c1d95 0%,#6d28d9 55%,#7c3aed 100%);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div style="background:#0f294a;color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
           <div>
-            <div style="font-size:1.05rem;font-weight:900;">🎓 12-ஆம் வகுப்பு (+2) DCS Excel பதிவேற்றம் (HSC Exam Centres &amp; Attached Schools)</div>
-            <div style="font-size:0.76rem;opacity:0.93;margin-top:2px;"><code>SIVAGANGAI_12th_DCS_March2026.xlsx</code> கோப்பைப் பதிவேற்றி 91 தேர்வு மையங்கள் &amp; இணைப்புப் பள்ளிகளை இணைக்கவும்.</div>
+            <div style="font-size:1.05rem;font-weight:900;">🎓 12-ஆம் வகுப்பு (+2) புதிய DCS (CSV / Excel) பதிவேற்றம் — March 2027</div>
+            <div style="font-size:0.76rem;opacity:0.93;margin-top:2px;">புதிய 2026–27 (March 2027) DCS கோப்பைப் பதிவேற்றவும். கடந்த ஆண்டின் (2025–26) தேர்வு மையங்கள் தானாக EBS Archive-இல் பாதுகாக்கப்படும்.</div>
           </div>
           <button type="button" onclick="document.getElementById('admDcs12ModalV1122').remove()" style="background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.35);color:#fff;border-radius:8px;padding:6px 12px;font-weight:900;cursor:pointer;">✕ Close</button>
         </div>
         <div style="padding:16px 18px;overflow-y:auto;flex:1;">
-          <div style="background:#f5f3ff;border:2px dashed #8b5cf6;border-radius:12px;padding:16px;text-align:center;margin-bottom:12px;">
-            <div style="font-size:0.92rem;font-weight:900;color:#4c1d95;margin-bottom:8px;">📂 12th (+2) DCS Excel (.xlsx / .xls / .csv) கோப்பைத் தேர்ந்தெடுக்கவும்</div>
-            <input type="file" accept=".xlsx,.xls,.csv" onchange="window.handleAdmin12thDcsFileSelectV1122(event)" style="display:inline-block;padding:8px 12px;background:#fff;border:1.5px solid #7c3aed;border-radius:8px;font-weight:800;cursor:pointer;max-width:100%;">
+          <div style="background:#eff6ff;border:1.5px dashed #1d4ed8;border-radius:10px;padding:16px;text-align:center;margin-bottom:12px;">
+            <div style="font-size:0.92rem;font-weight:900;color:#0f294a;margin-bottom:8px;">📂 12th (+2) DCS (.csv / .xlsx / .xls) கோப்பைத் தேர்ந்தெடுக்கவும்</div>
+            <input type="file" accept=".csv,.xlsx,.xls" onchange="window.handleAdmin12thDcsFileSelectV1122(event)" style="display:inline-block;padding:8px 12px;background:#fff;border:1.5px solid #1d4ed8;border-radius:8px;font-weight:800;cursor:pointer;max-width:100%;">
+            <div style="font-size:0.75rem;color:#1e40af;font-weight:700;margin-top:8px;">📦 கடந்த ஆண்டு (2025–26) தேர்வு மையங்கள் EBS டிராப்டவுனுக்காகத் தனியே சேமிக்கப்படும் • புதிய மையங்கள் பள்ளி முகப்பில் பிரதிபலிக்கும்.</div>
           </div>
-          <div id="admDcs12PreviewAreaV1122" style="text-align:center;padding:20px;color:#64748b;font-weight:700;font-size:0.84rem;">கோப்பைத் தேர்ந்தெடுத்தவுடன் 91 தேர்வு மையங்கள் &amp; இணைப்புப் பள்ளிகளின் முன்னோட்டம் இங்கே தோன்றும்.</div>
+          <div id="admDcs12PreviewAreaV1122" style="text-align:center;padding:20px;color:#64748b;font-weight:700;font-size:0.84rem;">கோப்பைத் தேர்ந்தெடுத்தவுடன் புதிய 12th தேர்வு மையங்கள் &amp; இணைப்புப் பள்ளிகளின் முன்னோட்டம் இங்கே தோன்றும்.</div>
         </div>
         <div style="padding:12px 18px;background:#f8fafc;border-top:1.5px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div id="admDcs12FooterProgV1122" style="font-size:0.82rem;font-weight:800;color:#4c1d95;">தயார் நிலை</div>
@@ -3688,30 +3690,33 @@
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(new Uint8Array(buf), { type: "array" });
       const mat = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
-      let hdrRow = -1, iCC = -1, iCN = -1, iDGE = -1, iSN = -1, iCnt = -1;
+      let hdrRow = -1, iCC = -1, iCN = -1, iDGE = -1, iUdise = -1, iSN = -1, iCnt = -1;
       for (let r = 0; r < Math.min(mat.length, 10); r++) {
         const low = (mat[r] || []).map(x => String(x || "").trim().toLowerCase());
-        if (low.some(x => x.includes("dge") || x.includes("school code")) && low.some(x => x.includes("centre"))) {
+        if (low.some(x => x.includes("dge") || x.includes("school code") || x.includes("udise")) && low.some(x => x.includes("centre"))) {
           hdrRow = r;
           iCC = low.findIndex(x => x.includes("centre") && x.includes("code"));
           iCN = low.findIndex(x => x.includes("centre") && x.includes("name"));
           iDGE = low.findIndex(x => x.includes("dge") || x.includes("school code"));
+          iUdise = low.findIndex(x => x.includes("udise"));
           iSN = low.findIndex(x => x.includes("school") && x.includes("name"));
-          iCnt = low.findIndex(x => x.includes("count") || x.includes("மாணவர்"));
+          iCnt = low.findIndex(x => x.includes("candidate") || x.includes("count") || x.includes("மாணவர்"));
           break;
         }
       }
-      if (hdrRow === -1 || iCC === -1 || iDGE === -1) {
-        prev.innerHTML = `<div style="color:#dc2626;font-weight:800;">⚠️ Centre Code &amp; DGE School Code நெடுவரிசைகள் கோப்பில் கண்டறியப்படவில்லை.</div>`;
+      if (hdrRow === -1 || iCC === -1 || (iDGE === -1 && iUdise === -1)) {
+        prev.innerHTML = `<div style="color:#dc2626;font-weight:800;">⚠️ Centre Code &amp; DGE / UDISE Code நெடுவரிசைகள் கோப்பில் கண்டறியப்படவில்லை.</div>`;
         return;
       }
 
-      const byDge = {}, byC12 = {};
+      const byDge = {}, byUdise = {}, byC12 = {};
       const allSch = Array.isArray(masterSchools) ? masterSchools : [];
       allSch.forEach(s => {
         if (!s) return;
         const d = String(s.dgeNo || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
         if (d) byDge[d] = s;
+        const ud = String(s.udiseNo || "").replace(/[^0-9]/g, "");
+        if (ud) byUdise[ud] = s;
         const c12 = String(s.centre12 || "").trim();
         if (c12 && c12 !== "-") byC12[c12] = s;
       });
@@ -3721,10 +3726,11 @@
         const row = mat[r] || [];
         const c6 = String(row[iCC] || "").trim().replace(/[^0-9]/g, "");
         const cname = iCN !== -1 ? String(row[iCN] || "").trim() : ("Centre " + c6);
-        const dge = String(row[iDGE] || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+        const dge = iDGE !== -1 ? String(row[iDGE] || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
+        const udise = iUdise !== -1 ? String(row[iUdise] || "").trim().replace(/[^0-9]/g, "") : "";
         const sname = iSN !== -1 ? String(row[iSN] || "").trim() : "";
         const cnt = iCnt !== -1 ? (parseInt(String(row[iCnt] || "0"), 10) || 0) : 0;
-        if (!c6 || !dge) continue;
+        if (!c6 || (!dge && !udise)) continue;
         if (!cMap[c6]) {
           const hSch = byC12[c6] || null;
           cMap[c6] = {
@@ -3735,7 +3741,7 @@
             schools: []
           };
         }
-        const mSch = byDge[dge] || null;
+        const mSch = (dge && byDge[dge]) || (udise && byUdise[udise]) || null;
         if (!cMap[c6].hostUNo && mSch && String(mSch.nameEn || "").toUpperCase().includes(cname.slice(0, 12).toUpperCase())) {
           cMap[c6].hostUNo = String(mSch.uNo);
           cMap[c6].hostNameTa = String(mSch.nameTa || mSch.nameEn || cname);
@@ -3780,15 +3786,82 @@
     if (!draft || !draft.centres || !draft.centres.length) return;
     const btn = document.getElementById("admDcs12SaveBtnV1122");
     const foot = document.getElementById("admDcs12FooterProgV1122");
-    if (btn) { btn.disabled = true; btn.textContent = "⏳ D1-இல் சேமிக்கப்படுகிறது..."; }
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ 2025–26 Archive & D1 சேமிப்பு..."; }
+
+    // v12.06 Step 1: Preserve existing 2025-26 12th Exam Centres into dedicated Archive for EBS dropdowns (only once if not already archived)
+    let archived2526Count = 0;
+    try {
+      let alreadyArchived = false;
+      if (typeof buildFirebaseEndpoint === "function") {
+        const chk = await fetch(buildFirebaseEndpoint(DCS12_ARCHIVE_2025_26_PATH), { method: "GET", cache: "no-store" });
+        if (chk && chk.ok) {
+          const exArc = await chk.json().catch(() => null);
+          if (exArc && Array.isArray(exArc.centres) && exArc.centres.length > 0) {
+            alreadyArchived = true;
+            archived2526Count = exArc.centres.length;
+            window._ceosvgExamCentres12Archive2025_26 = exArc.centres;
+          }
+        }
+      }
+      if (!alreadyArchived) {
+        const prevLive = window._ceosvgDcs12LiveDataV1122;
+        let arcList = [];
+        if (prevLive && Array.isArray(prevLive.centres) && prevLive.centres.length > 0) {
+          arcList = prevLive.centres.map((c, idx) => ({
+            sn: idx + 1,
+            uNo: c.hostUNo || "",
+            centreNo: String(c.centreCode || "").trim(),
+            block: c.block || "-",
+            centreName: c.centreName || c.hostNameTa || "",
+            nameTa: c.hostNameTa || c.centreName || ""
+          })).filter(c => c.centreNo || c.centreName);
+        } else if (typeof getEffectiveExamCentres12List === "function") {
+          arcList = getEffectiveExamCentres12List().map((c, idx) => ({
+            sn: idx + 1,
+            uNo: c.uNo || "",
+            centreNo: String(c.centreNo || c.cNo || "").trim(),
+            block: c.block || "-",
+            centreName: c.centreName || c.nameEn || "",
+            nameTa: c.nameTa || c.centreName || ""
+          })).filter(c => c.centreNo || c.centreName);
+        }
+        if (arcList.length > 0) {
+          const arcPayload = {
+            academicYear: "2025-26",
+            archivedAt: new Date().toISOString(),
+            centres: arcList
+          };
+          archived2526Count = arcList.length;
+          window._ceosvgExamCentres12Archive2025_26 = arcList;
+          if (typeof safeSetStorage === "function") safeSetStorage("CEOSVG_EXAM_CENTRES_12_ARCHIVE_2025_26", arcPayload, true);
+          if (typeof buildFirebaseEndpoint === "function") {
+            await fetch(buildFirebaseEndpoint(DCS12_ARCHIVE_2025_26_PATH), {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(arcPayload)
+            });
+          }
+        }
+      }
+    } catch (_arcErr) {}
+
+    // v12.06 Step 2: Collect both previously linked schools & newly linked schools so School Dashboards refresh cleanly
+    const prevData = window._ceosvgDcs12LiveDataV1122;
+    const uNoUnion = new Set();
+    if (prevData && Array.isArray(prevData.centres)) {
+      prevData.centres.forEach(c => (c.schools || []).forEach(s => { if (s && s.uNo) uNoUnion.add(String(s.uNo).trim()); }));
+    }
+    draft.academicYear = "2026-27 (March 2027)";
     window._ceosvgDcs12LiveDataV1122 = draft;
-    const allUNos = [];
-    draft.centres.forEach(c => (c.schools || []).forEach(s => { if (s.uNo) allUNos.push(s.uNo); }));
+    draft.centres.forEach(c => (c.schools || []).forEach(s => { if (s && s.uNo) uNoUnion.add(String(s.uNo).trim()); }));
+    const allUNos = Array.from(uNoUnion);
+
+    if (btn) btn.textContent = "⏳ புதிய 2026–27 மையங்கள் D1-இல் சேமிக்கப்படுகிறது...";
     await persistDcs12DataAndSchoolsV1122(allUNos);
     window.switchAdminDcsTabV1122("12");
     if (btn) { btn.disabled = false; btn.textContent = `✅ நிறைவடைந்தது (${draft.centres.length} Centres)`; }
-    if (foot) foot.innerHTML = `<span style="color:#15803d;">✅ ${draft.centres.length} 12th மையங்கள் &amp; ${allUNos.length} பள்ளிகள் D1-இல் சேமிக்கப்பட்டன!</span>`;
-    if (typeof showToast === "function") showToast(`✅ ${draft.centres.length} 12th தேர்வு மையங்கள் & ${allUNos.length} பள்ளிகள் D1-இல் இணைக்கப்பட்டன!`, "#15803d");
+    if (foot) foot.innerHTML = `<span style="color:#1d4ed8;">✅ 2026–27: ${draft.centres.length} மையங்கள் &amp; ${allUNos.length} பள்ளிகள் புதுப்பிக்கப்பட்டன! (📦 2025–26 EBS Archive: ${archived2526Count} மையங்கள் பாதுகாக்கப்பட்டுள்ளன)</span>`;
+    if (typeof showToast === "function") showToast(`✅ 2026–27: ${draft.centres.length} 12th மையங்கள் புதுப்பிக்கப்பட்டன! 2025–26 (${archived2526Count} மையங்கள்) EBS Archive-இல் பாதுகாக்கப்பட்டுள்ளன.`, "#1d4ed8");
   };
 
   window.loadAdmin12thDcsMappingFromD1V1122 = async function(showNotify) {
