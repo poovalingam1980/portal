@@ -3061,9 +3061,9 @@ async function pullSingleSchoolDataFromFirebase(uNo, forceLive) {
       fetch(mkUrl("ceosvg_live/school_extra/" + uEnc), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
       fetch(mkUrl("ceosvg_live/ebs_2026_27/" + uEnc), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
       fetch(mkUrl("ceosvg_live/exam_result_analysis_by_uno/" + uEnc), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
-      fetch(mkUrl("ceosvg_live/stores/CEOSVG_STAFF_OVERRIDES"), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
-      fetch(mkUrl("ceosvg_live/stores/CEOSVG_USER_EDITED_STAFF_VAULT_V1"), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
-      fetch(mkUrl("ceosvg_live/stores/CEOSVG_EMIS_DELETED_MAP_V1"), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
+      (window.CEOSVG_EBS_PRIMARY_MODE_V1202 !== false) ? Promise.resolve(null) : fetch(mkUrl("ceosvg_live/stores/CEOSVG_STAFF_OVERRIDES"), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
+      (window.CEOSVG_EBS_PRIMARY_MODE_V1202 !== false) ? Promise.resolve(null) : fetch(mkUrl("ceosvg_live/stores/CEOSVG_USER_EDITED_STAFF_VAULT_V1"), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
+      (window.CEOSVG_EBS_PRIMARY_MODE_V1202 !== false) ? Promise.resolve(null) : fetch(mkUrl("ceosvg_live/stores/CEOSVG_EMIS_DELETED_MAP_V1"), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
       fetch(mkUrl("ceosvg_live/stores/CEOSVG_RESOLVED_DELETE_REQ_MAP_V1"), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
       fetch(mkUrl("ceosvg_live/stores/CEOSVG_DELETE_REQUESTS"), fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null)
     ]);
@@ -12307,12 +12307,17 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
       if (!hasTok && typeof window.refreshWorkerSessionTokenV88 === "function") {
         try { await window.refreshWorkerSessionTokenV88("school", cleanUNo, false); } catch (e) {}
       }
-      const keys = [
-        "ceosvg_live/emis_staff_meta",
-        `ceosvg_live/emis_staff_by_uno/${cleanUNo}`,
-        `ceosvg_live/emis_split_by_uno/${cleanUNo}`,
-        `ceosvg_live/ebs_f1_supp_by_uno/${cleanUNo}`
-      ];
+      const keys = (window.CEOSVG_EBS_PRIMARY_MODE_V1202 !== false)
+        ? [
+            `ceosvg_live/emis_split_by_uno/${cleanUNo}`,
+            `ceosvg_live/ebs_f1_supp_by_uno/${cleanUNo}`
+          ]
+        : [
+            "ceosvg_live/emis_staff_meta",
+            `ceosvg_live/emis_staff_by_uno/${cleanUNo}`,
+            `ceosvg_live/emis_split_by_uno/${cleanUNo}`,
+            `ceosvg_live/ebs_f1_supp_by_uno/${cleanUNo}`
+          ];
       const resp = await fetch(`${workerBase}/__d1/read`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -12546,13 +12551,14 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
           return count;
         }
 
+        const _skipBulkEmisV1203 = (window.CEOSVG_EBS_PRIMARY_MODE_V1202 !== false);
         const [metaRes, staffCnt] = await Promise.all([
-          fetch(`${workerBase}/__d1/read`, {
+          _skipBulkEmisV1203 ? Promise.resolve(null) : fetch(`${workerBase}/__d1/read`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ keys: ["ceosvg_live/emis_staff_meta"] })
           }).then(r => (r && r.ok ? r.json() : null)).catch(() => null),
-          fetchAllPrefix("ceosvg_live/emis_staff_by_uno/", (uNo, rows) => {
+          _skipBulkEmisV1203 ? Promise.resolve(0) : fetchAllPrefix("ceosvg_live/emis_staff_by_uno/", (uNo, rows) => {
             if (Array.isArray(rows)) {
               window.EMIS_STAFF_DATA.byUNo[uNo] = rows;
               fetchedByUNo[uNo] = rows;

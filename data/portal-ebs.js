@@ -7047,9 +7047,17 @@ try {
     const _spKeysV1201 = Object.keys(extra.ebs2026.staffProfiles);
     for (let _ki = 0; _ki < _spKeysV1201.length; _ki++) {
       const _p = extra.ebs2026.staffProfiles[_spKeysV1201[_ki]];
-      if (_p && typeof _p.exemptionCertUrl === "string" && _p.exemptionCertUrl.startsWith("data:image/") && _p.exemptionCertUrl.length > 35000 && typeof window.compressExemptionCertDataUriV1201 === "function") {
+      if (!_p) continue;
+      const _hasExempV1203 = Boolean(_p.exemptionGround && !/^(none|not applicable|-)?$/i.test(String(_p.exemptionGround).trim()));
+      if (!_hasExempV1203 && _p.exemptionCertUrl) {
+        _p.exemptionCertUrl = "";
+        _p.exemptionCertName = "";
+      } else if (typeof _p.exemptionCertUrl === "string" && _p.exemptionCertUrl.startsWith("data:image/") && _p.exemptionCertUrl.length > 35000 && typeof window.compressExemptionCertDataUriV1201 === "function") {
         _p.exemptionCertUrl = await window.compressExemptionCertDataUriV1201(_p.exemptionCertUrl, 35000);
       }
+    }
+    if (window.CEOSVG_EBS_PRIMARY_MODE_V1202 !== false && Array.isArray(extra.ebs2026.removedStaffIds) && extra.ebs2026.removedStaffIds.length > 0) {
+      extra.ebs2026.removedStaffIds = [];
     }
   }
   if (extra && Array.isArray(extra.staff)) {
