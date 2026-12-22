@@ -8911,7 +8911,8 @@ async function downloadSchoolMidTermFormsPdfLandscape(mode, explicitUNo, btnEl) 
   // NEVER call html2pdf().toContainer(), which defaults to Portrait 816px and clips the right 25% of the table!
   const RENDER_WIDTH_PX = 1180;
   const tempContainer = document.createElement("div");
-  tempContainer.style.cssText = `position:fixed; left:0; top:0; width:${RENDER_WIDTH_PX}px; min-width:${RENDER_WIDTH_PX}px; max-width:${RENDER_WIDTH_PX}px; background:#ffffff !important; z-index:-9999; opacity:0; pointer-events:none; overflow:visible !important;`;
+  tempContainer.id = "ceosvgPdfCapWrapV1209_" + Date.now();
+  tempContainer.style.cssText = `position:absolute; left:0; top:0; margin:0; padding:0; width:${RENDER_WIDTH_PX}px; min-width:${RENDER_WIDTH_PX}px; max-width:${RENDER_WIDTH_PX}px; background:#ffffff !important; z-index:-9999; opacity:0.01; pointer-events:none; overflow:visible !important;`;
   document.body.appendChild(tempContainer);
 
   try {
@@ -8943,16 +8944,19 @@ async function downloadSchoolMidTermFormsPdfLandscape(mode, explicitUNo, btnEl) 
       tempContainer.innerHTML = `<div style="width:${RENDER_WIDTH_PX}px; min-width:${RENDER_WIDTH_PX}px; padding:6px 8px; background:#ffffff; box-sizing:border-box; overflow:visible !important;">${pageHtmlBlocks[idx]}</div>`;
       const pageEl = tempContainer.firstElementChild;
 
-      // Normalize any font-weight:900 on Tamil text inside pageEl to 700 so html2canvas renders Tamil vowel matras cleanly
-      pageEl.querySelectorAll("td, th, div, span, strong").forEach(el => {
-        el.style.letterSpacing = "0px";
+      // v12.09: Fix Tamil vowel ligatures (matras) & eliminate left-side cropping via isolated onclone capture
+      pageEl.querySelectorAll("td, th, div, span, strong, b").forEach(el => {
+        el.style.letterSpacing = "normal";
+        el.style.wordSpacing = "normal";
+        el.style.fontVariantLigatures = "normal";
+        el.style.textRendering = "optimizeLegibility";
         if (/[஀-௿]/.test(el.textContent || "")) {
-          el.style.fontFamily = "'Nirmala UI', 'Latha', 'Noto Sans Tamil', 'Segoe UI', Arial, sans-serif";
-          el.style.fontWeight = "700";
+          el.style.fontFamily = "'Noto Sans Tamil', 'Nirmala UI', 'Latha', 'Segoe UI', Arial, sans-serif";
+          el.style.fontWeight = "600";
         }
       });
 
-      await new Promise(r => setTimeout(r, 40));
+      await new Promise(r => setTimeout(r, 50));
 
       let canvas = null;
       const fullW = Math.max(RENDER_WIDTH_PX, pageEl.scrollWidth || RENDER_WIDTH_PX);
@@ -8960,18 +8964,28 @@ async function downloadSchoolMidTermFormsPdfLandscape(mode, explicitUNo, btnEl) 
 
       if (typeof window.html2canvas === "function") {
         canvas = await window.html2canvas(pageEl, {
-          scale: 2.4,
+          scale: 2.2,
           useCORS: true,
           backgroundColor: "#ffffff",
           logging: false,
           width: fullW,
           height: fullH,
-          windowWidth: fullW + 40,
-          windowHeight: fullH + 40,
-          x: 0,
-          y: 0,
+          windowWidth: fullW,
+          windowHeight: fullH,
           scrollX: 0,
-          scrollY: 0
+          scrollY: 0,
+          onclone: function(clonedDoc) {
+            try {
+              clonedDoc.documentElement.style.cssText = "margin:0 !important;padding:0 !important;overflow:visible !important;background:#ffffff !important;";
+              clonedDoc.body.style.cssText = `margin:0 !important;padding:0 !important;overflow:visible !important;background:#ffffff !important;width:${fullW}px !important;`;
+              const cWrap = clonedDoc.getElementById(tempContainer.id);
+              if (cWrap) {
+                cWrap.style.cssText = `position:static !important;left:0 !important;top:0 !important;margin:0 !important;padding:0 !important;width:${fullW}px !important;opacity:1 !important;background:#ffffff !important;overflow:visible !important;`;
+                clonedDoc.body.innerHTML = "";
+                clonedDoc.body.appendChild(cWrap);
+              }
+            } catch (_ce) {}
+          }
         });
       } else {
         const singleWorker = html2pdf().set({
@@ -10457,7 +10471,8 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
 
   const RENDER_WIDTH_PX = 1080;
   const tempContainer = document.createElement("div");
-  tempContainer.style.cssText = `position:fixed; left:0; top:0; width:${RENDER_WIDTH_PX}px; min-width:${RENDER_WIDTH_PX}px; background:#ffffff !important; z-index:-9999; opacity:0; pointer-events:none; overflow:visible !important;`;
+  tempContainer.id = "ceosvgProgPdfWrapV1209_" + Date.now();
+  tempContainer.style.cssText = `position:absolute; left:0; top:0; margin:0; padding:0; width:${RENDER_WIDTH_PX}px; min-width:${RENDER_WIDTH_PX}px; background:#ffffff !important; z-index:-9999; opacity:0.01; pointer-events:none; overflow:visible !important;`;
   document.body.appendChild(tempContainer);
 
   try {
@@ -10502,12 +10517,22 @@ async function downloadStudentProgressReportPdf(targetModeOrStuId, btnEl) {
         logging: false,
         width: fullW,
         height: fullH,
-        windowWidth: fullW + 40,
-        windowHeight: fullH + 40,
-        x: 0,
-        y: 0,
+        windowWidth: fullW,
+        windowHeight: fullH,
         scrollX: 0,
-        scrollY: 0
+        scrollY: 0,
+        onclone: function(clonedDoc) {
+          try {
+            clonedDoc.documentElement.style.cssText = "margin:0 !important;padding:0 !important;overflow:visible !important;background:#ffffff !important;";
+            clonedDoc.body.style.cssText = `margin:0 !important;padding:0 !important;overflow:visible !important;background:#ffffff !important;width:${fullW}px !important;`;
+            const cWrap = clonedDoc.getElementById(tempContainer.id);
+            if (cWrap) {
+              cWrap.style.cssText = `position:static !important;left:0 !important;top:0 !important;margin:0 !important;padding:0 !important;width:${fullW}px !important;opacity:1 !important;background:#ffffff !important;overflow:visible !important;`;
+              clonedDoc.body.innerHTML = "";
+              clonedDoc.body.appendChild(cWrap);
+            }
+          } catch (_ce) {}
+        }
       });
 
       const imgData = canvas.toDataURL("image/jpeg", 0.96);

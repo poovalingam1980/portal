@@ -16867,12 +16867,51 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
       const margin = 6;
 
       const host = document.createElement("div");
-      host.style.cssText = "position:fixed; left:-10000px; top:0; width:760px; background:#fff; z-index:-1;";
+      host.id = "ceosvgMrPdfHostV1209_" + Date.now();
+      host.style.cssText = "position:absolute; left:0; top:0; margin:0; padding:0; width:760px; background:#ffffff; z-index:-9999; opacity:0.01; pointer-events:none; overflow:visible;";
       document.body.appendChild(host);
 
       for (let i = 0; i < pageHtmlList.length; i++) {
         host.innerHTML = pageHtmlList[i];
-        const canvas = await html2canvas(host.firstElementChild, { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false });
+        const pgEl = host.firstElementChild;
+        if (pgEl) {
+          pgEl.querySelectorAll("td, th, div, span, strong, b").forEach(el => {
+            el.style.letterSpacing = "normal";
+            el.style.wordSpacing = "normal";
+            el.style.fontVariantLigatures = "normal";
+            if (/[஀-௿]/.test(el.textContent || "")) {
+              el.style.fontFamily = "'Noto Sans Tamil', 'Nirmala UI', 'Latha', 'Segoe UI', Arial, sans-serif";
+              el.style.fontWeight = "600";
+            }
+          });
+        }
+        await new Promise(r => setTimeout(r, 40));
+        const fullW = Math.max(760, (pgEl && pgEl.scrollWidth) || 760);
+        const fullH = Math.max(200, (pgEl && pgEl.scrollHeight) || 1050);
+        const canvas = await html2canvas(pgEl, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: "#ffffff",
+          logging: false,
+          width: fullW,
+          height: fullH,
+          windowWidth: fullW,
+          windowHeight: fullH,
+          scrollX: 0,
+          scrollY: 0,
+          onclone: function(clonedDoc) {
+            try {
+              clonedDoc.documentElement.style.cssText = "margin:0 !important;padding:0 !important;overflow:visible !important;background:#ffffff !important;";
+              clonedDoc.body.style.cssText = `margin:0 !important;padding:0 !important;overflow:visible !important;background:#ffffff !important;width:${fullW}px !important;`;
+              const cHost = clonedDoc.getElementById(host.id);
+              if (cHost) {
+                cHost.style.cssText = `position:static !important;left:0 !important;top:0 !important;margin:0 !important;padding:0 !important;width:${fullW}px !important;opacity:1 !important;background:#ffffff !important;overflow:visible !important;`;
+                clonedDoc.body.innerHTML = "";
+                clonedDoc.body.appendChild(cHost);
+              }
+            } catch (_ce) {}
+          }
+        });
         const imgData = canvas.toDataURL("image/jpeg", 0.94);
         const availW = pageW - margin * 2;
         const availH = pageH - margin * 2;
@@ -18277,3 +18316,193 @@ window.openHigherEducationGuidanceSsoV1165 = async function() {
     }
   }
 };
+
+
+// ============================================================================
+// v12.09: 1-CLICK SCHOOL COMPLETE BACKUP (.JSON) & SAFE RESTORE (D1 SYNC)
+// ============================================================================
+(function() {
+  window.downloadSchoolFullBackupJsonV1209 = async function() {
+    const s = (typeof activeSchoolSession !== "undefined" && activeSchoolSession) ? activeSchoolSession : null;
+    if (!s || !s.uNo) {
+      if (typeof showToast === "function") showToast("⚠️ முதலில் பள்ளி முகப்பில் உள்நுழையவும்.", "#d97706");
+      return;
+    }
+    const uNo = String(s.uNo).trim();
+    try {
+      const ext = (typeof getSchoolExtra === "function")
+        ? JSON.parse(JSON.stringify(getSchoolExtra(uNo) || {}))
+        : JSON.parse(JSON.stringify((typeof schoolExtraDataStore === "object" && schoolExtraDataStore[uNo]) || {}));
+      const raStore = (typeof getExamResultAnalysisStore === "function")
+        ? (getExamResultAnalysisStore() || {})
+        : ((typeof safeGetStorage === "function" ? safeGetStorage("CEOSVG_EXAM_RESULT_ANALYSIS_2026_V1", {}) : {}) || {});
+      const schoolRa = raStore[uNo] ? JSON.parse(JSON.stringify(raStore[uNo])) : null;
+      const ebsProfs = (ext && ext.ebs2026 && ext.ebs2026.staffProfiles && typeof ext.ebs2026.staffProfiles === "object")
+        ? Object.keys(ext.ebs2026.staffProfiles).length : 0;
+      const raTermsCount = (schoolRa && typeof schoolRa === "object") ? Object.keys(schoolRa).length : 0;
+
+      const backupObj = {
+        meta: {
+          schema: "CEOSVG_SCHOOL_BACKUP_V1",
+          portalVersion: window.CEOSVG_PORTAL_VERSION || "v12.09",
+          exportedAt: new Date().toISOString(),
+          uNo: uNo,
+          udiseNo: String(s.udiseNo || ""),
+          schoolNameEn: String(s.nameEn || ""),
+          schoolNameTa: String(s.nameTa || ""),
+          ebsStaffCount: ebsProfs,
+          raTermsCount: raTermsCount
+        },
+        schoolExtra: ext,
+        examResultAnalysis: schoolRa
+      };
+
+      const blob = new Blob([JSON.stringify(backupObj, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const dt = new Date().toISOString().slice(0, 10);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `CEOSVG_Backup_UNo_${uNo}_${dt}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      if (typeof showToast === "function") {
+        showToast(`✅ பள்ளி [${uNo}] முழு Backup கோப்பு பதிவிறக்கப்பட்டது! (EBS பணியாளர்கள்: ${ebsProfs}, தேர்வுப் பகுப்பாய்வுப் பிரிவுகள்: ${raTermsCount})`, "#1d4ed8", true);
+      }
+    } catch (err) {
+      if (typeof showToast === "function") showToast("❌ Backup உருவாக்கத்தில் பிழை: " + (err && err.message ? err.message : err), "#dc2626");
+    }
+  };
+
+  window._ceosvgPendingSchoolBackupV1209 = null;
+
+  window.openSchoolBackupRestoreModalV1209 = function() {
+    const s = (typeof activeSchoolSession !== "undefined" && activeSchoolSession) ? activeSchoolSession : null;
+    if (!s || !s.uNo) {
+      if (typeof showToast === "function") showToast("⚠️ முதலில் பள்ளி முகப்பில் உள்நுழையவும்.", "#d97706");
+      return;
+    }
+    const old = document.getElementById("schBackupRestoreModalV1209");
+    if (old) old.remove();
+    window._ceosvgPendingSchoolBackupV1209 = null;
+
+    const modal = document.createElement("div");
+    modal.id = "schBackupRestoreModalV1209";
+    modal.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.72);display:flex;align-items:center;justify-content:center;padding:14px;";
+    modal.innerHTML = `
+      <div style="background:#ffffff;width:100%;max-width:600px;border-radius:12px;border:1.5px solid #1d4ed8;overflow:hidden;box-shadow:0 16px 40px rgba(15,41,74,0.28);">
+        <div style="background:#0f294a;color:#ffffff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:1rem;font-weight:900;">📂 பள்ளித் தரவு Backup மீட்டெடுப்பு (Restore Backup)</div>
+            <div style="font-size:0.75rem;color:#bfdbfe;margin-top:2px;">பள்ளி U.NO: ${String(s.uNo)} — ${String(s.nameTa || s.nameEn || "")}</div>
+          </div>
+          <button type="button" onclick="document.getElementById('schBackupRestoreModalV1209').remove()" style="background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.35);color:#fff;border-radius:6px;padding:4px 10px;font-weight:800;cursor:pointer;">✕ Close</button>
+        </div>
+        <div style="padding:16px 18px;">
+          <div style="background:#eff6ff;border:1.5px dashed #1d4ed8;border-radius:8px;padding:14px;text-align:center;margin-bottom:12px;">
+            <div style="font-size:0.86rem;font-weight:800;color:#0f294a;margin-bottom:8px;">முன்பு பதிவிறக்கிய <code>CEOSVG_Backup_UNo_${String(s.uNo)}_*.json</code> கோப்பைத் தேர்ந்தெடுக்கவும்</div>
+            <input type="file" accept=".json,application/json" onchange="window.handleSchoolBackupFileSelectV1209(event)" style="display:inline-block;padding:6px 10px;background:#fff;border:1px solid #93c5fd;border-radius:6px;font-weight:700;cursor:pointer;max-width:100%;">
+          </div>
+          <div id="schBackupRestorePreviewV1209" style="font-size:0.82rem;color:#475569;text-align:center;padding:8px;">
+            பாதுகாப்பு சோதனை: இந்தப் பள்ளியின் (U.NO: <strong>${String(s.uNo)}</strong>) Backup கோப்பை மட்டுமே மீட்டெடுக்க முடியும்.
+          </div>
+        </div>
+        <div style="padding:12px 18px;background:#f8fafc;border-top:1px solid #cbd5e1;display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('schBackupRestoreModalV1209').remove()">✕ ரத்து செய்</button>
+          <button type="button" id="schBackupRestoreExecBtnV1209" class="btn btn-primary btn-sm" disabled onclick="window.executeSchoolBackupRestoreV1209()">🔄 Cloudflare D1-இல் மீட்டெடு (Restore)</button>
+        </div>
+      </div>`;
+    document.body.appendChild(modal);
+  };
+
+  window.handleSchoolBackupFileSelectV1209 = async function(ev) {
+    const file = ev && ev.target && ev.target.files && ev.target.files[0];
+    const prev = document.getElementById("schBackupRestorePreviewV1209");
+    const btn = document.getElementById("schBackupRestoreExecBtnV1209");
+    const s = (typeof activeSchoolSession !== "undefined" && activeSchoolSession) ? activeSchoolSession : null;
+    if (!file || !prev || !s) return;
+    window._ceosvgPendingSchoolBackupV1209 = null;
+    if (btn) btn.disabled = true;
+
+    try {
+      const txt = await file.text();
+      const parsed = JSON.parse(txt);
+      if (!parsed || !parsed.meta || parsed.meta.schema !== "CEOSVG_SCHOOL_BACKUP_V1") {
+        prev.innerHTML = `<div style="color:#b91c1c;font-weight:800;">⚠️ இது செல்லுபடியாகும் CEOSVG School Backup (.json) கோப்பு அல்ல.</div>`;
+        return;
+      }
+      if (String(parsed.meta.uNo || "").trim() !== String(s.uNo || "").trim()) {
+        prev.innerHTML = `<div style="color:#b91c1c;font-weight:800;">🛡️ பாதுகாப்புத் தடை: இந்த Backup கோப்பு வேறு பள்ளிக்குரியது (U.NO: ${parsed.meta.uNo}). உங்கள் பள்ளி (U.NO: ${s.uNo}) கோப்பை மட்டும் தேர்ந்தெடுக்கவும்.</div>`;
+        return;
+      }
+      const staffCnt = (parsed.schoolExtra && parsed.schoolExtra.ebs2026 && parsed.schoolExtra.ebs2026.staffProfiles)
+        ? Object.keys(parsed.schoolExtra.ebs2026.staffProfiles).length : 0;
+      const raCnt = (parsed.examResultAnalysis && typeof parsed.examResultAnalysis === "object")
+        ? Object.keys(parsed.examResultAnalysis).length : 0;
+      const dtStr = parsed.meta.exportedAt ? new Date(parsed.meta.exportedAt).toLocaleString("en-IN") : "-";
+      window._ceosvgPendingSchoolBackupV1209 = parsed;
+      prev.innerHTML = `
+        <div style="text-align:left;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 12px;color:#0f294a;">
+          <div style="font-weight:900;margin-bottom:4px;">✅ Backup கோப்பு சரிபார்க்கப்பட்டது!</div>
+          <div>📅 Backup தேதி/நேரம்: <strong>${dtStr}</strong></div>
+          <div>👨‍🏫 EBS 2026–27 பணியாளர்கள்: <strong>${staffCnt}</strong></div>
+          <div>📊 தேர்வுப் பகுப்பாய்வு (Result Analysis) பதிவுகள்: <strong>${raCnt > 0 ? "உள்ளது" : "இல்லை"}</strong></div>
+        </div>`;
+      if (btn) btn.disabled = false;
+    } catch (err) {
+      prev.innerHTML = `<div style="color:#b91c1c;font-weight:800;">⚠️ கோப்பைப் படிப்பதில் பிழை: ${String(err && err.message || err)}</div>`;
+    }
+  };
+
+  window.executeSchoolBackupRestoreV1209 = async function() {
+    const backup = window._ceosvgPendingSchoolBackupV1209;
+    const s = (typeof activeSchoolSession !== "undefined" && activeSchoolSession) ? activeSchoolSession : null;
+    const btn = document.getElementById("schBackupRestoreExecBtnV1209");
+    if (!backup || !s || String(backup.meta.uNo) !== String(s.uNo)) return;
+    const uNo = String(s.uNo).trim();
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ Cloudflare D1-இல் மீட்டெடுக்கப்படுகிறது..."; }
+
+    try {
+      const uEnc = encodeURIComponent(uNo);
+      if (backup.schoolExtra && typeof backup.schoolExtra === "object") {
+        backup.schoolExtra.updatedAt = new Date().toISOString();
+        if (typeof schoolExtraDataStore === "object" && schoolExtraDataStore) {
+          schoolExtraDataStore[uNo] = backup.schoolExtra;
+        }
+        if (typeof safeSetStorage === "function") safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore, true);
+        if (typeof buildFirebaseEndpoint === "function") {
+          await fetch(buildFirebaseEndpoint("ceosvg_live/school_extra/" + uEnc), {
+            method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(backup.schoolExtra)
+          });
+          if (backup.schoolExtra.ebs2026) {
+            const pkt = (typeof buildSchoolEbsSheetPacket === "function") ? buildSchoolEbsSheetPacket(uNo, s.sn || 1) : {};
+            await fetch(buildFirebaseEndpoint("ceosvg_live/ebs_2026_27/" + uEnc), {
+              method: "PUT", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ uNo: uNo, ebs2026: backup.schoolExtra.ebs2026, sheetRows: pkt, updatedAt: backup.schoolExtra.updatedAt })
+            });
+          }
+        }
+      }
+      if (backup.examResultAnalysis && typeof backup.examResultAnalysis === "object") {
+        const raStore = (typeof getExamResultAnalysisStore === "function") ? (getExamResultAnalysisStore() || {}) : {};
+        raStore[uNo] = backup.examResultAnalysis;
+        if (typeof safeSetStorage === "function") safeSetStorage("CEOSVG_EXAM_RESULT_ANALYSIS_2026_V1", raStore, true);
+        if (typeof buildFirebaseEndpoint === "function") {
+          await fetch(buildFirebaseEndpoint("ceosvg_live/exam_result_analysis/" + uEnc), {
+            method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(backup.examResultAnalysis)
+          });
+        }
+      }
+      if (typeof renderSchoolDashboard === "function") renderSchoolDashboard();
+      const modal = document.getElementById("schBackupRestoreModalV1209");
+      if (modal) modal.remove();
+      if (typeof showToast === "function") {
+        showToast(`✅ பள்ளி [${uNo}] தரவுகள் Backup-இலிருந்து Cloudflare D1-இல் வெற்றிகரமாக மீட்டெடுக்கப்பட்டன!`, "#1d4ed8", true);
+      }
+    } catch (err) {
+      if (btn) { btn.disabled = false; btn.textContent = "🔄 Cloudflare D1-இல் மீட்டெடு (Restore)"; }
+      if (typeof showToast === "function") showToast("❌ மீட்டெடுப்பதில் பிழை: " + (err && err.message ? err.message : err), "#dc2626");
+    }
+  };
+})();
