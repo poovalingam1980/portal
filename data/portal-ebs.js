@@ -1,5 +1,5 @@
 // ============================================================================
-// portal.ceosvg.in — data/portal-ebs.js (v11.93 — EBS Raw Editor Designation Code & Main/10th/12th Subject Code Columns)
+// portal.ceosvg.in — data/portal-ebs.js (v11.94 — Fixed tr is not defined in EBS Raw Grid Re-render after D1 Save)
 // Phase 1 Modular Split (3/3): EBS 2026-27 (F1-F4), SSLC/HSC 2027 Camp Teachers
 //   Reports, Full-Screen Raw Data Editor, RA Audit Monitor, Seniority List &
 //   12th PG Exclude Manager
@@ -11931,6 +11931,548 @@ if (typeof window !== "undefined") {
     return sVal.toUpperCase().includes(q.toUpperCase());
   }
 
+
+  // =========================================================================
+  // v11.95: F3 & F4 LIVE ERROR DETECTOR, AUTO-DISAPPEAR & ONE-CLICK AUTO-FIXER
+  // =========================================================================
+  window._ebsRawErrPanelOpenV1195 = false;
+  window._ebsRawErrFilterV1195 = ""; // "" | "ALL" | "FAKE" | "DUP" | "MISSING"
+  window._ebsRawErrAuditV1195 = null;
+
+  function getWorkingEbsValV1195(row, dRec, key) {
+    const raw = (dRec && Object.prototype.hasOwnProperty.call(dRec.changes, key)) ? dRec.changes[key] : row[key];
+    return String(raw == null ? "" : raw).trim();
+  }
+
+  function isFakePlaceholderIfhrmsV1195(val) {
+    if (!val) return false;
+    const v = val.trim();
+    if (/^0+$/.test(v) || /^-+$/.test(v) || /^(.)\1{4,}$/.test(v)) return true;
+    if (/^(nil|na|n\/a|none|null|test|xxx+|not\s*applicable|-)$/i.test(v)) return true;
+    return false;
+  }
+
+  function isInvalidIfhrmsV1195(val) {
+    if (!val) return false;
+    if (isFakePlaceholderIfhrmsV1195(val)) return true;
+    if (!/^\d{11}$/.test(val)) return true;
+    if (/^12345678/.test(val)) return true;
+    return false;
+  }
+
+  function normalizeCleanMobileV1195(val) {
+    if (!val) return "";
+    let d = val.replace(/[\s\-().]/g, "");
+    if (/^\+91\d{10}$/.test(d)) d = d.slice(3);
+    else if (/^91\d{10}$/.test(d)) d = d.slice(2);
+    else if (/^0\d{10}$/.test(d)) d = d.slice(1);
+    return d;
+  }
+
+  function isInvalidMobileV1195(val) {
+    if (!val) return false;
+    if (!/^[6-9]\d{9}$/.test(val)) return true;
+    if (/^(\d)\1{9}$/.test(val) || val === "1234567890" || val === "9876543210") return true;
+    return false;
+  }
+
+  function isPlaceholderEmailV1195(val) {
+    if (!val) return false;
+    return /^(nil|none|na|n\/a|null|-|nil@gmail\.com|no@gmail\.com|none@gmail\.com|na@gmail\.com|test@gmail\.com)$/i.test(val.trim());
+  }
+
+  function isInvalidEmailV1195(val) {
+    if (!val) return false;
+    if (isPlaceholderEmailV1195(val)) return true;
+    return !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val.trim());
+  }
+
+  function isLiteralNoneSubjectV1195(val) {
+    if (!val) return false;
+    return /^(none|not\s*applicable|n\/a|nil|null|-)(\s*[,;|\/]\s*(none|not\s*applicable|n\/a|nil|null|-))*$/i.test(val.trim());
+  }
+
+  function computeAutoFixPatchForRowV1195(fk, row, dRec) {
+    const patch = {};
+    const getV = (k) => getWorkingEbsValV1195(row, dRec, k);
+
+    // 1. Fake placeholder IFHRMS_ID -> ""
+    const ifhrms = getV("ifhrmsId");
+    if (ifhrms && isFakePlaceholderIfhrmsV1195(ifhrms)) {
+      patch.ifhrmsId = "";
+    }
+
+    // 2. Trailing code suffix in Designation (e.g. "PG ASSISTANT (5)" -> "PG ASSISTANT")
+    const desig = getV("desig");
+    if (desig && /\s*\(\d+\)\s*$/.test(desig)) {
+      const cleanedDesig = desig.replace(/\s*\(\d+\)\s*$/, "").trim();
+      if (cleanedDesig && cleanedDesig !== desig) patch.desig = cleanedDesig;
+    }
+
+    // 3. Bare "Regular" -> "Regular (Govt.Salaried )"
+    const nature = getV("nature");
+    if (/^regular$/i.test(nature)) {
+      patch.nature = "Regular (Govt.Salaried )";
+    }
+
+    // 4. Missing Age or DOR when valid DOB exists
+    const dob = getV("dob");
+    const age = getV("age");
+    const dor = getV("dor");
+    if (dob && (!age || !dor) && typeof computeAgeAndDorFromDob === "function") {
+      const info = computeAgeAndDorFromDob(dob);
+      if (!age && info && info.age26) patch.age = String(info.age26);
+      if (!dor && info && info.dor) patch.dor = String(info.dor);
+    }
+
+    // 5. Literal None / Not Applicable in 10th & 12th Subjects (F3)
+    if (fk === "F3") {
+      const s10 = getV("sub10");
+      if (s10 && isLiteralNoneSubjectV1195(s10)) patch.sub10 = "";
+      const s12 = getV("sub12");
+      if (s12 && isLiteralNoneSubjectV1195(s12)) patch.sub12 = "";
+    }
+
+    // 6. Clean +91 / spaces / hyphens from valid 10-digit mobile
+    const mob = getV("mobile");
+    if (mob && !/^[6-9]\d{9}$/.test(mob)) {
+      const norm = normalizeCleanMobileV1195(mob);
+      if (/^[6-9]\d{9}$/.test(norm) && !/^(\d)\1{9}$/.test(norm)) {
+        patch.mobile = norm;
+      }
+    }
+
+    // 7. Clear placeholder Email
+    const email = getV("email");
+    if (email && isPlaceholderEmailV1195(email)) {
+      patch.email = "";
+    }
+
+    return patch;
+  }
+
+  function scanEbsStaffErrorsV1195() {
+    const allRowsByForm = window._ebsRawRowsByFormV1178 || {};
+    const allDirtyByForm = window._ebsRawDirtyByFormV1178 || {};
+    const forms = ["F3", "F4"];
+
+    // Pass 1: Build cross-form frequency maps for Duplicates (EMIS_ID, IFHRMS_ID, Mobile)
+    const emisFreq = {};
+    const ifhrmsFreq = {};
+    const mobFreq = {};
+
+    forms.forEach(fk => {
+      const rows = allRowsByForm[fk] || [];
+      const dirty = allDirtyByForm[fk] || {};
+      rows.forEach(r => {
+        const dRec = dirty[r.rowKey];
+        const emis = String(r.staffId || "").trim();
+        if (emis && /^\d{5,}$/.test(emis) && !/^(\d)\1+$/.test(emis)) {
+          emisFreq[emis] = (emisFreq[emis] || 0) + 1;
+        }
+        const ifh = getWorkingEbsValV1195(r, dRec, "ifhrmsId");
+        if (ifh && !isInvalidIfhrmsV1195(ifh)) {
+          ifhrmsFreq[ifh] = (ifhrmsFreq[ifh] || 0) + 1;
+        }
+        const mobRaw = getWorkingEbsValV1195(r, dRec, "mobile");
+        const mobNorm = normalizeCleanMobileV1195(mobRaw);
+        if (mobNorm && /^[6-9]\d{9}$/.test(mobNorm) && !/^(\d)\1{9}$/.test(mobNorm)) {
+          mobFreq[mobNorm] = (mobFreq[mobNorm] || 0) + 1;
+        }
+      });
+    });
+
+    const REQ_COMMON = [
+      ["name", "பெயர்"],
+      ["nameTa", "தமிழ் பெயர்"],
+      ["gender", "பாலினம்"],
+      ["dob", "பிறந்த தேதி"],
+      ["age", "வயது"],
+      ["dor", "ஓய்வு தேதி"],
+      ["desig", "பதவி"],
+      ["qualification", "கல்வித் தகுதி"],
+      ["mobile", "அலைபேசி"],
+      ["resPlace", "வசிப்பிடம்"],
+      ["resDistrict", "மாவட்டம்"],
+      ["prefCamp", "விருப்ப முகாம்"],
+      ["nature", "நியமன வகை"],
+      ["dojPresPost", "தற்போதைய பதவி நாள்"],
+      ["dojSchool", "பள்ளியில் சேர்ந்த நாள்"]
+    ];
+
+    const byForm = {};
+    let combErrRows = 0, combFake = 0, combDup = 0, combMiss = 0, combAuto = 0;
+
+    forms.forEach(fk => {
+      const rows = allRowsByForm[fk] || [];
+      const dirty = allDirtyByForm[fk] || {};
+      const rowMap = {};
+      let totalErrRows = 0, fakeRows = 0, dupRows = 0, missingRows = 0, autoFixableRows = 0, autoFixableCells = 0;
+
+      rows.forEach(r => {
+        const dRec = dirty[r.rowKey];
+        const getV = (k) => getWorkingEbsValV1195(r, dRec, k);
+        const fake = [];
+        const dup = [];
+        const missing = [];
+        const fields = new Set();
+
+        const emis = String(r.staffId || "").trim();
+        const ifh = getV("ifhrmsId");
+        const mob = getV("mobile");
+        const mobNorm = normalizeCleanMobileV1195(mob);
+        const email = getV("email");
+        const desig = getV("desig");
+        const nature = getV("nature");
+        const isHssRow = /HSS|HR\s*SEC|HIGHER/i.test(r.level || "");
+
+        // --- 1. FAKE / INVALID ---
+        if (!emis || !/^\d{5,}$/.test(emis) || /^(\d)\1+$/.test(emis)) {
+          fake.push("தவறான EMIS_ID");
+          fields.add("staffId");
+        }
+        if (ifh && isInvalidIfhrmsV1195(ifh)) {
+          fake.push("போலி/தவறான IFHRMS_ID");
+          fields.add("ifhrmsId");
+        }
+        if (mob && isInvalidMobileV1195(mob)) {
+          fake.push("தவறான அலைபேசி எண்");
+          fields.add("mobile");
+        }
+        if (email && isInvalidEmailV1195(email)) {
+          fake.push("தவறான மின்னஞ்சல்");
+          fields.add("email");
+        }
+        if (desig) {
+          if (/\s*\(\d+\)\s*$/.test(desig)) {
+            fake.push("பதவியில் எண் குறியீடு");
+            fields.add("desig");
+          } else if (typeof resolveEbsDesigCodeStrV1193 === "function" && !resolveEbsDesigCodeStrV1193(desig, isHssRow)) {
+            fake.push("பதவிக் குறியீடு இல்லை");
+            fields.add("desig");
+          }
+        }
+        if (/^regular$/i.test(nature)) {
+          fake.push("நியமன வகை: Regular மட்டும்");
+          fields.add("nature");
+        }
+        if (fk === "F3") {
+          const subj = getV("subject");
+          if (subj && typeof resolveEbsSubjectCodeStrV1193 === "function" && !resolveEbsSubjectCodeStrV1193(subj, "MAIN")) {
+            fake.push("பாடக் குறியீடு பொருந்தவில்லை");
+            fields.add("subject");
+          }
+          const s10 = getV("sub10");
+          if (s10 && isLiteralNoneSubjectV1195(s10)) {
+            fake.push("10th பாடம்: None/NA");
+            fields.add("sub10");
+          }
+          const s12 = getV("sub12");
+          if (s12 && isLiteralNoneSubjectV1195(s12)) {
+            fake.push("12th பாடம்: None/NA");
+            fields.add("sub12");
+          }
+        }
+
+        // --- 2. DUPLICATES (Across F3 + F4) ---
+        if (emis && emisFreq[emis] > 1) {
+          dup.push(`இரட்டை EMIS_ID (x${emisFreq[emis]})`);
+          fields.add("staffId");
+        }
+        if (ifh && !isInvalidIfhrmsV1195(ifh) && ifhrmsFreq[ifh] > 1) {
+          dup.push(`இரட்டை IFHRMS_ID (x${ifhrmsFreq[ifh]})`);
+          fields.add("ifhrmsId");
+        }
+        if (mobNorm && mobFreq[mobNorm] > 1) {
+          dup.push(`இரட்டை அலைபேசி (x${mobFreq[mobNorm]})`);
+          fields.add("mobile");
+        }
+
+        // --- 3. MISSING REQUIRED ---
+        REQ_COMMON.forEach(([k, lbl]) => {
+          if (!getV(k)) {
+            missing.push(lbl);
+            fields.add(k);
+          }
+        });
+        if (fk === "F3" && !getV("subject")) {
+          missing.push("முதன்மைப் பாடம்");
+          fields.add("subject");
+        }
+        if (/regular/i.test(nature)) {
+          if (!ifh) { missing.push("IFHRMS_ID"); fields.add("ifhrmsId"); }
+          if (!getV("dojService")) { missing.push("பணியில் சேர்ந்த நாள்"); fields.add("dojService"); }
+        }
+
+        const autoPatch = computeAutoFixPatchForRowV1195(fk, r, dRec);
+        const autoKeys = Object.keys(autoPatch);
+        if (autoKeys.length) {
+          autoFixableRows++;
+          autoFixableCells += autoKeys.length;
+        }
+
+        if (fake.length || dup.length || missing.length) {
+          totalErrRows++;
+          if (fake.length) fakeRows++;
+          if (dup.length) dupRows++;
+          if (missing.length) missingRows++;
+          rowMap[r.rowKey] = {
+            fake,
+            dup,
+            missing,
+            fields,
+            autoCount: autoKeys.length,
+            hasFake: fake.length > 0,
+            hasDup: dup.length > 0,
+            hasMissing: missing.length > 0
+          };
+        }
+      });
+
+      byForm[fk] = { totalErrRows, fakeRows, dupRows, missingRows, autoFixableRows, autoFixableCells, rowMap };
+      combErrRows += totalErrRows;
+      combFake += fakeRows;
+      combDup += dupRows;
+      combMiss += missingRows;
+      combAuto += autoFixableCells;
+    });
+
+    const audit = { byForm, combined: { totalErrRows: combErrRows, fakeRows: combFake, dupRows: combDup, missingRows: combMiss, autoFixableCells: combAuto } };
+    window._ebsRawErrAuditV1195 = audit;
+    return audit;
+  }
+
+  function renderErrBadgeHtmlV1195(errRec) {
+    if (!errRec) {
+      return `<span class="ebs-err-pill-v1195" style="background:#dcfce7; color:#15803d; border:1px solid #86efac;">✅ பிழை இல்லை</span>`;
+    }
+    const parts = [];
+    errRec.fake.forEach(msg => {
+      parts.push(`<span class="ebs-err-pill-v1195" style="background:#fee2e2; color:#991b1b; border:1px solid #fca5a5;">⚠️ ${esc(msg)}</span>`);
+    });
+    errRec.dup.forEach(msg => {
+      parts.push(`<span class="ebs-err-pill-v1195" style="background:#ede9fe; color:#5b21b6; border:1px solid #c4b5fd;">👯 ${esc(msg)}</span>`);
+    });
+    if (errRec.missing.length) {
+      const mText = errRec.missing.length <= 3
+        ? errRec.missing.join(", ")
+        : `${errRec.missing.slice(0, 3).join(", ")} +${errRec.missing.length - 3}`;
+      parts.push(`<span class="ebs-err-pill-v1195" style="background:#fef3c7; color:#92400e; border:1px solid #fcd34d;" title="விடுபட்டவை: ${esc(errRec.missing.join(', '))}">🕳️ விடுபட்டவை (${errRec.missing.length}): ${esc(mText)}</span>`);
+    }
+    return parts.join(" ");
+  }
+
+  function syncVisibleEbsRawErrorCellsV1195(fk) {
+    if (fk !== "F3" && fk !== "F4") return;
+    const audit = window._ebsRawErrAuditV1195 || scanEbsStaffErrorsV1195();
+    const rowMap = (audit.byForm[fk] && audit.byForm[fk].rowMap) || {};
+    const tbody = document.getElementById("ebsF3RawTbodyV1171");
+    if (!tbody) return;
+    tbody.querySelectorAll("tr[data-tr-rk]").forEach(trEl => {
+      const rk = trEl.getAttribute("data-tr-rk");
+      const errRec = rowMap[rk] || null;
+      const errTd = trEl.querySelector(`td[data-err-rk="${CSS.escape ? CSS.escape(rk) : rk}"]`);
+      if (errTd) {
+        errTd.innerHTML = renderErrBadgeHtmlV1195(errRec);
+        errTd.style.background = errRec ? "#fff7ed" : "#f0fdf4";
+      }
+      trEl.querySelectorAll("input[data-fk], select[data-fk]").forEach(inp => {
+        const fKey = inp.getAttribute("data-fk");
+        const td = inp.closest("td");
+        if (!td) return;
+        const hasFieldErr = !!(errRec && errRec.fields && errRec.fields.has(fKey));
+        td.classList.toggle("ebs-cell-err-v1195", hasFieldErr);
+      });
+    });
+  }
+
+  function updateEbsRawErrorBarUiV1195() {
+    const fk = window._ebsRawActiveFormV1178 || "F3";
+    const isStaff = (fk === "F3" || fk === "F4");
+    const toggleBtn = document.getElementById("ebsRawErrToggleBtnV1195");
+    const errBar = document.getElementById("ebsRawErrBarV1195");
+    if (!isStaff) {
+      if (toggleBtn) toggleBtn.style.display = "none";
+      if (errBar) errBar.style.display = "none";
+      return;
+    }
+
+    const audit = scanEbsStaffErrorsV1195();
+    const st = audit.byForm[fk] || { totalErrRows: 0, fakeRows: 0, dupRows: 0, missingRows: 0, autoFixableRows: 0, autoFixableCells: 0 };
+
+    if (toggleBtn) {
+      toggleBtn.style.display = "inline-flex";
+      if (st.totalErrRows > 0) {
+        toggleBtn.textContent = `🔍 பிழைக் கண்டறிவி (${st.totalErrRows})`;
+        toggleBtn.style.background = window._ebsRawErrPanelOpenV1195 ? "#dc2626" : "#ef4444";
+        toggleBtn.style.borderColor = "#fca5a5";
+        toggleBtn.style.color = "#fff";
+      } else {
+        toggleBtn.textContent = "✅ பிழைகள் இல்லை (0)";
+        toggleBtn.style.background = "#16a34a";
+        toggleBtn.style.borderColor = "#86efac";
+        toggleBtn.style.color = "#fff";
+      }
+    }
+
+    if (errBar) {
+      errBar.style.display = window._ebsRawErrPanelOpenV1195 ? "flex" : "none";
+      if (window._ebsRawErrPanelOpenV1195) {
+        const curF = window._ebsRawErrFilterV1195 || "";
+        const chipStyle = (active, bg, clr, bdr) =>
+          `cursor:pointer; border-radius:999px; font-size:0.71rem; font-weight:900; padding:3px 10px; border:1.5px solid ${active ? "#0f172a" : bdr}; background:${bg}; color:${clr}; box-shadow:${active ? "0 0 0 2px #f59e0b" : "none"};`;
+        errBar.innerHTML = `
+          <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+            <span style="font-size:0.74rem; font-weight:900; color:#7f1d1d;">🛡️ ${fk} பிழை ஆய்வு:</span>
+            <button type="button" onclick="window.setEbsRawErrFilterV1195('')" style="${chipStyle(curF === '', '#f1f5f9', '#0f172a', '#cbd5e1')}">📋 அனைத்தும்</button>
+            <button type="button" onclick="window.setEbsRawErrFilterV1195('ALL')" style="${chipStyle(curF === 'ALL', st.totalErrRows ? '#fee2e2' : '#dcfce7', st.totalErrRows ? '#991b1b' : '#15803d', st.totalErrRows ? '#f87171' : '#86efac')}">🚨 மொத்த பிழை வரிசைகள் (${st.totalErrRows})</button>
+            <button type="button" onclick="window.setEbsRawErrFilterV1195('FAKE')" style="${chipStyle(curF === 'FAKE', '#ffedd5', '#9a3412', '#fb923c')}">⚠️ போலி / தவறானவை (${st.fakeRows})</button>
+            <button type="button" onclick="window.setEbsRawErrFilterV1195('DUP')" style="${chipStyle(curF === 'DUP', '#ede9fe', '#5b21b6', '#a78bfa')}">👯 இரட்டைப் பதிவுகள் (${st.dupRows})</button>
+            <button type="button" onclick="window.setEbsRawErrFilterV1195('MISSING')" style="${chipStyle(curF === 'MISSING', '#fef3c7', '#92400e', '#f59e0b')}">🕳️ விடுபட்டவை (${st.missingRows})</button>
+          </div>
+          <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+            <button type="button" onclick="window.runEbsRawAutoFixV1195()" ${st.autoFixableCells ? "" : "disabled"} style="cursor:${st.autoFixableCells ? "pointer" : "default"}; border-radius:6px; font-size:0.72rem; font-weight:900; padding:3px 10px; border:1px solid ${st.autoFixableCells ? "#059669" : "#94a3b8"}; background:${st.autoFixableCells ? "linear-gradient(135deg,#10b981,#059669)" : "#e2e8f0"}; color:${st.autoFixableCells ? "#fff" : "#64748b"};" title="போலி IFHRMS (00000000000/---), பதவி எண் குறியீடு, Regular, DOB→வயது/DOR, None/NA பாடம், +91 மொபைல், போலி மின்னஞ்சல் ஆகியவற்றை தானாகச் சரிசெய்யும்">⚡ தானியங்கி திருத்தி (${st.autoFixableCells})</button>
+            <button type="button" onclick="window.exportEbsRawErrorsExcelV1195()" style="cursor:pointer; border-radius:6px; font-size:0.72rem; font-weight:900; padding:3px 10px; border:1px solid #0284c7; background:#e0f2fe; color:#0369a1;">📥 பிழைப் பட்டியல் Excel</button>
+          </div>
+        `;
+      }
+    }
+  }
+
+  window.toggleEbsRawErrPanelV1195 = function() {
+    window._ebsRawErrPanelOpenV1195 = !window._ebsRawErrPanelOpenV1195;
+    if (!window._ebsRawErrPanelOpenV1195) {
+      window._ebsRawErrFilterV1195 = "";
+    } else if (!window._ebsRawErrFilterV1195) {
+      const fk = window._ebsRawActiveFormV1178 || "F3";
+      const audit = scanEbsStaffErrorsV1195();
+      if (audit.byForm[fk] && audit.byForm[fk].totalErrRows > 0) {
+        window._ebsRawErrFilterV1195 = "ALL";
+      }
+    }
+    window._ebsRawPageV1178 = 1;
+    window.renderAdminEbsF3RawGridV1171(true);
+  };
+
+  window.setEbsRawErrFilterV1195 = function(mode) {
+    window._ebsRawErrFilterV1195 = mode || "";
+    window._ebsRawPageV1178 = 1;
+    window.renderAdminEbsF3RawGridV1171(false);
+  };
+
+  window.runEbsRawAutoFixV1195 = function() {
+    const fk = window._ebsRawActiveFormV1178 || "F3";
+    if (fk !== "F3" && fk !== "F4") return;
+    const rows = (window._ebsRawRowsByFormV1178 && window._ebsRawRowsByFormV1178[fk]) || [];
+    if (!window._ebsRawDirtyByFormV1178[fk]) window._ebsRawDirtyByFormV1178[fk] = {};
+    const dirty = window._ebsRawDirtyByFormV1178[fk];
+
+    let fixedRows = 0;
+    let fixedCells = 0;
+    rows.forEach(r => {
+      const dRec = dirty[r.rowKey];
+      const patch = computeAutoFixPatchForRowV1195(fk, r, dRec);
+      const keys = Object.keys(patch);
+      if (!keys.length) return;
+      let touched = false;
+      keys.forEach(k => {
+        const nv = patch[k];
+        const origVal = String(r[k] == null ? "" : r[k]);
+        if (nv === origVal) {
+          if (dirty[r.rowKey]) {
+            delete dirty[r.rowKey].changes[k];
+            if (!Object.keys(dirty[r.rowKey].changes).length) delete dirty[r.rowKey];
+          }
+        } else {
+          if (!dirty[r.rowKey]) dirty[r.rowKey] = { uNo: r.uNo, staffId: r.staffId, changes: {} };
+          dirty[r.rowKey].changes[k] = nv;
+          touched = true;
+          fixedCells++;
+        }
+      });
+      if (touched) fixedRows++;
+    });
+
+    window.renderAdminEbsF3RawGridV1171(false);
+    if (typeof showToast === "function") {
+      if (fixedCells > 0) {
+        showToast(`⚡ தானியங்கி திருத்தி (${fk}): ${fixedRows} வரிசைகளில் ${fixedCells} பிழைகள் சரி செய்யப்பட்டன! 💾 'சேமி & D1' அழுத்திச் சேமிக்கவும்.`, "#15803d");
+      } else {
+        showToast(`✅ ${fk} படிவத்தில் தானியங்கி திருத்தத்திற்கு உரிய பிழைகள் ஏதும் இல்லை.`, "#0369a1");
+      }
+    }
+  };
+
+  window.exportEbsRawErrorsExcelV1195 = function() {
+    if (typeof XLSX === "undefined") {
+      if (typeof showToast === "function") showToast("⚠️ XLSX நூலகம் கிடைக்கவில்லை.", "#dc2626");
+      return;
+    }
+    const audit = scanEbsStaffErrorsV1195();
+    const allRowsByForm = window._ebsRawRowsByFormV1178 || {};
+    const allDirtyByForm = window._ebsRawDirtyByFormV1178 || {};
+    const outRows = [];
+    ["F3", "F4"].forEach(fk => {
+      const rows = allRowsByForm[fk] || [];
+      const dirty = allDirtyByForm[fk] || {};
+      const rowMap = (audit.byForm[fk] && audit.byForm[fk].rowMap) || {};
+      rows.forEach(r => {
+        const err = rowMap[r.rowKey];
+        if (!err) return;
+        const dRec = dirty[r.rowKey];
+        const getV = (k) => getWorkingEbsValV1195(r, dRec, k);
+        const cats = [];
+        if (err.hasFake) cats.push("போலி/தவறானது");
+        if (err.hasDup) cats.push("இரட்டைப் பதிவு");
+        if (err.hasMissing) cats.push("விடுபட்டவை");
+        const details = [];
+        if (err.fake.length) details.push("போலி: " + err.fake.join("; "));
+        if (err.dup.length) details.push("இரட்டை: " + err.dup.join("; "));
+        if (err.missing.length) details.push("விடுபட்டவை: " + err.missing.join(", "));
+        outRows.push({
+          Form: fk,
+          U_No: r.uNo || "",
+          School_Name: r.schoolName || "",
+          Block: r.block || "",
+          EMIS_ID: r.staffId || "",
+          Name: getV("name"),
+          Designation: getV("desig"),
+          IFHRMS_ID: getV("ifhrmsId"),
+          Mobile: getV("mobile"),
+          Error_Category: cats.join(" + "),
+          Error_Details: details.join(" | "),
+          Auto_Fixable_Count: err.autoCount || 0
+        });
+      });
+    });
+
+    if (!outRows.length) {
+      if (typeof showToast === "function") showToast("✅ F3 & F4 படிவங்களில் பதிவிறக்கப் பிழைகள் ஏதும் இல்லை!", "#15803d");
+      return;
+    }
+    const wb = XLSX.utils.book_new();
+    const ws1 = XLSX.utils.json_to_sheet(outRows);
+    XLSX.utils.book_append_sheet(wb, ws1, "F3_F4_Errors");
+    const sumRows = ["F3", "F4"].map(fk => {
+      const s = audit.byForm[fk] || {};
+      return {
+        Form: fk,
+        Total_Error_Rows: s.totalErrRows || 0,
+        Fake_Invalid_Rows: s.fakeRows || 0,
+        Duplicate_Rows: s.dupRows || 0,
+        Missing_Required_Rows: s.missingRows || 0,
+        Auto_Fixable_Cells: s.autoFixableCells || 0
+      };
+    });
+    const ws2 = XLSX.utils.json_to_sheet(sumRows);
+    XLSX.utils.book_append_sheet(wb, ws2, "Summary");
+    const dt = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(wb, `EBS_F3_F4_ERROR_AUDIT_${dt}.xlsx`);
+    if (typeof showToast === "function") {
+      showToast(`📥 F3 & F4 பிழைப் பட்டியல் (${outRows.length} வரிசைகள்) Excel பதிவிறக்கம் செய்யப்பட்டது.`, "#0369a1");
+    }
+  };
+
   function getFilteredEbsRawRowsV1178() {
     const fk = window._ebsRawActiveFormV1178 || "F3";
     const rows = (window._ebsRawRowsByFormV1178 && window._ebsRawRowsByFormV1178[fk]) || [];
@@ -11940,7 +12482,20 @@ if (typeof window !== "undefined") {
 
     const selOnly = !!window._ebsRawShowSelectedOnlyV1181;
     const selMap = window._ebsRawSelectedMapV1181 || {};
-    const baseRows = selOnly ? rows.filter(r => !!selMap[`${fk}::${r.rowKey}`]) : rows;
+    let baseRows = selOnly ? rows.filter(r => !!selMap[`${fk}::${r.rowKey}`]) : rows;
+    const errMode = (fk === "F3" || fk === "F4") ? (window._ebsRawErrFilterV1195 || "") : "";
+    if (errMode) {
+      const audit = window._ebsRawErrAuditV1195 || scanEbsStaffErrorsV1195();
+      const rowMap = (audit.byForm[fk] && audit.byForm[fk].rowMap) || {};
+      baseRows = baseRows.filter(r => {
+        const er = rowMap[r.rowKey];
+        if (!er) return false;
+        if (errMode === "FAKE") return er.hasFake;
+        if (errMode === "DUP") return er.hasDup;
+        if (errMode === "MISSING") return er.hasMissing;
+        return true;
+      });
+    }
     let out = fltKeys.length ? baseRows.filter(r => {
       const dRec = dirty[r.rowKey];
       for (let i = 0; i < fltKeys.length; i++) {
@@ -12021,6 +12576,7 @@ if (typeof window !== "undefined") {
       const badge = btn.querySelector(".ebs-dirty-badge");
       if (badge) badge.textContent = cnt ? ` ✏️${cnt}` : "";
     });
+    updateEbsRawErrorBarUiV1195();
   }
 
   window.onChangeEbsRawMarksTermV1179 = function(termKey) {
@@ -12067,6 +12623,8 @@ if (typeof window !== "undefined") {
     window._ebsRawSortDirV1179 = 1;
     window._ebsRawPageV1178 = 1;
     window._ebsRawShowAllV1178 = false;
+    window._ebsRawErrFilterV1195 = "";
+    if (formKey !== "F3" && formKey !== "F4") window._ebsRawErrPanelOpenV1195 = false;
 
     if (formKey === "M10" || formKey === "M12") {
       window._ebsRawRowsByFormV1178[formKey] = buildMarksRawRowsV1179(formKey === "M12" ? "12" : "10", window._ebsRawMarksTermV1179);
@@ -12162,6 +12720,8 @@ if (typeof window !== "undefined") {
         .ebs-raw-cell-inp-v1178:hover { background:#f1f5f9; border-color:#cbd5e1; }
         .ebs-raw-cell-inp-v1178:focus { background:#eff6ff !important; border-color:#2563eb !important; box-shadow:inset 0 0 0 1px #2563eb; }
         td.ebs-cell-dirty-v1178 { background:#dcfce7 !important; border-left:3px solid #16a34a !important; }
+        td.ebs-cell-err-v1195 { background:#fef2f2 !important; box-shadow:inset 0 0 0 1.5px #ef4444; }
+        .ebs-err-pill-v1195 { display:inline-block; font-size:0.66rem; font-weight:800; padding:1px 6px; border-radius:999px; margin:1px 2px 1px 0; white-space:nowrap; }
         .ebs-hdr-flt-v1179 { width:100%; box-sizing:border-box; border:1px solid #475569; border-radius:3px; background:#fff; color:#0f172a; font-size:0.69rem; font-weight:700; padding:2px 4px; outline:none; }
         .ebs-hdr-flt-v1179:focus { border-color:#f59e0b; box-shadow:0 0 0 1px #f59e0b; }
         .ebs-th-sort-v1179 { cursor:pointer; user-select:none; }
@@ -12174,6 +12734,7 @@ if (typeof window !== "undefined") {
         </div>
         <div style="display:flex; align-items:center; flex-wrap:wrap; gap:5px;">
           ${isMarksMode ? `<button type="button" id="ebsMarksReloadD1BtnV1180" class="btn btn-sm" onclick="window.reloadAdminMarksRawFromD1V1180()" style="background:#d1fae5; color:#065f46; border:1px solid #34d399; font-size:0.72rem; font-weight:900; padding:3px 8px;">🔄 D1 புதுப்பி</button>` : ""}
+          ${!isMarksMode ? `<button type="button" id="ebsRawErrToggleBtnV1195" class="btn btn-sm" onclick="window.toggleEbsRawErrPanelV1195()" style="display:none; background:#ef4444; color:#fff; border:1px solid #fca5a5; font-size:0.72rem; font-weight:900; padding:3px 9px;" title="F3 &amp; F4 போலி, இரட்டை மற்றும் விடுபட்ட தரவுப் பிழைகளைக் கண்டறிதல் &amp; தானியங்கி திருத்தி">🔍 பிழைக் கண்டறிவி (0)</button>` : ""}
           ${!isMarksMode ? `<button type="button" id="ebsRawSeniorityBtnV1182" class="btn btn-sm" onclick="window.openEbsRawSeniorityModalV1182()" style="background:linear-gradient(135deg,#f59e0b,#d97706); color:#111827; border:1px solid #fde68a; font-size:0.72rem; font-weight:900; padding:3px 9px;">🏆 முன்னுரிமைப் பட்டியல்</button>` : ""}
           <button type="button" id="ebsRawSelOnlyToggleV1181" class="btn btn-sm" onclick="window.toggleEbsRawSelectedOnlyV1181()" style="display:none; background:#ecfdf5; color:#065f46; border:1px solid #34d399; font-size:0.72rem; font-weight:900; padding:3px 8px;">🎯 டிக் மட்டும் (0)</button>
           <button type="button" id="ebsRawSelectedBoxBtnV1181" class="btn btn-sm" onclick="window.openEbsRawSelectedBoxModalV1181()" style="background:rgba(255,255,255,0.14); color:#fff; border:1px solid rgba(255,255,255,0.3); font-size:0.72rem; font-weight:900; padding:3px 8px;">☑️ தேர்ந்தெடுத்தோர் (0)</button>
@@ -12189,6 +12750,8 @@ if (typeof window !== "undefined") {
           <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('admEbsF3RawEditorModalV1171').style.display='none'" style="font-size:0.72rem; font-weight:900; padding:3px 9px;">✖ மூடு</button>
         </div>
       </div>
+
+      <div id="ebsRawErrBarV1195" style="display:none; flex-shrink:0; padding:5px 12px; background:#fffbeb; border-bottom:1.5px solid #f59e0b; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;"></div>
 
       <div style="flex:1; min-height:0; overflow:auto; background:#fff; position:relative;">
         <table style="border-collapse:collapse; width:max-content; min-width:100%; font-size:0.74rem;">
@@ -12272,6 +12835,9 @@ if (typeof window !== "undefined") {
     const idColLabel = (meta.isStaffForm || meta.isMarksForm) ? "EMIS / ID" : "UDISE No";
     const esc = (s) => (typeof escapeHtmlAttr === "function") ? escapeHtmlAttr(String(s == null ? "" : s)) : String(s == null ? "" : s);
     const flts = window._ebsRawColFiltersV1179 || {};
+    const showErrCol = (fk === "F3" || fk === "F4") && !!window._ebsRawErrPanelOpenV1195;
+    const errAuditNow = (fk === "F3" || fk === "F4") ? scanEbsStaffErrorsV1195() : null;
+    const errRowMapNow = (errAuditNow && errAuditNow.byForm[fk] && errAuditNow.byForm[fk].rowMap) || {};
     const sCol = window._ebsRawSortColV1179;
     const sDir = window._ebsRawSortDirV1179 || 1;
     const sortArrow = (k) => sCol === k ? (sDir > 0 ? " ▲" : " ▼") : "";
@@ -12308,6 +12874,7 @@ if (typeof window !== "undefined") {
           ${hasPinnedName ? `<th class="ebs-th-sort-v1179 ebs-pin-shadow-v1179" onclick="window.sortEbsRawByColV1179('name')" style="border:1px solid #334155; padding:4px 6px; width:${NAME_W}px; min-width:${NAME_W}px; max-width:${NAME_W}px; position:sticky; left:${SCH_W}px; z-index:7; background:#0f294a; white-space:nowrap;">${meta.pinnedNameLabel || "பெயர் (English)"}${sortArrow("name")}</th>` : ""}
           <th class="ebs-th-sort-v1179" onclick="window.sortEbsRawByColV1179('staffId')" style="border:1px solid #334155; padding:4px 6px; width:96px; min-width:96px; white-space:nowrap;">${idColLabel}${sortArrow("staffId")}</th>
           ${!meta.isMarksForm ? `<th class="ebs-th-sort-v1179" onclick="window.sortEbsRawByColV1179('block')" style="border:1px solid #334155; padding:4px 6px; min-width:110px; white-space:nowrap;">ஒன்றியம்${sortArrow("block")}</th>` : ""}
+          ${showErrCol ? `<th style="border:1px solid #334155; padding:4px 6px; min-width:230px; background:#7f1d1d; color:#fef2f2; white-space:nowrap;">🚨 பிழை விவரம் (நேரலை)</th>` : ""}
           ${visFields.map(f => `<th class="ebs-th-sort-v1179" onclick="window.sortEbsRawByColV1179('${f.key}')" style="border:1px solid #334155; padding:4px 6px; min-width:${f.width}px; white-space:nowrap;">${f.label}${sortArrow(f.key)}</th>`).join("")}
         </tr>
         <tr style="background:#1e293b; position:sticky; top:27px; z-index:5;">
@@ -12318,6 +12885,7 @@ if (typeof window !== "undefined") {
           ${hasPinnedName ? `<th class="ebs-pin-shadow-v1179" style="border:1px solid #334155; padding:2px 4px; position:sticky; left:${SCH_W}px; z-index:7; background:#1e293b;">${hdrFltCtrl("name", "பெயர்...", false)}</th>` : ""}
           <th style="border:1px solid #334155; padding:2px 3px;">${hdrFltCtrl("staffId", idColLabel, false)}</th>
           ${!meta.isMarksForm ? `<th style="border:1px solid #334155; padding:2px 3px;">${hdrFltCtrl("block", "ஒன்றியம்", false)}</th>` : ""}
+          ${showErrCol ? `<th style="border:1px solid #334155; padding:2px 4px; color:#fca5a5; font-size:0.65rem; text-align:center;">திருத்தியவுடன் தானாக மறையும்</th>` : ""}
           ${visFields.map(f => `<th style="border:1px solid #334155; padding:2px 3px;">${hdrFltCtrl(f.key, f.num ? "> / =" : "வடிகட்டு...", !!f.num)}</th>`).join("")}
         </tr>
       `;
@@ -12346,12 +12914,13 @@ if (typeof window !== "undefined") {
       `;
     }
 
-    const totalCols = visFields.length + (hasPinnedName ? 6 : 5) + (!meta.isMarksForm ? 1 : 0);
+    const totalCols = visFields.length + (hasPinnedName ? 6 : 5) + (!meta.isMarksForm ? 1 : 0) + (showErrCol ? 1 : 0);
     const selMapNow = window._ebsRawSelectedMapV1181 || {};
 
     tbody.innerHTML = slice.length ? slice.map((r, rIdx) => {
       const dRec = dirty[r.rowKey];
       const isDirty = !!dRec;
+      const errRec = showErrCol ? (errRowMapNow[r.rowKey] || null) : null;
       const isSel = !!selMapNow[`${fk}::${r.rowKey}`];
       const rowBg = isDirty ? "#f0fdf4" : (isSel ? "#ecfeff" : (rIdx % 2 ? "#f8fafc" : "#fff"));
 
@@ -12387,7 +12956,8 @@ if (typeof window !== "undefined") {
           return `<td style="border:1px solid #cbd5e1; padding:3px 6px; font-weight:${(f.key === "total" || f.key === "resultType") ? "900" : "600"}; color:${color}; text-align:${f.num ? "right" : "left"}; white-space:nowrap;">${esc(curVal)}</td>`;
         }
         const cellEdited = !!(dRec && Object.prototype.hasOwnProperty.call(dRec.changes, f.key));
-        const tdCls = cellEdited ? "ebs-cell-dirty-v1178" : "";
+        const cellHasErr = !!(errRec && errRec.fields && errRec.fields.has(f.key));
+        const tdCls = `${cellEdited ? "ebs-cell-dirty-v1178" : ""} ${cellHasErr ? "ebs-cell-err-v1195" : ""}`.trim();
         if (f.type === "select") {
           const opts = f.opts.includes(curVal) ? f.opts : (curVal ? [curVal, ...f.opts] : ["", ...f.opts]);
           return `<td class="${tdCls}" style="border:1px solid #cbd5e1; padding:0;">
@@ -12409,23 +12979,11 @@ if (typeof window !== "undefined") {
         ${pinnedNameCell}
         <td style="border:1px solid #cbd5e1; padding:3px 5px; font-family:monospace; font-weight:800; color:#334155;">${esc(r.staffId)}</td>
         ${!meta.isMarksForm ? `<td style="border:1px solid #cbd5e1; padding:3px 5px; font-weight:600; color:#475569; white-space:nowrap;">${esc(r.block)}</td>` : ""}
+        ${showErrCol ? `<td data-err-rk="${esc(r.rowKey)}" style="border:1px solid #cbd5e1; padding:2px 5px; background:${errRec ? "#fff7ed" : "#f0fdf4"}; max-width:340px; white-space:normal; line-height:1.35;">${renderErrBadgeHtmlV1195(errRec)}</td>` : ""}
         ${cells}
       </tr>`;
     }).join("") : `<tr><td colspan="${totalCols}" style="text-align:center; padding:24px; color:#64748b; font-weight:800;">பொருந்தும் தரவுகள் ஏதும் இல்லை</td></tr>`;
 
-    if (tr && (fieldKey === "desig" || fieldKey === "subject" || fieldKey === "sub10" || fieldKey === "sub12")) {
-      const codeMap = { desig: "desigCode", subject: "mainSubCode", sub10: "sub10Code", sub12: "sub12Code" };
-      const targetCodeKey = codeMap[fieldKey];
-      const codeTd = tr.querySelector(`td[data-code-fk="${targetCodeKey}"]`);
-      if (codeTd) {
-        let newCode = "";
-        if (fieldKey === "desig") newCode = resolveEbsDesigCodeStrV1193(val, /HSS|HR\s*SEC|HIGHER/i.test(row.level || ""));
-        else if (fieldKey === "subject") newCode = resolveEbsSubjectCodeStrV1193(val, "MAIN");
-        else if (fieldKey === "sub10") newCode = resolveEbsSubjectCodeStrV1193(val, "10");
-        else if (fieldKey === "sub12") newCode = resolveEbsSubjectCodeStrV1193(val, "12");
-        codeTd.textContent = newCode || "-";
-      }
-    }
     updateEbsRawLiveIndicatorsV1178();
   };
 
@@ -12469,7 +13027,23 @@ if (typeof window !== "undefined") {
         tr.children[4].style.background = bg;
       }
     }
+    if (tr && (fieldKey === "desig" || fieldKey === "subject" || fieldKey === "sub10" || fieldKey === "sub12")) {
+      const codeMap = { desig: "desigCode", subject: "mainSubCode", sub10: "sub10Code", sub12: "sub12Code" };
+      const targetCodeKey = codeMap[fieldKey];
+      const codeTd = tr.querySelector(`td[data-code-fk="${targetCodeKey}"]`);
+      if (codeTd) {
+        let newCode = "";
+        if (fieldKey === "desig") newCode = resolveEbsDesigCodeStrV1193(val, /HSS|HR\s*SEC|HIGHER/i.test(row.level || ""));
+        else if (fieldKey === "subject") newCode = resolveEbsSubjectCodeStrV1193(val, "MAIN");
+        else if (fieldKey === "sub10") newCode = resolveEbsSubjectCodeStrV1193(val, "10");
+        else if (fieldKey === "sub12") newCode = resolveEbsSubjectCodeStrV1193(val, "12");
+        codeTd.textContent = newCode || "-";
+      }
+    }
     updateEbsRawLiveIndicatorsV1178();
+    if ((fk === "F3" || fk === "F4") && window._ebsRawErrPanelOpenV1195) {
+      syncVisibleEbsRawErrorCellsV1195(fk);
+    }
   };
 
   window.onKeyEbsRawCellV1178 = function(ev, el) {
