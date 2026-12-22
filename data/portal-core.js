@@ -4360,14 +4360,51 @@ function formatHssSubjectWith12thCodeV1191(rawVal, explicitCode) {
   }
   return code && text ? `${code} - ${text}` : (text || code);
 }
-function renderHssSubjectBadgeV1191(rawVal, fallbackText) {
+// v11.92: Official TN DGE +2 Subject Pass Rules (T90 / TP70 / VP75)
+const HSS_12TH_PASS_RULE_DEFS_V1192 = {
+  T90:  { code: "T90",  shortLabel: "T≥25/90 | Tot≥35",     fullLabel: "90 Theory + 10 Internal (Min Theory 25/90, Total 35/100)", bg: "#eef2ff", fg: "#3730a3", bd: "#c7d2fe" },
+  TP70: { code: "TP70", shortLabel: "T≥15/70 + P | Tot≥35", fullLabel: "70 Theory + 20 Practical + 10 Internal (Min Theory 15/70 + Practical Attend, Total 35/100)", bg: "#f0fdfa", fg: "#0f766e", bd: "#99f6e4" },
+  VP75: { code: "VP75", shortLabel: "P≥20/75 | Tot≥35",     fullLabel: "75 Practical + 25 Internal (Min Practical 20/75, Total 35/100)", bg: "#fff7ed", fg: "#c2410c", bd: "#fed7aa" }
+};
+const HSS_12TH_CODE_TO_PASS_RULE_V1192 = {
+  "501":"T90","503":"T90","541":"T90","545":"T90","549":"T90","551":"T90","555":"T90","557":"T90","565":"T90","569":"T90","577":"T90",
+  "505":"TP70","507":"TP70","509":"TP70","511":"TP70","513":"TP70","517":"TP70","519":"TP70","521":"TP70","531":"TP70","533":"TP70","535":"TP70","537":"TP70","539":"TP70","543":"TP70","579":"TP70","775":"TP70",
+  "701":"T90","707":"T90","713":"T90","719":"T90","725":"T90","731":"T90","751":"T90","761":"T90","767":"T90","781":"T90","787":"T90",
+  "705":"VP75","711":"VP75","715":"VP75","721":"VP75","727":"VP75","733":"VP75","753":"VP75","763":"VP75","769":"VP75","783":"VP75","789":"VP75","799":"VP75"
+};
+function normalizeHssPassRuleCodeV1192(rawRule, subVal) {
+  const r = String(rawRule || "").trim().toUpperCase();
+  if (r === "T90" || r === "TP70" || r === "VP75") return r;
+  if (r.includes("20/75") || r.includes("75+25") || r.includes("P≥20")) return "VP75";
+  if (r.includes("15/70") || r.includes("70+20") || r.includes("T≥15")) return "TP70";
+  if (r.includes("25/90") || r.includes("90+10") || r.includes("T≥25")) return "T90";
+  const fmt = formatHssSubjectWith12thCodeV1191(subVal || "");
+  const m = fmt.match(/^(\d{3})\b/);
+  if (m && HSS_12TH_CODE_TO_PASS_RULE_V1192[m[1]]) return HSS_12TH_CODE_TO_PASS_RULE_V1192[m[1]];
+  if (/PRA|PRACTICAL|TYPOGRAPHY|AUDITING/i.test(fmt)) return "VP75";
+  if (/PHYSICS|CHEMISTRY|BIOLOGY|BOTANY|ZOOLOGY|STATISTICS|COMPUTER|MICRO|COMMUNICATIVE|EMPLOYABILITY/i.test(fmt)) return "TP70";
+  return "T90";
+}
+function getHssPassRuleDefV1192(rawRule, subVal) {
+  const rk = normalizeHssPassRuleCodeV1192(rawRule, subVal);
+  return HSS_12TH_PASS_RULE_DEFS_V1192[rk] || HSS_12TH_PASS_RULE_DEFS_V1192.T90;
+}
+function autoSyncHssSubPassRuleV1192(idx) {
+  const subEl = document.getElementById("hssGrpFormSub" + idx);
+  const ruleEl = document.getElementById("hssGrpFormPassRule" + idx);
+  if (!subEl || !ruleEl) return;
+  ruleEl.value = normalizeHssPassRuleCodeV1192("", subEl.value);
+}
+function renderHssSubjectBadgeV1191(rawVal, fallbackText, explicitRule) {
   const formatted = formatHssSubjectWith12thCodeV1191(rawVal || fallbackText || "");
   if (!formatted) return "-";
+  const ruleDef = getHssPassRuleDefV1192(explicitRule, formatted);
   const m = formatted.match(/^(\d{3})\s*-\s*(.+)$/);
-  if (m) {
-    return `<span style="display:inline-block; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; padding:1px 5px; border-radius:4px; font-weight:900; font-size:0.72rem; margin-right:4px;">${m[1]}</span><span>${m[2]}</span>`;
-  }
-  return formatted;
+  const nameHtml = m
+    ? `<span style="display:inline-block; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; padding:1px 5px; border-radius:4px; font-weight:900; font-size:0.72rem; margin-right:4px;">${m[1]}</span><span>${m[2]}</span>`
+    : `<span>${formatted}</span>`;
+  const rulePill = `<div style="margin-top:3px;"><span title="${ruleDef.fullLabel}" style="display:inline-block; background:${ruleDef.bg}; color:${ruleDef.fg}; border:1px solid ${ruleDef.bd}; padding:1px 5px; border-radius:4px; font-weight:800; font-size:0.66rem; white-space:nowrap;">${ruleDef.shortLabel}</span></div>`;
+  return nameHtml + rulePill;
 }
 function getHssGroupMetaByCode(code) {
 const c = String(code || "").trim();
@@ -4441,6 +4478,10 @@ const s1 = document.getElementById("hssGrpFormSub1");
 if (s1) s1.value = "501 - LANGUAGE";
 const s2 = document.getElementById("hssGrpFormSub2");
 if (s2) s2.value = "503 - ENGLISH";
+[1, 2, 3, 4, 5, 6].forEach(i => {
+const rEl = document.getElementById("hssGrpFormPassRule" + i);
+if (rEl) rEl.value = i <= 2 ? "T90" : "TP70";
+});
 }
 function handleAdminSaveHssGroupTemplate(event) {
 event.preventDefault();
@@ -4461,7 +4502,13 @@ showToast("⚠️ Group Code மற்றும் Group Name கட்டாய
 return;
 }
 const list = getHssGroupMasterList().slice();
-const newEntry = { groupCode, catCode, category, groupName, majorSubjects, sub1, sub2, sub3, sub4, sub5, sub6 };
+const sub1Rule = normalizeHssPassRuleCodeV1192((document.getElementById("hssGrpFormPassRule1") || {}).value, sub1);
+const sub2Rule = normalizeHssPassRuleCodeV1192((document.getElementById("hssGrpFormPassRule2") || {}).value, sub2);
+const sub3Rule = normalizeHssPassRuleCodeV1192((document.getElementById("hssGrpFormPassRule3") || {}).value, sub3);
+const sub4Rule = normalizeHssPassRuleCodeV1192((document.getElementById("hssGrpFormPassRule4") || {}).value, sub4);
+const sub5Rule = normalizeHssPassRuleCodeV1192((document.getElementById("hssGrpFormPassRule5") || {}).value, sub5);
+const sub6Rule = normalizeHssPassRuleCodeV1192((document.getElementById("hssGrpFormPassRule6") || {}).value, sub6);
+const newEntry = { groupCode, catCode, category, groupName, majorSubjects, sub1, sub2, sub3, sub4, sub5, sub6, sub1Rule, sub2Rule, sub3Rule, sub4Rule, sub5Rule, sub6Rule };
 if (origCode) {
 const idx = list.findIndex(g => String(g.groupCode) === String(origCode));
 if (idx !== -1) {
@@ -4498,6 +4545,10 @@ document.getElementById("hssGrpFormSub3").value = g.sub3 || "";
 document.getElementById("hssGrpFormSub4").value = g.sub4 || "";
 document.getElementById("hssGrpFormSub5").value = g.sub5 || "";
 document.getElementById("hssGrpFormSub6").value = g.sub6 || "";
+[1, 2, 3, 4, 5, 6].forEach(i => {
+const rEl = document.getElementById("hssGrpFormPassRule" + i);
+if (rEl) rEl.value = normalizeHssPassRuleCodeV1192(g["sub" + i + "Rule"], g["sub" + i]);
+});
 const heading = document.getElementById("hssGrpFormHeading");
 if (heading) heading.textContent = `✏️ பாடப்பிரிவு திருத்தம்: [${g.groupCode}] ${g.groupName}`;
 window.scrollTo({ top: 180, behavior: "smooth" });
@@ -4548,12 +4599,12 @@ return `
           <td style="text-align:center;">${catBadge}</td>
           <td style="font-weight:900; color:#0f766e;">${g.groupName}</td>
           <td style="font-weight:700; color:#334155; font-size:0.78rem;">${g.majorSubjects}</td>
-          <td style="font-size:0.76rem; color:#475569; white-space:nowrap;">${renderHssSubjectBadgeV1191(g.sub1, "501 - LANGUAGE")}</td>
-          <td style="font-size:0.76rem; color:#475569; white-space:nowrap;">${renderHssSubjectBadgeV1191(g.sub2, "503 - ENGLISH")}</td>
-          <td style="font-size:0.76rem; font-weight:700; color:#1e293b;">${renderHssSubjectBadgeV1191(g.sub3)}</td>
-          <td style="font-size:0.76rem; font-weight:700; color:#1e293b;">${renderHssSubjectBadgeV1191(g.sub4)}</td>
-          <td style="font-size:0.76rem; font-weight:700; color:#1e293b;">${renderHssSubjectBadgeV1191(g.sub5)}</td>
-          <td style="font-size:0.76rem; font-weight:700; color:#1e293b;">${renderHssSubjectBadgeV1191(g.sub6)}</td>
+          <td style="font-size:0.76rem; color:#475569; white-space:nowrap;">${renderHssSubjectBadgeV1191(g.sub1, "501 - LANGUAGE", g.sub1Rule)}</td>
+          <td style="font-size:0.76rem; color:#475569; white-space:nowrap;">${renderHssSubjectBadgeV1191(g.sub2, "503 - ENGLISH", g.sub2Rule)}</td>
+          <td style="font-size:0.76rem; font-weight:700; color:#1e293b;">${renderHssSubjectBadgeV1191(g.sub3, "", g.sub3Rule)}</td>
+          <td style="font-size:0.76rem; font-weight:700; color:#1e293b;">${renderHssSubjectBadgeV1191(g.sub4, "", g.sub4Rule)}</td>
+          <td style="font-size:0.76rem; font-weight:700; color:#1e293b;">${renderHssSubjectBadgeV1191(g.sub5, "", g.sub5Rule)}</td>
+          <td style="font-size:0.76rem; font-weight:700; color:#1e293b;">${renderHssSubjectBadgeV1191(g.sub6, "", g.sub6Rule)}</td>
           <td style="text-align:center; white-space:nowrap;">
             <button type="button" class="btn btn-outline btn-sm" onclick="editAdminHssGroupTemplate('${g.groupCode}')" style="padding:3px 8px; font-size:0.75rem; font-weight:800; color:#0284c7; border-color:#7dd3fc;">✏️ Edit (திருத்து)</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="deleteAdminHssGroupTemplate('${g.groupCode}')" style="padding:3px 8px; font-size:0.75rem; font-weight:800; color:#dc2626; border-color:#fca5a5;">🗑️ Delete</button>
@@ -4597,7 +4648,13 @@ const rows = list.map(g => ({
 "SUB_3": formatHssSubjectWith12thCodeV1191(g.sub3 || ""),
 "SUB_4": formatHssSubjectWith12thCodeV1191(g.sub4 || ""),
 "SUB_5": formatHssSubjectWith12thCodeV1191(g.sub5 || ""),
-"SUB_6": formatHssSubjectWith12thCodeV1191(g.sub6 || "")
+"SUB_6": formatHssSubjectWith12thCodeV1191(g.sub6 || ""),
+"SUB_1_PASS_RULE": getHssPassRuleDefV1192(g.sub1Rule, g.sub1 || "501 - LANGUAGE").shortLabel,
+"SUB_2_PASS_RULE": getHssPassRuleDefV1192(g.sub2Rule, g.sub2 || "503 - ENGLISH").shortLabel,
+"SUB_3_PASS_RULE": getHssPassRuleDefV1192(g.sub3Rule, g.sub3 || "").shortLabel,
+"SUB_4_PASS_RULE": getHssPassRuleDefV1192(g.sub4Rule, g.sub4 || "").shortLabel,
+"SUB_5_PASS_RULE": getHssPassRuleDefV1192(g.sub5Rule, g.sub5 || "").shortLabel,
+"SUB_6_PASS_RULE": getHssPassRuleDefV1192(g.sub6Rule, g.sub6 || "").shortLabel
 }));
 const wb = XLSX.utils.book_new();
 XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), "HSS_GROUP_DETAILS");
@@ -4644,7 +4701,8 @@ const idxGroupName = colByHdr(["GROUP_NAME", "GROUPNAME"], 3);
 const idxMajor = colByHdr(["MAJOR_SUBJECTS", "MAJORSUBJECTS"], 4);
 const subIdx = [1, 2, 3, 4, 5, 6].map(n => ({
   name: colByHdr([`SUB_${n}`, `SUB${n}`, `SUBNAME_B${n}`], 4 + n),
-  code: colByHdr([`SUB_${n}_CODE`, `SUB${n}_CODE`, `BSUB${n}`, `CODE_${n}`], -1)
+  code: colByHdr([`SUB_${n}_CODE`, `SUB${n}_CODE`, `BSUB${n}`, `CODE_${n}`], -1),
+  rule: colByHdr([`SUB_${n}_PASS_RULE`, `SUB${n}_PASS_RULE`, `SUB_${n}_RULE`, `PASS_RULE_${n}`], -1)
 }));
 rowsArray.forEach((cols) => {
 if (!Array.isArray(cols) || cols.length < 4) return;
@@ -4658,18 +4716,26 @@ const getSub = (i, fallback) => {
   const rawCode = (m.code >= 0 && cols[m.code] !== undefined) ? cols[m.code] : "";
   return formatHssSubjectWith12thCodeV1191(rawName || fallback, rawCode);
 };
+const s1 = getSub(0, "501 - LANGUAGE");
+const s2 = getSub(1, "503 - ENGLISH");
+const s3 = getSub(2, "");
+const s4 = getSub(3, "");
+const s5 = getSub(4, "");
+const s6 = getSub(5, "");
+const getRule = (i, subText) => {
+  const ri = subIdx[i].rule;
+  const rawR = (ri >= 0 && cols[ri] !== undefined) ? cols[ri] : "";
+  return normalizeHssPassRuleCodeV1192(rawR, subText);
+};
 const entry = {
 groupCode: codeStr,
 catCode: catCodeNum,
 category: catStr,
 groupName: String(cols[idxGroupName] || "").trim().toUpperCase(),
 majorSubjects: String(cols[idxMajor] || "").trim().toUpperCase(),
-sub1: getSub(0, "501 - LANGUAGE"),
-sub2: getSub(1, "503 - ENGLISH"),
-sub3: getSub(2, ""),
-sub4: getSub(3, ""),
-sub5: getSub(4, ""),
-sub6: getSub(5, "")
+sub1: s1, sub2: s2, sub3: s3, sub4: s4, sub5: s5, sub6: s6,
+sub1Rule: getRule(0, s1), sub2Rule: getRule(1, s2), sub3Rule: getRule(2, s3),
+sub4Rule: getRule(3, s4), sub5Rule: getRule(4, s5), sub6Rule: getRule(5, s6)
 };
 const exIdx = list.findIndex(x => String(x.groupCode) === entry.groupCode);
 if (exIdx !== -1) list[exIdx] = entry;
