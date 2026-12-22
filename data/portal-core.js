@@ -4290,6 +4290,85 @@ loadHssGroupMasterFromD1V1189(false);
 }
 return Array.isArray(hssGroupMasterStore) ? hssGroupMasterStore : [];
 }
+// v11.91: 12th (+2) Subject Code normalizer & badge renderer for HSS Group Master
+const HSS_12TH_SUBJECT_CODE_MAP_V1191 = {
+  "LANGUAGE": "501", "TAMIL": "501",
+  "ENGLISH": "503",
+  "PHYSICS": "505",
+  "CHEMISTRY": "507",
+  "BIOLOGY": "509",
+  "BOTANY": "511",
+  "ZOOLOGY": "513",
+  "STATISTICS": "517",
+  "COMPUTER SCIENCE": "519",
+  "GEOGRAPHY": "521",
+  "MICRO BIOLOGY": "531", "MICRO-BIOLOGY": "531",
+  "BIO-CHEMISTRY": "533", "BIOCHEMISTRY": "533",
+  "NURSING GENERAL": "535", "NURSING": "535",
+  "NUTRITION & DIETETICS": "537",
+  "COMMUNICATIVE ENGLISH": "539",
+  "MATHEMATICS": "541",
+  "HOME SCIENCE": "543",
+  "HISTORY": "545",
+  "ECONOMICS": "549",
+  "POLITICAL SCIENCE": "551",
+  "COMMERCE": "555",
+  "ACCOUNTANCY": "557",
+  "ETHICS AND INDIAN CULTURE": "565",
+  "ADVANCED TAMIL": "569", "ADVANCED LANGUAGE(TAMIL)": "569",
+  "BUSINESS MATHEMATICS": "577", "BUSINESS MATHEMATICS AND STATISTICS": "577", "BUSINESS MATHS STATS": "577",
+  "COMPUTER APPLICATIONS": "579", "COMPUTER APPLICATION": "579",
+  "BASIC MECHANICAL ENGINEERING THE": "701", "BASIC MECHANICAL ENGINEERING - THEORY": "701", "BASIC MECHANICAL ENGINEERING THEORY": "701",
+  "BASIC MECHANICAL ENGINEERING PRA": "705", "BASIC MECHANICAL ENGINEERING - PRACTICAL": "705",
+  "BASIC ELECTRICAL ENGINEERING THE": "707", "BASIC ELECTRICAL ENGINEERING - THEORY": "707", "BASIC ELECTRICAL ENGINEERING THEORY": "707", "BAS ELEC ENGG THY": "707",
+  "BASIC ELECTRICAL ENGINEERING PRA": "711", "BASIC ELECTRICAL ENGINEERING - PRACTICAL": "711", "BASIC ELECTRICAL ENGINEERING": "711", "BAS ELEC ENGG PRT": "711",
+  "BASIC ELECTRONICS ENGINEERING THE": "713", "BASIC ELECTRONICS ENGINEERING - THEORY": "713", "BASIC ELECTRONICS ENGINEERING THEORY": "713",
+  "BASIC ELECTRONICS ENGINEERING PRA": "715", "BASIC ELECTRONICS ENGINEERING - PRACTICAL": "715",
+  "BASIC CIVIL ENGINEERING THE": "719", "BASIC CIVIL ENGINEERING - THEORY": "719",
+  "BASIC CIVIL ENGINEERING PRA": "721", "BASIC CIVIL ENGINEERING - PRACTICAL": "721",
+  "BASIC AUTOMOBILE ENGINEERING THE": "725", "BASIC AUTOMOBILE ENGINEERING - THEORY": "725",
+  "BASIC AUTOMOBILE ENGINEERING PRA": "727", "BASIC AUTOMOBILE ENGINEERING - PRACTICAL": "727",
+  "TEXTILE TECHNOLOGY THE": "731", "TEXTILE TECHNOLOGY - THEORY": "731",
+  "TEXTILE TECHNOLOGY PRA": "733", "TEXTILE TECHNOLOGY - PRACTICAL": "733",
+  "NURSING-THE-VOCATIONAL": "751", "NURSING - THEORY (VOCATIONAL)": "751",
+  "NURSING-PRA-VOCATIONAL": "753", "NURSING - PRACTICAL (VOCATIONAL)": "753", "NURSING - PRACTICAL": "753",
+  "TEXTILES AND DRESS DESIGNING THE": "761", "TEXTILES AND DRESS DESIGNING - THEORY": "761",
+  "TEXTILES AND DRESS DESIGNING PRA": "763", "TEXTILES AND DRESS DESIGNING - PRACTICAL": "763",
+  "FOOD SERVICE MANAGEMENT THE": "767", "FOOD SERVICE MANAGEMENT - THEORY": "767",
+  "FOOD SERVICE MANAGEMENT PRA": "769", "FOOD SERVICE MANAGEMENT- PRACTICAL": "769",
+  "EMPLOYABILITY SKILLS": "775",
+  "AGRICULTURAL SCIENCE THE": "781", "AGRICULTURAL SCIENCE- THEORY": "781", "AGRI SCIENCE THY": "781",
+  "AGRICULTURAL SCIENCE PRA": "783", "AGRICULTURAL SCIENCE - PRACTICAL": "783", "AGRICULTURAL SCIENCE": "783", "AGRI SCIENCE PRT": "783",
+  "OFFICE MANAGEMENT": "787", "OFFICE MANAGEMENT AND SECRETARYSHIP": "787", "OFFICE MANAGEMENT AND SECRETARYSHIP - THEORY": "787", "OFFICE MGMT THY": "787",
+  "TYPOGRAPHY AND COMPUTER SKILLS": "789", "TYPOGRAPHY AND COMPUTER APPLICATIONS": "789", "TYPOGRAPHY AND COMPUTER APPLICATIONS - PRACTICAL": "789", "TYPO & COM APPS PRT": "789",
+  "AUDITING PRACTICAL": "799", "AUDITING - PRACTICAL": "799", "AUDITING": "799"
+};
+function formatHssSubjectWith12thCodeV1191(rawVal, explicitCode) {
+  let text = String(rawVal || "").trim().toUpperCase().replace(/\s+/g, " ");
+  let code = String(explicitCode || "").trim().replace(/\.0$/, "");
+  if (!text && !code) return "";
+  const m = text.match(/^(\d{3})\s*[-–:|]?\s*(.+)$/);
+  if (m) {
+    if (!code) code = m[1];
+    text = m[2].trim();
+  }
+  if (/^\d{3}$/.test(code)) {
+    const num = Number(code);
+    if (num >= 100 && num < 500) code = String(num + 400);
+  } else {
+    code = HSS_12TH_SUBJECT_CODE_MAP_V1191[text] || "";
+  }
+  return code && text ? `${code} - ${text}` : (text || code);
+}
+function renderHssSubjectBadgeV1191(rawVal, fallbackText) {
+  const formatted = formatHssSubjectWith12thCodeV1191(rawVal || fallbackText || "");
+  if (!formatted) return "-";
+  const m = formatted.match(/^(\d{3})\s*-\s*(.+)$/);
+  if (m) {
+    return `<span style="display:inline-block; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; padding:1px 5px; border-radius:4px; font-weight:900; font-size:0.72rem; margin-right:4px;">${m[1]}</span><span>${m[2]}</span>`;
+  }
+  return formatted;
+}
 function getHssGroupMetaByCode(code) {
 const c = String(code || "").trim();
 const list = getHssGroupMasterList();
@@ -4299,7 +4378,7 @@ catCode: c.startsWith("29") ? 3 : (c.startsWith("27") ? 2 : 1),
 category: c.startsWith("29") ? "VOCATIONAL" : (c.startsWith("27") ? "ARTS" : "SCIENCE"),
 groupName: "GROUP-" + c,
 majorSubjects: "-",
-sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "-", sub4: "-", sub5: "-", sub6: "-"
+sub1: "501 - LANGUAGE", sub2: "503 - ENGLISH", sub3: "-", sub4: "-", sub5: "-", sub6: "-"
 };
 }
 async function saveHssGroupMasterList(list) {
@@ -4359,9 +4438,9 @@ if (catEl) catEl.value = "SCIENCE";
 const catCodeEl = document.getElementById("hssGrpFormCatCode");
 if (catCodeEl) catCodeEl.value = "1";
 const s1 = document.getElementById("hssGrpFormSub1");
-if (s1) s1.value = "LANGUAGE";
+if (s1) s1.value = "501 - LANGUAGE";
 const s2 = document.getElementById("hssGrpFormSub2");
-if (s2) s2.value = "ENGLISH";
+if (s2) s2.value = "503 - ENGLISH";
 }
 function handleAdminSaveHssGroupTemplate(event) {
 event.preventDefault();
@@ -4371,12 +4450,12 @@ const category = ((document.getElementById("hssGrpFormCategory") || {}).value ||
 const catCode = Number(((document.getElementById("hssGrpFormCatCode") || {}).value) || (category === "SCIENCE" ? 1 : category === "ARTS" ? 2 : 3));
 const groupName = ((document.getElementById("hssGrpFormName") || {}).value || "").trim().toUpperCase();
 const majorSubjects = ((document.getElementById("hssGrpFormMajor") || {}).value || "").trim().toUpperCase();
-const sub1 = ((document.getElementById("hssGrpFormSub1") || {}).value || "LANGUAGE").trim().toUpperCase();
-const sub2 = ((document.getElementById("hssGrpFormSub2") || {}).value || "ENGLISH").trim().toUpperCase();
-const sub3 = ((document.getElementById("hssGrpFormSub3") || {}).value || "").trim().toUpperCase();
-const sub4 = ((document.getElementById("hssGrpFormSub4") || {}).value || "").trim().toUpperCase();
-const sub5 = ((document.getElementById("hssGrpFormSub5") || {}).value || "").trim().toUpperCase();
-const sub6 = ((document.getElementById("hssGrpFormSub6") || {}).value || "").trim().toUpperCase();
+const sub1 = formatHssSubjectWith12thCodeV1191((document.getElementById("hssGrpFormSub1") || {}).value || "501 - LANGUAGE");
+const sub2 = formatHssSubjectWith12thCodeV1191((document.getElementById("hssGrpFormSub2") || {}).value || "503 - ENGLISH");
+const sub3 = formatHssSubjectWith12thCodeV1191((document.getElementById("hssGrpFormSub3") || {}).value || "");
+const sub4 = formatHssSubjectWith12thCodeV1191((document.getElementById("hssGrpFormSub4") || {}).value || "");
+const sub5 = formatHssSubjectWith12thCodeV1191((document.getElementById("hssGrpFormSub5") || {}).value || "");
+const sub6 = formatHssSubjectWith12thCodeV1191((document.getElementById("hssGrpFormSub6") || {}).value || "");
 if (!groupCode || !groupName) {
 showToast("⚠️ Group Code மற்றும் Group Name கட்டாயம் உள்ளிடவும்!", "#dc2626");
 return;
@@ -4413,8 +4492,8 @@ document.getElementById("hssGrpFormCategory").value = g.category || "SCIENCE";
 document.getElementById("hssGrpFormCatCode").value = g.catCode || 1;
 document.getElementById("hssGrpFormName").value = g.groupName || "";
 document.getElementById("hssGrpFormMajor").value = g.majorSubjects || "";
-document.getElementById("hssGrpFormSub1").value = g.sub1 || "LANGUAGE";
-document.getElementById("hssGrpFormSub2").value = g.sub2 || "ENGLISH";
+document.getElementById("hssGrpFormSub1").value = formatHssSubjectWith12thCodeV1191(g.sub1 || "501 - LANGUAGE");
+document.getElementById("hssGrpFormSub2").value = formatHssSubjectWith12thCodeV1191(g.sub2 || "503 - ENGLISH");
 document.getElementById("hssGrpFormSub3").value = g.sub3 || "";
 document.getElementById("hssGrpFormSub4").value = g.sub4 || "";
 document.getElementById("hssGrpFormSub5").value = g.sub5 || "";
@@ -4469,12 +4548,12 @@ return `
           <td style="text-align:center;">${catBadge}</td>
           <td style="font-weight:900; color:#0f766e;">${g.groupName}</td>
           <td style="font-weight:700; color:#334155; font-size:0.78rem;">${g.majorSubjects}</td>
-          <td style="font-size:0.76rem; color:#475569;">${g.sub1 || "LANGUAGE"}</td>
-          <td style="font-size:0.76rem; color:#475569;">${g.sub2 || "ENGLISH"}</td>
-          <td style="font-size:0.76rem; font-weight:700; color:#1e293b;">${g.sub3 || "-"}</td>
-          <td style="font-size:0.76rem; font-weight:700; color:#1e293b;">${g.sub4 || "-"}</td>
-          <td style="font-size:0.76rem; font-weight:700; color:#1e293b;">${g.sub5 || "-"}</td>
-          <td style="font-size:0.76rem; font-weight:700; color:#1e293b;">${g.sub6 || "-"}</td>
+          <td style="font-size:0.76rem; color:#475569; white-space:nowrap;">${renderHssSubjectBadgeV1191(g.sub1, "501 - LANGUAGE")}</td>
+          <td style="font-size:0.76rem; color:#475569; white-space:nowrap;">${renderHssSubjectBadgeV1191(g.sub2, "503 - ENGLISH")}</td>
+          <td style="font-size:0.76rem; font-weight:700; color:#1e293b;">${renderHssSubjectBadgeV1191(g.sub3)}</td>
+          <td style="font-size:0.76rem; font-weight:700; color:#1e293b;">${renderHssSubjectBadgeV1191(g.sub4)}</td>
+          <td style="font-size:0.76rem; font-weight:700; color:#1e293b;">${renderHssSubjectBadgeV1191(g.sub5)}</td>
+          <td style="font-size:0.76rem; font-weight:700; color:#1e293b;">${renderHssSubjectBadgeV1191(g.sub6)}</td>
           <td style="text-align:center; white-space:nowrap;">
             <button type="button" class="btn btn-outline btn-sm" onclick="editAdminHssGroupTemplate('${g.groupCode}')" style="padding:3px 8px; font-size:0.75rem; font-weight:800; color:#0284c7; border-color:#7dd3fc;">✏️ Edit (திருத்து)</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="deleteAdminHssGroupTemplate('${g.groupCode}')" style="padding:3px 8px; font-size:0.75rem; font-weight:800; color:#dc2626; border-color:#fca5a5;">🗑️ Delete</button>
@@ -4513,12 +4592,12 @@ const rows = list.map(g => ({
 "CATEGORY": String(g.category || ""),
 "GROUP NAME": String(g.groupName || ""),
 "MAJOR SUBJECTS": String(g.majorSubjects || ""),
-"SUB_1": String(g.sub1 || "LANGUAGE"),
-"SUB_2": String(g.sub2 || "ENGLISH"),
-"SUB_3": String(g.sub3 || ""),
-"SUB_4": String(g.sub4 || ""),
-"SUB_5": String(g.sub5 || ""),
-"SUB_6": String(g.sub6 || "")
+"SUB_1": formatHssSubjectWith12thCodeV1191(g.sub1 || "501 - LANGUAGE"),
+"SUB_2": formatHssSubjectWith12thCodeV1191(g.sub2 || "503 - ENGLISH"),
+"SUB_3": formatHssSubjectWith12thCodeV1191(g.sub3 || ""),
+"SUB_4": formatHssSubjectWith12thCodeV1191(g.sub4 || ""),
+"SUB_5": formatHssSubjectWith12thCodeV1191(g.sub5 || ""),
+"SUB_6": formatHssSubjectWith12thCodeV1191(g.sub6 || "")
 }));
 const wb = XLSX.utils.book_new();
 XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), "HSS_GROUP_DETAILS");
@@ -4548,24 +4627,49 @@ try { event.target.value = ""; } catch (_rstErr) {}
 const applyGroupRows = (rowsArray) => {
 let added = 0;
 const list = getHssGroupMasterList().slice();
+const hdrRow = (Array.isArray(rowsArray) && rowsArray.length > 0 && Array.isArray(rowsArray[0]))
+  ? rowsArray[0].map(h => String(h || "").trim().toUpperCase().replace(/\s+/g, "_"))
+  : [];
+const colByHdr = (names, fallbackIdx) => {
+  for (let i = 0; i < names.length; i++) {
+    const idx = hdrRow.indexOf(names[i]);
+    if (idx !== -1) return idx;
+  }
+  return fallbackIdx;
+};
+const idxGroupCode = colByHdr(["GROUP_CODE", "GROUPCODE", "GRP"], 0);
+const idxCatCode = colByHdr(["CAT_CODE", "CATCODE"], 1);
+const idxCategory = colByHdr(["CATEGORY"], 2);
+const idxGroupName = colByHdr(["GROUP_NAME", "GROUPNAME"], 3);
+const idxMajor = colByHdr(["MAJOR_SUBJECTS", "MAJORSUBJECTS"], 4);
+const subIdx = [1, 2, 3, 4, 5, 6].map(n => ({
+  name: colByHdr([`SUB_${n}`, `SUB${n}`, `SUBNAME_B${n}`], 4 + n),
+  code: colByHdr([`SUB_${n}_CODE`, `SUB${n}_CODE`, `BSUB${n}`, `CODE_${n}`], -1)
+}));
 rowsArray.forEach((cols) => {
 if (!Array.isArray(cols) || cols.length < 4) return;
-const codeStr = String(cols[0] || "").trim().replace(/\.0$/, "");
+const codeStr = String(cols[idxGroupCode] || "").trim().replace(/\.0$/, "");
 if (!/^\d{4}$/.test(codeStr)) return;
-const catStr = String(cols[2] || "SCIENCE").trim().toUpperCase();
-const catCodeNum = Number(cols[1]) || (catStr === "SCIENCE" ? 1 : (catStr === "ARTS" ? 2 : 3));
+const catStr = String(cols[idxCategory] || "SCIENCE").trim().toUpperCase();
+const catCodeNum = Number(cols[idxCatCode]) || (catStr === "SCIENCE" ? 1 : (catStr === "ARTS" ? 2 : 3));
+const getSub = (i, fallback) => {
+  const m = subIdx[i];
+  const rawName = (m.name >= 0 && cols[m.name] !== undefined) ? cols[m.name] : "";
+  const rawCode = (m.code >= 0 && cols[m.code] !== undefined) ? cols[m.code] : "";
+  return formatHssSubjectWith12thCodeV1191(rawName || fallback, rawCode);
+};
 const entry = {
 groupCode: codeStr,
 catCode: catCodeNum,
 category: catStr,
-groupName: String(cols[3] || "").trim().toUpperCase(),
-majorSubjects: String(cols[4] || "").trim().toUpperCase(),
-sub1: String(cols[5] || "LANGUAGE").trim().toUpperCase(),
-sub2: String(cols[6] || "ENGLISH").trim().toUpperCase(),
-sub3: String(cols[7] || "").trim().toUpperCase(),
-sub4: String(cols[8] || "").trim().toUpperCase(),
-sub5: String(cols[9] || "").trim().toUpperCase(),
-sub6: String(cols[10] || "").trim().toUpperCase()
+groupName: String(cols[idxGroupName] || "").trim().toUpperCase(),
+majorSubjects: String(cols[idxMajor] || "").trim().toUpperCase(),
+sub1: getSub(0, "501 - LANGUAGE"),
+sub2: getSub(1, "503 - ENGLISH"),
+sub3: getSub(2, ""),
+sub4: getSub(3, ""),
+sub5: getSub(4, ""),
+sub6: getSub(5, "")
 };
 const exIdx = list.findIndex(x => String(x.groupCode) === entry.groupCode);
 if (exIdx !== -1) list[exIdx] = entry;
