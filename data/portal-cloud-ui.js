@@ -1,5 +1,5 @@
 // ============================================================================
-// portal.ceosvg.in — data/portal-cloud-ui.js (v11.85)
+// portal.ceosvg.in — data/portal-cloud-ui.js (v11.89 — Exam Duty Module Removed from RBAC & Navigation)
 // Upgrades: Shared XSS escape helper (escCeoCloudV1185) + On-demand fetch for
 //   data/worker-template.js (v10.47) removing 67.9 KB hardcoded Worker template
 // ============================================================================
@@ -524,7 +524,6 @@ const PORTAL_ADMIN_MODULES_CATALOG = [
   { key: "hssGroups",         cardId: "admModuleCardHssGroups",        num: 6,  icon: "📚", shortTa: "மேல்நிலை பாடப்பிரிவுகள்",        shortEn: "HSS Groups",          labelTa: "6. மேல்நிலை பாடப்பிரிவுகள் (HSS Groups)" },
   { key: "infraNeeds",        cardId: "admModuleCardInfraNeeds",       num: 7,  icon: "🏗️", shortTa: "அடிப்படைத் தேவைகள்",            shortEn: "Infra Needs",         labelTa: "7. அடிப்படைத் தேவைகள் (Infra Needs)" },
   { key: "ebsMaster",         cardId: "admModuleCardEbsMaster",        num: 8,  icon: "📋", shortTa: "EBS 2026-27 (படிவங்கள் F1–F4)", shortEn: "EBS 2026-27 Master",  labelTa: "8. EBS 2026-27 (படிவங்கள் F1–F4)" },
-  { key: "examDutyAllotment", cardId: "admModuleCardExamDuty",         num: 9,  icon: "🎯", shortTa: "தேர்வுப் பணி நியமனம்",          shortEn: "Exam Duty Allotment", labelTa: "9. தேர்வுப் பணி நியமனம் (Exam Duty)" },
   { key: "auditTrail",        cardId: "admModuleCardAuditTrail",       num: 10, icon: "📜", shortTa: "தணிக்கைப் பதிவேடு",             shortEn: "Audit Trail",         labelTa: "10. தணிக்கைப் பதிவேடு (Audit Trail)" },
   { key: "midTermMaster",     cardId: "admModuleCardMidTermMaster",    num: 11, icon: "📈", shortTa: "தேர்ச்சிப் பகுப்பாய்வு அறிக்கை", shortEn: "Result Analysis",     labelTa: "11. தேர்ச்சிப் பகுப்பாய்வு அறிக்கை (Result Analysis)" },
   { key: "officeUsers",       cardId: "admModuleCardOfficeUsers",      num: 12, icon: "👥", shortTa: "அலுவலகப் பயனர்கள் & DEO",       shortEn: "Office Users RBAC",   labelTa: "12. அலுவலகப் பணியாளர்கள் & DEO அதிகாரங்கள்" },
@@ -547,7 +546,7 @@ const OFFICE_ROLE_PRESETS = {
     scopeBlock: "ALL",
     scopeMgmt: "1G_2A",
     scopeLevel: "ALL",
-    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "hssGroups", "infraNeeds", "ebsMaster", "examDutyAllotment", "auditTrail", "midTermMaster"],
+    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "hssGroups", "infraNeeds", "ebsMaster", "auditTrail", "midTermMaster"],
     actions: { canView: true, canEdit: true, canApprove: true, canDelete: false, canSendCircular: true, canManageUsers: false }
   },
   "DEO_PRIVATE": {
@@ -556,7 +555,7 @@ const OFFICE_ROLE_PRESETS = {
     scopeBlock: "ALL",
     scopeMgmt: "3P",
     scopeLevel: "ALL",
-    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "hssGroups", "infraNeeds", "ebsMaster", "examDutyAllotment", "midTermMaster"],
+    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "hssGroups", "infraNeeds", "ebsMaster", "midTermMaster"],
     actions: { canView: true, canEdit: true, canApprove: true, canDelete: false, canSendCircular: true, canManageUsers: false }
   },
   "DEO_ELEMENTARY": {
@@ -574,7 +573,7 @@ const OFFICE_ROLE_PRESETS = {
     scopeBlock: "ALL",
     scopeMgmt: "ALL",
     scopeLevel: "HSS",
-    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "hssGroups", "infraNeeds", "ebsMaster", "examDutyAllotment", "auditTrail", "midTermMaster"],
+    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "hssGroups", "infraNeeds", "ebsMaster", "auditTrail", "midTermMaster"],
     actions: { canView: true, canEdit: true, canApprove: true, canDelete: false, canSendCircular: true, canManageUsers: false }
   },
   "PA_CEO_HS": {
@@ -583,7 +582,7 @@ const OFFICE_ROLE_PRESETS = {
     scopeBlock: "ALL",
     scopeMgmt: "ALL",
     scopeLevel: "HS",
-    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "infraNeeds", "ebsMaster", "examDutyAllotment", "auditTrail", "midTermMaster"],
+    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "infraNeeds", "ebsMaster", "auditTrail", "midTermMaster"],
     actions: { canView: true, canEdit: true, canApprove: true, canDelete: false, canSendCircular: true, canManageUsers: false }
   },
   "APO": {
@@ -601,7 +600,7 @@ const OFFICE_ROLE_PRESETS = {
     scopeBlock: "ALL",
     scopeMgmt: "ALL",
     scopeLevel: "ALL",
-    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "hssGroups", "infraNeeds", "ebsMaster", "examDutyAllotment", "auditTrail", "midTermMaster"],
+    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "hssGroups", "infraNeeds", "ebsMaster", "auditTrail", "midTermMaster"],
     actions: { canView: true, canEdit: true, canApprove: true, canDelete: false, canSendCircular: true, canManageUsers: false }
   },
   "SUPERINTENDENT": {
@@ -610,7 +609,7 @@ const OFFICE_ROLE_PRESETS = {
     scopeBlock: "ALL",
     scopeMgmt: "ALL",
     scopeLevel: "ALL",
-    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "ebsMaster", "examDutyAllotment", "auditTrail"],
+    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "ebsMaster", "auditTrail"],
     actions: { canView: true, canEdit: true, canApprove: true, canDelete: false, canSendCircular: true, canManageUsers: false }
   },
   "CLERK_EXAM": {
@@ -619,7 +618,7 @@ const OFFICE_ROLE_PRESETS = {
     scopeBlock: "ALL",
     scopeMgmt: "ALL",
     scopeLevel: "ALL",
-    allowedModules: ["ebsMaster", "examCentres", "examDutyAllotment", "midTermMaster", "hssGroups", "emisStaff", "seniorityList"],
+    allowedModules: ["ebsMaster", "examCentres", "midTermMaster", "hssGroups", "emisStaff", "seniorityList"],
     actions: { canView: true, canEdit: true, canApprove: false, canDelete: false, canSendCircular: false, canManageUsers: false }
   },
   "CLERK_EST": {
@@ -646,7 +645,7 @@ const OFFICE_ROLE_PRESETS = {
     scopeBlock: "ALL",
     scopeMgmt: "ALL",
     scopeLevel: "ALL",
-    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "hssGroups", "infraNeeds", "ebsMaster", "examDutyAllotment", "auditTrail", "midTermMaster", "officeUsers"],
+    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "hssGroups", "infraNeeds", "ebsMaster", "auditTrail", "midTermMaster", "officeUsers"],
     actions: { canView: true, canEdit: true, canApprove: true, canDelete: true, canSendCircular: true, canManageUsers: true }
   }
 };
@@ -670,7 +669,7 @@ const DEFAULT_OFFICE_USERS_SEED = [
     scopeMgmt: "1G_2A",
     scopeLevel: "ALL",
     status: "ACTIVE",
-    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "hssGroups", "infraNeeds", "ebsMaster", "examDutyAllotment", "auditTrail", "midTermMaster"],
+    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "hssGroups", "infraNeeds", "ebsMaster", "auditTrail", "midTermMaster"],
     actions: { canView: true, canEdit: true, canApprove: true, canDelete: false, canSendCircular: true, canManageUsers: false },
     updatedAt: "16/11/2026"
   },
@@ -692,7 +691,7 @@ const DEFAULT_OFFICE_USERS_SEED = [
     scopeMgmt: "3P",
     scopeLevel: "ALL",
     status: "ACTIVE",
-    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "hssGroups", "infraNeeds", "ebsMaster", "examDutyAllotment", "midTermMaster"],
+    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "hssGroups", "infraNeeds", "ebsMaster", "midTermMaster"],
     actions: { canView: true, canEdit: true, canApprove: true, canDelete: false, canSendCircular: true, canManageUsers: false },
     updatedAt: "16/11/2026"
   },
@@ -736,7 +735,7 @@ const DEFAULT_OFFICE_USERS_SEED = [
     scopeMgmt: "ALL",
     scopeLevel: "HSS",
     status: "ACTIVE",
-    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "hssGroups", "infraNeeds", "ebsMaster", "examDutyAllotment", "auditTrail", "midTermMaster"],
+    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "hssGroups", "infraNeeds", "ebsMaster", "auditTrail", "midTermMaster"],
     actions: { canView: true, canEdit: true, canApprove: true, canDelete: false, canSendCircular: true, canManageUsers: false },
     updatedAt: "16/11/2026"
   },
@@ -758,7 +757,7 @@ const DEFAULT_OFFICE_USERS_SEED = [
     scopeMgmt: "ALL",
     scopeLevel: "HS",
     status: "ACTIVE",
-    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "infraNeeds", "ebsMaster", "examDutyAllotment", "auditTrail", "midTermMaster"],
+    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "infraNeeds", "ebsMaster", "auditTrail", "midTermMaster"],
     actions: { canView: true, canEdit: true, canApprove: true, canDelete: false, canSendCircular: true, canManageUsers: false },
     updatedAt: "16/11/2026"
   },
@@ -780,7 +779,7 @@ const DEFAULT_OFFICE_USERS_SEED = [
     scopeMgmt: "ALL",
     scopeLevel: "ALL",
     status: "ACTIVE",
-    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "hssGroups", "infraNeeds", "ebsMaster", "examDutyAllotment", "auditTrail", "midTermMaster"],
+    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "hssGroups", "infraNeeds", "ebsMaster", "auditTrail", "midTermMaster"],
     actions: { canView: true, canEdit: true, canApprove: true, canDelete: true, canSendCircular: true, canManageUsers: true },
     updatedAt: "16/11/2026"
   },
@@ -824,7 +823,7 @@ const DEFAULT_OFFICE_USERS_SEED = [
     scopeMgmt: "ALL",
     scopeLevel: "ALL",
     status: "ACTIVE",
-    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "ebsMaster", "examDutyAllotment", "auditTrail"],
+    allowedModules: ["schoolMaster", "emisStaff", "studentsMaster", "circulars", "ebsMaster", "auditTrail"],
     actions: { canView: true, canEdit: true, canApprove: true, canDelete: false, canSendCircular: true, canManageUsers: false },
     updatedAt: "16/11/2026"
   },
@@ -846,7 +845,7 @@ const DEFAULT_OFFICE_USERS_SEED = [
     scopeMgmt: "ALL",
     scopeLevel: "ALL",
     status: "ACTIVE",
-    allowedModules: ["ebsMaster", "examCentres", "examDutyAllotment", "midTermMaster", "hssGroups", "emisStaff"],
+    allowedModules: ["ebsMaster", "examCentres", "midTermMaster", "hssGroups", "emisStaff"],
     actions: { canView: true, canEdit: true, canApprove: false, canDelete: false, canSendCircular: false, canManageUsers: false },
     updatedAt: "16/11/2026"
   },
@@ -1003,7 +1002,7 @@ function openOfficerAllowedModule(modKey, skipUiStateSave) {
     } else {
       navBar.style.display = "flex";
       // Hide cross-module shortcut pills inside schoolMaster / emisStaff if not permitted or redundant
-      const hideIds = ["admTabBtnInfraNeedsSub", "admTabBtnExamDutySchoolSub", "admTabBtnStaffExcel", "admTabBtnStudentExcel"];
+      const hideIds = ["admTabBtnInfraNeedsSub", "admTabBtnStaffExcel", "admTabBtnStudentExcel"];
       hideIds.forEach(hid => {
         const el = document.getElementById(hid);
         if (el) el.style.display = "none";
@@ -7512,7 +7511,7 @@ onEbsF2SubjectMediumChange = function(subKey, medField, val) {
     if (tabKey === "credentials") return "auth";
     if (tabKey === "deleteReqs") return "deleteReqs";
     if (tabKey === "teacherMaster" || tabKey === "seniorityList") return "teachers";
-    if (tabKey === "ebsMaster" || tabKey === "examDutyAllotment") return "ebsSummary";
+    if (tabKey === "ebsMaster") return "ebsSummary";
     if (tabKey === "midTermMaster") return "resultAnalysis";
     if (tabKey === "infraNeeds" || tabKey === "studentsMaster" || tabKey === "hssGroups") return "schoolExtra";
     if (tabKey === "circulars") return "circulars";

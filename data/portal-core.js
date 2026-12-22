@@ -1,5 +1,5 @@
 // ============================================================================
-// portal.ceosvg.in — data/portal-core.js (v11.86 — Block District-Wide school_extra Overwrite)
+// portal.ceosvg.in — data/portal-core.js (v11.90 — Direct Verified D1 Excel Upload & Export for HSS Group Master)
 // Phase 1 Modular Split (1/3): Core Init, School/Admin Masters, EMIS Master,
 //   Infra Basic Needs, SHA-256 Vault & Real-Time Live User Presence Tracker
 // Load Order in index.html: portal-core.js -> portal-ra-core.js -> portal-ebs.js
@@ -4250,37 +4250,45 @@ function updateDignitaryStorageStatusBadge() {}
 function buildPermanentPhotoVaultFromAllSources() { return {}; }
 function migrateDignitariesList() { return []; }
 
-const DEFAULT_HSS_GROUP_TEMPLATES = [
-{ groupCode: "2501", catCode: 1, category: "SCIENCE", groupName: "STATISTICS-MATHS", majorSubjects: "PHY/CHE/STATISTICS/MATHEMATICS", sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "PHYSICS", sub4: "CHEMISTRY", sub5: "STATISTICS", sub6: "MATHEMATICS" },
-{ groupCode: "2502", catCode: 1, category: "SCIENCE", groupName: "COMPUTER-MATHS", majorSubjects: "PHY/CHE/MAT/COMPUTER SCIENCE", sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "PHYSICS", sub4: "CHEMISTRY", sub5: "COMPUTER SCIENCE", sub6: "MATHEMATICS" },
-{ groupCode: "2503", catCode: 1, category: "SCIENCE", groupName: "BIO-MATHS", majorSubjects: "PHY/CHE/MAT/BIOLOGY", sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "PHYSICS", sub4: "CHEMISTRY", sub5: "BIOLOGY", sub6: "MATHEMATICS" },
-{ groupCode: "2601", catCode: 1, category: "SCIENCE", groupName: "BIO-COMPUTER", majorSubjects: "PHY/CHE/BIOLOGY/COMPUTER SCIENCE", sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "PHYSICS", sub4: "CHEMISTRY", sub5: "BIOLOGY", sub6: "COMPUTER SCIENCE" },
-{ groupCode: "2602", catCode: 1, category: "SCIENCE", groupName: "MICRO BIOLOGY", majorSubjects: "PHY/CHE/BIOLOGY/MICRO BIOLOGY", sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "PHYSICS", sub4: "CHEMISTRY", sub5: "BIOLOGY", sub6: "MICRO BIOLOGY" },
-{ groupCode: "2606", catCode: 1, category: "SCIENCE", groupName: "BIO-COMM.ENGLISH", majorSubjects: "PHY/CHE/BIOLOGY/COMM.ENGLISH", sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "PHYSICS", sub4: "CHEMISTRY", sub5: "BIOLOGY", sub6: "COMMUNICATIVE ENGLISH" },
-{ groupCode: "2608", catCode: 1, category: "SCIENCE", groupName: "PURESCIENCE", majorSubjects: "PHY/CHE/BOTANY/ZOOLOGY", sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "PHYSICS", sub4: "CHEMISTRY", sub5: "BOTANY", sub6: "ZOOLOGY" },
-{ groupCode: "2702", catCode: 2, category: "ARTS", groupName: "COMMERCE-COM.APP.", majorSubjects: "ECO/COM/ACC/COM.APPLICATIONS", sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "ECONOMICS", sub4: "COMMERCE", sub5: "ACCOUNTANCY", sub6: "COMPUTER APPLICATIONS" },
-{ groupCode: "2703", catCode: 2, category: "ARTS", groupName: "COMMERCE-COMM.ENGLISH", majorSubjects: "COMM.ENGLISH/ECO/COM/ACC", sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "COMMUNICATIVE ENGLISH", sub4: "ECONOMICS", sub5: "COMMERCE", sub6: "ACCOUNTANCY" },
-{ groupCode: "2704", catCode: 2, category: "ARTS", groupName: "ARTS", majorSubjects: "HIS/ECO/COM/ACC", sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "HISTORY", sub4: "ECONOMICS", sub5: "COMMERCE", sub6: "ACCOUNTANCY" },
-{ groupCode: "2707", catCode: 2, category: "ARTS", groupName: "COMMERCE-ADV.TAMIL", majorSubjects: "ECO/COM/ACC/ADVANCED TAMIL", sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "ECONOMICS", sub4: "COMMERCE", sub5: "ACCOUNTANCY", sub6: "ADVANCED TAMIL" },
-{ groupCode: "2708", catCode: 2, category: "ARTS", groupName: "BUSINEES MATHS", majorSubjects: "ECO/COM/ACC/BUSINESS MATHS", sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "ECONOMICS", sub4: "COMMERCE", sub5: "ACCOUNTANCY", sub6: "BUSINESS MATHEMATICS" },
-{ groupCode: "2971", catCode: 3, category: "VOCATIONAL", groupName: "MECHANICAL", majorSubjects: "BASIC MECHANICAL ENGINEERING", sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "MATHEMATICS", sub4: "BASIC MECHANICAL ENGINEERING THE", sub5: "BASIC MECHANICAL ENGINEERING PRA", sub6: "EMPLOYABILITY SKILLS" },
-{ groupCode: "2972", catCode: 3, category: "VOCATIONAL", groupName: "ELECTIRCAL", majorSubjects: "BASIC ELECTRICAL ENGINEERING", sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "MATHEMATICS", sub4: "BASIC ELECTRICAL ENGINEERING THE", sub5: "BASIC ELECTRICAL ENGINEERING PRA", sub6: "EMPLOYABILITY SKILLS" },
-{ groupCode: "2973", catCode: 3, category: "VOCATIONAL", groupName: "ELECTRONICS", majorSubjects: "BASIC ELECTRONICS ENGINEERING", sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "MATHEMATICS", sub4: "BASIC ELECTRONICS ENGINEERING THE", sub5: "BASIC ELECTRONICS ENGINEERING PRA", sub6: "EMPLOYABILITY SKILLS" },
-{ groupCode: "2977", catCode: 3, category: "VOCATIONAL", groupName: "NURSING-VOCATIONAL", majorSubjects: "NURSING- VOCATIONAL", sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "BIOLOGY", sub4: "NURSING-THE-VOCATIONAL", sub5: "NURSING-PRA-VOCATIONAL", sub6: "EMPLOYABILITY SKILLS" },
-{ groupCode: "2980", catCode: 3, category: "VOCATIONAL", groupName: "AGRI", majorSubjects: "AGRICULTURAL SCIENCE", sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "BIOLOGY", sub4: "AGRICULTURAL SCIENCE THE", sub5: "AGRICULTURAL SCIENCE PRA", sub6: "EMPLOYABILITY SKILLS" },
-{ groupCode: "2981", catCode: 3, category: "VOCATIONAL", groupName: "TYPOGRAPHY", majorSubjects: "TYPOGRAPHY AND COMPUTER SKILLS", sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "COMMERCE", sub4: "ACCOUNTANCY", sub5: "OFFICE MANAGEMENT", sub6: "TYPOGRAPHY AND COMPUTER SKILLS" },
-{ groupCode: "2982", catCode: 3, category: "VOCATIONAL", groupName: "AUDIT", majorSubjects: "AUDITING", sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "COMMERCE", sub4: "ACCOUNTANCY", sub5: "AUDITING PRACTICAL", sub6: "EMPLOYABILITY SKILLS" }
-];
+// v11.89: HSS Group Templates are maintained strictly in Cloudflare D1 (ceosvg_live/stores/CEOSVG_HSS_GROUP_MASTER_V1)
+const DEFAULT_HSS_GROUP_TEMPLATES = [];
 let hssGroupMasterStore = safeGetStorage("CEOSVG_HSS_GROUP_MASTER_V1", null);
-if (!Array.isArray(hssGroupMasterStore) || hssGroupMasterStore.length === 0) {
-hssGroupMasterStore = JSON.parse(JSON.stringify(DEFAULT_HSS_GROUP_TEMPLATES));
-safeSetStorage("CEOSVG_HSS_GROUP_MASTER_V1", hssGroupMasterStore);
+if (!Array.isArray(hssGroupMasterStore)) {
+hssGroupMasterStore = [];
+}
+let _hssGroupD1FetchPromiseV1189 = null;
+async function loadHssGroupMasterFromD1V1189(forceReload) {
+if (!forceReload && Array.isArray(hssGroupMasterStore) && hssGroupMasterStore.length > 0) return hssGroupMasterStore;
+if (!forceReload && _hssGroupD1FetchPromiseV1189) return _hssGroupD1FetchPromiseV1189;
+if (typeof buildFirebaseEndpoint !== "function") return hssGroupMasterStore;
+_hssGroupD1FetchPromiseV1189 = (async () => {
+try {
+const resp = await fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_HSS_GROUP_MASTER_V1"), { cache: "no-store" });
+if (resp && resp.ok) {
+const arr = await resp.json().catch(() => null);
+if (Array.isArray(arr) && arr.length > 0) {
+hssGroupMasterStore = arr;
+safeSetStorage("CEOSVG_HSS_GROUP_MASTER_V1", hssGroupMasterStore, true);
+if (typeof EMIS_STUDENT_DATA !== "undefined") EMIS_STUDENT_DATA.hssGroupTemplates = hssGroupMasterStore;
+if (typeof refreshHssGroupDropdownsEverywhere === "function") refreshHssGroupDropdownsEverywhere();
+}
+}
+} catch (_e) {}
+_hssGroupD1FetchPromiseV1189 = null;
+return hssGroupMasterStore;
+})();
+return _hssGroupD1FetchPromiseV1189;
 }
 function getHssGroupMasterList() {
 if (!Array.isArray(hssGroupMasterStore) || hssGroupMasterStore.length === 0) {
-hssGroupMasterStore = JSON.parse(JSON.stringify(DEFAULT_HSS_GROUP_TEMPLATES));
+const cached = safeGetStorage("CEOSVG_HSS_GROUP_MASTER_V1", null);
+if (Array.isArray(cached) && cached.length > 0) {
+hssGroupMasterStore = cached;
+} else {
+loadHssGroupMasterFromD1V1189(false);
 }
-return hssGroupMasterStore;
+}
+return Array.isArray(hssGroupMasterStore) ? hssGroupMasterStore : [];
 }
 function getHssGroupMetaByCode(code) {
 const c = String(code || "").trim();
@@ -4294,16 +4302,28 @@ majorSubjects: "-",
 sub1: "LANGUAGE", sub2: "ENGLISH", sub3: "-", sub4: "-", sub5: "-", sub6: "-"
 };
 }
-function saveHssGroupMasterList(list) {
-hssGroupMasterStore = list;
-safeSetStorage("CEOSVG_HSS_GROUP_MASTER_V1", hssGroupMasterStore);
+async function saveHssGroupMasterList(list) {
+hssGroupMasterStore = Array.isArray(list) ? list : [];
+safeSetStorage("CEOSVG_HSS_GROUP_MASTER_V1", hssGroupMasterStore, true);
 if (typeof EMIS_STUDENT_DATA !== "undefined") {
 EMIS_STUDENT_DATA.hssGroupTemplates = hssGroupMasterStore;
+}
+refreshHssGroupDropdownsEverywhere();
+let d1Ok = false;
+if (typeof buildFirebaseEndpoint === "function") {
+try {
+const resp = await fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_HSS_GROUP_MASTER_V1"), {
+method: "PUT",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify(hssGroupMasterStore)
+});
+d1Ok = Boolean(resp && resp.ok);
+} catch (_d1Err) {}
 }
 if (typeof pushCloudUpdate === "function") {
 pushCloudUpdate("hssGroupMaster", hssGroupMasterStore, "Admin updated HSS Group Master Templates");
 }
-refreshHssGroupDropdownsEverywhere();
+return d1Ok;
 }
 function refreshHssGroupDropdownsEverywhere() {
 const list = getHssGroupMasterList();
@@ -4410,10 +4430,10 @@ saveHssGroupMasterList(list);
 renderAdminHssGroupMasterTable();
 showToast(`🗑️ Group [${code}] நீக்கப்பட்டது.`, "#dc2626");
 }
-function resetHssGroupMasterToDefault() {
-saveHssGroupMasterList(JSON.parse(JSON.stringify(DEFAULT_HSS_GROUP_TEMPLATES)));
+async function resetHssGroupMasterToDefault() {
+const fresh = await loadHssGroupMasterFromD1V1189(true);
 renderAdminHssGroupMasterTable();
-showToast("✅ இயல்புநிலை 16 மேல்நிலைப் பாடப்பிரிவுகள் மீட்டமைக்கப்பட்டன!", "#0f766e");
+showToast(fresh && fresh.length ? `✅ D1-இலிருந்து ${fresh.length} மேல்நிலைப் பாடப்பிரிவுகள் புதுப்பிக்கப்பட்டன!` : "⚠️ D1-இல் HSS Group Template தரவு இல்லை.", fresh && fresh.length ? "#0f766e" : "#d97706", true);
 }
 function renderAdminHssGroupMasterTable() {
 refreshHssGroupDropdownsEverywhere();
@@ -4486,6 +4506,26 @@ showToast(`✅ HSS_GROUP_MASTER (${groups.length} Groups) மற்றும் 
 }
 function exportHssGroupTemplateCsv() {
 const list = getHssGroupMasterList();
+if (typeof XLSX !== "undefined") {
+const rows = list.map(g => ({
+"GROUP CODE": String(g.groupCode || ""),
+"CAT_CODE": Number(g.catCode) || 1,
+"CATEGORY": String(g.category || ""),
+"GROUP NAME": String(g.groupName || ""),
+"MAJOR SUBJECTS": String(g.majorSubjects || ""),
+"SUB_1": String(g.sub1 || "LANGUAGE"),
+"SUB_2": String(g.sub2 || "ENGLISH"),
+"SUB_3": String(g.sub3 || ""),
+"SUB_4": String(g.sub4 || ""),
+"SUB_5": String(g.sub5 || ""),
+"SUB_6": String(g.sub6 || "")
+}));
+const wb = XLSX.utils.book_new();
+XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), "HSS_GROUP_DETAILS");
+XLSX.writeFile(wb, "HSS_GROUP_DETAILS.xlsx");
+showToast(`✅ HSS_GROUP_DETAILS.xlsx (${list.length} பாடப்பிரிவுகள்) பதிவிறக்கம் செய்யப்பட்டது!`, "#0f766e", true);
+return;
+}
 let csv = "\uFEFFGROUP CODE,CAT_CODE,CATEGORY,GROUP NAME,MAJOR SUBJECTS,SUB_1,SUB_2,SUB_3,SUB_4,SUB_5,SUB_6\n";
 list.forEach(g => {
 csv += `"${g.groupCode}","${g.catCode}","${g.category}","${g.groupName}","${g.majorSubjects}","${g.sub1}","${g.sub2}","${g.sub3}","${g.sub4}","${g.sub5}","${g.sub6}"\n`;
@@ -4499,11 +4539,12 @@ document.body.appendChild(a);
 a.click();
 document.body.removeChild(a);
 URL.revokeObjectURL(url);
-showToast("✅ HSS_GROUP_DETAILS.csv பதிவிறக்கம் செய்யப்பட்டது!", "#0f766e");
+showToast("✅ HSS_GROUP_DETAILS.csv பதிவிறக்கம் செய்யப்பட்டது!", "#0f766e", true);
 }
 function handleImportHssGroupTemplateFile(event) {
 const file = event.target && event.target.files ? event.target.files[0] : null;
 if (!file) return;
+try { event.target.value = ""; } catch (_rstErr) {}
 const applyGroupRows = (rowsArray) => {
 let added = 0;
 const list = getHssGroupMasterList().slice();
@@ -4533,12 +4574,19 @@ added++;
 });
 if (added > 0) {
 list.sort((a, b) => String(a.groupCode).localeCompare(String(b.groupCode)));
-saveHssGroupMasterList(list);
+Promise.resolve(saveHssGroupMasterList(list)).then((d1Ok) => {
 renderAdminHssGroupMasterTable();
+if (typeof sendToAppsScript === "function") {
 sendToAppsScript({ action: "syncHssGroupMaster", count: list.length, groups: list });
-showToast(`✅ ${added} மேல்நிலைப் பாடப்பிரிவுகள் (${file.name}) பதிவேற்றப்பட்டு Firebase & Local-ல் ஒத்திசைக்கப்பட்டன!`, "#0f766e");
+}
+if (d1Ok) {
+showToast(`✅ ${added} மேல்நிலைப் பாடப்பிரிவுகள் (${file.name}) நேரடியாக Cloudflare D1-இல் சேமிக்கப்பட்டன!`, "#0f766e", true);
 } else {
-showToast("ℹ️ கோப்பு சரிபார்க்கப்பட்டது. புதிய 4-இலக்க Group Code பதிவுகள் கண்டறியப்படவில்லை.", "#0284c7");
+showToast(`⚠️ ${added} பாடப்பிரிவுகள் உள்ளூரில் சேமிக்கப்பட்டன; D1 இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.`, "#d97706", true);
+}
+});
+} else {
+showToast("ℹ️ கோப்பு சரிபார்க்கப்பட்டது. புதிய 4-இலக்க Group Code பதிவுகள் கண்டறியப்படவில்லை.", "#0284c7", true);
 }
 };
 const reader = new FileReader();
@@ -6767,8 +6815,6 @@ switchAdminTab("hssGroups");
 switchAdminTab("infraNeeds");
 } else if (modKey === "ebsMaster") {
 switchAdminTab("ebsMaster");
-} else if (modKey === "examDutyAllotment") {
-switchAdminTab("examDutyAllotment");
 } else if (modKey === "auditTrail") {
 switchAdminTab("auditTrail");
 } else if (modKey === "midTermMaster") {
@@ -6844,7 +6890,6 @@ circulars:          { btn: "admTabBtnCirculars",      pane: "admPaneCirculars", 
 emisSync:           { btn: "admTabBtnEmisSync",       pane: "admPaneEmisSync",       group: "emisSync" },
 infraNeeds:         { btn: "admTabBtnInfraNeeds",     pane: "admPaneInfraNeeds",     group: "infraNeeds" },
 ebsMaster:          { btn: "admTabBtnEbsMaster",          pane: "admPaneEbsMaster",          group: "ebsMaster" },
-examDutyAllotment:  { btn: "admTabBtnExamDutyAllotment",  pane: "admPaneExamDutyAllotment",  group: "ebsMaster" },
 auditTrail:         { btn: "admTabBtnAuditTrail",         pane: "admPaneAuditTrail",         group: "auditTrail" },
 midTermMaster:      { btn: "admTabBtnMidTermMaster",      pane: "admPaneMidTermMaster",      group: "midTermMaster" },
 officeUsers:        { btn: "admTabBtnOfficeUsers",        pane: "admPaneOfficeUsers",        group: "officeUsers" }
@@ -6890,7 +6935,7 @@ const allPanes = [
 "admPaneDirectory", "admPaneAddSchool", "admPaneDivisions", "admPaneCredentials",
 "admPaneCentres", "admPaneTeacherMaster", "admPaneEmisSync", "admPaneStudentsMaster",
 "admPaneDignitaries", "admPaneCirculars", "admPaneHssGroups", "admPaneDeleteReqs",
-"admPaneInfraNeeds", "admPaneEbsMaster", "admPaneExamDutyAllotment", "admPaneAuditTrail", "admPaneMidTermMaster", "admPaneOfficeUsers"
+"admPaneInfraNeeds", "admPaneEbsMaster", "admPaneAuditTrail", "admPaneMidTermMaster", "admPaneOfficeUsers"
 ];
 allPanes.forEach(pId => {
 const pane = document.getElementById(pId);
@@ -6921,8 +6966,6 @@ applyContextualEmisSyncFilter(tabKey);
 if (typeof renderAdminInfraNeedsDashboard === "function") renderAdminInfraNeedsDashboard();
 } else if (tabKey === "ebsMaster") {
 if (typeof renderAdminEbsMasterDashboard === "function") renderAdminEbsMasterDashboard();
-} else if (tabKey === "examDutyAllotment") {
-if (typeof renderExamDutyAllotmentDashboard === "function") renderExamDutyAllotmentDashboard();
 } else if (tabKey === "studentsMaster") {
 renderAdminStudentsMasterUI();
 } else if (tabKey === "dignitaries") {
@@ -6954,7 +6997,7 @@ if (typeof requestAnimationFrame === "function") {
     if (tabKey === "midTermMaster" || tabKey === "deleteReqs" || tabKey === "ebsMaster" || tabKey === "teacherMaster" || tabKey === "seniorityList") {
       setTimeout(() => { if (typeof window.lazyLoadAdminTabFromFirebase === "function") window.lazyLoadAdminTabFromFirebase(tabKey, false); }, 60);
     }
-    if (["teacherMaster", "seniorityList", "ebsMaster", "examDutyAllotment", "directory", "studentsMaster", "hssGroups"].includes(String(tabKey || ""))) {
+    if (["teacherMaster", "seniorityList", "ebsMaster", "directory", "studentsMaster", "hssGroups"].includes(String(tabKey || ""))) {
       if (typeof window.loadAllEmisEbsFromD1ForAdmin === "function") window.loadAllEmisEbsFromD1ForAdmin(false);
       if ((tabKey === "studentsMaster" || tabKey === "hssGroups") && window.CEOSVG_API_CLIENT && typeof window.CEOSVG_API_CLIENT.hydratePostLoginStaticMaster === "function") {
         window.CEOSVG_API_CLIENT.hydratePostLoginStaticMaster(null);
@@ -10687,8 +10730,6 @@ CEOSVG_CIRCULARS: districtCirculars,
 CEOSVG_DIVISIONS: divisionsRegistry,
 CEOSVG_HSS_GROUP_MASTER_V1: typeof getHssGroupMasterList === "function" ? getHssGroupMasterList() : [],
 CEOSVG_STAFF_OVERRIDES: safeGetStorage("CEOSVG_STAFF_OVERRIDES", {}),
-CEOSVG_EXAM_DUTY_APPOINTMENTS_V1: typeof getExamDutyStore === "function" ? getExamDutyStore() : safeGetStorage("CEOSVG_EXAM_DUTY_APPOINTMENTS_V1", {}),
-CEOSVG_EXAM_DUTY_META_V1: typeof getExamDutyMeta === "function" ? getExamDutyMeta() : safeGetStorage("CEOSVG_EXAM_DUTY_META_V1", {}),
 CEOSVG_OTHER_EXAMS_CONFIG_V1: typeof getOtherExamsConfigStore === "function" ? getOtherExamsConfigStore() : safeGetStorage("CEOSVG_OTHER_EXAMS_CONFIG_V1", {}),
 CEOSVG_OFFICE_USERS_RBAC_V1: typeof getOfficeUsersStore === "function" ? getOfficeUsersStore() : safeGetStorage("CEOSVG_OFFICE_USERS_RBAC_V1", [])
 };
@@ -17383,9 +17424,7 @@ function renderAdminEbsDeleteReqsBox() {
             <button type="button" class="btn btn-outline btn-sm" onclick="openAdminSchoolEbsDirect('101','F3')" style="background:#fff; color:#1d4ed8; border-color:#93c5fd; font-weight:900; font-size:0.76rem;">
               👨‍🏫 பள்ளி F3 பட்டியல் (Age/DOR/Tenure/நீக்க பொத்தான்)
             </button>
-            <button type="button" class="btn btn-primary btn-sm" onclick="switchAdminTab('examDutyAllotment')" style="background:#0f766e; border-color:#0d9488; font-weight:900; font-size:0.76rem;">
-              🎯 பல்வகைத் தேர்வுப் பணி நியமனம் (CS, DO, Squad, QPC, Route, HI, OS)
-            </button>
+            
             <button type="button" class="btn btn-outline btn-sm" onclick="openAdminSchoolEbsDirect('101','F4')" style="background:#fff; color:#b45309; border-color:#fcd34d; font-weight:900; font-size:0.76rem;">
               🧑‍💼 School F4 List
             </button>
@@ -18445,8 +18484,7 @@ function getCurrentUserLivePresencePayload() {
       teacherMaster: "👨‍🏫 ஆசிரியர்கள் மாஸ்டர்",
       studentsMaster: "👩‍🎓 மாணவர்கள் மாஸ்டர்",
       ebsMaster: "📋 EBS 2026-27 (F1-F4)",
-      examDutyAllotment: "🎯 தேர்வுப் பணி நியமனம்",
-      midTermMaster: "📈 தேர்ச்சிப் பகுப்பாய்வு அறிக்கை",
+            midTermMaster: "📈 தேர்ச்சிப் பகுப்பாய்வு அறிக்கை",
       infraNeeds: "🏗️ அடிப்படைத் தேவைகள்",
       auditTrail: "📜 தணிக்கைப் பதிவேடு"
     };
