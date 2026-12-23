@@ -19373,11 +19373,11 @@ window.openAdminEbsSnapshotRestoreModalV1216 = function(defaultUNo) {
         <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('admEbsSnapshotRestoreModalV1216').style.display='none'" style="font-weight:900;">✖ மூடு</button>
       </div>
       <div style="padding:12px 16px; background:#eff6ff; border-bottom:1px solid #bfdbfe; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-        <select id="admEbsSnapSchoolSelV1216" class="form-control" style="flex:1; min-width:260px; font-size:0.82rem; font-weight:800;">
+        <select id="admEbsSnapSchoolSelV1216" class="form-control" onchange="const _i=document.getElementById('admEbsSnapUNoInpV1216'); if(_i) _i.value=this.value; if(this.value) window.loadAdminEbsSnapshotsV1216(this.value);" style="flex:1; min-width:260px; font-size:0.82rem; font-weight:800;">
           <option value="">-- பள்ளியைத் தேர்ந்தெடுக்கவும் (எ.கா: 206 - GOVT. HSS, ULAGAMPATTI) --</option>
           ${schoolOpts}
         </select>
-        <input type="text" id="admEbsSnapUNoInpV1216" class="form-control" value="${escapeHtmlAttr(initU)}" placeholder="அல்லது U.NO (எ.கா: 206)" style="width:165px; font-size:0.82rem; font-weight:800;">
+        <input type="text" id="admEbsSnapUNoInpV1216" class="form-control" value="${escapeHtmlAttr(initU)}" placeholder="அல்லது U.NO (எ.கா: 206)" oninput="const _s=document.getElementById('admEbsSnapSchoolSelV1216'); if(_s) _s.value=this.value.trim();" onkeydown="if(event.key==='Enter'){event.preventDefault(); window.loadAdminEbsSnapshotsV1216(this.value);}" style="width:165px; font-size:0.82rem; font-weight:800;">
         <button type="button" class="btn btn-primary btn-sm" onclick="window.loadAdminEbsSnapshotsV1216()" style="font-weight:900; padding:7px 14px;">🔍 ஸ்னாப்ஷாட்களைப் பார்</button>
       </div>
       <div id="admEbsSnapBodyV1216" style="flex:1; min-height:200px; overflow:auto; padding:14px 16px; background:#f8fafc;">
@@ -19416,7 +19416,7 @@ window.loadAdminEbsSnapshotsV1216 = async function(explicitUNo) {
     const fmtKb = (b) => ((Number(b || 0)) / 1024).toFixed(1) + " KB";
     const liveHtml = data.live ? `
       <div style="background:#ffffff; border:1.5px solid #93c5fd; border-left:5px solid #1d4ed8; border-radius:10px; padding:10px 14px; margin-bottom:12px;">
-        <div style="font-size:0.84rem; font-weight:900; color:#1e3a8a; margin-bottom:4px;">🟢 தற்போதைய நேரடி D1 நிலை (Current Live — U.NO ${escapeHtmlAttr(uNo)})</div>
+        <div style="font-size:0.84rem; font-weight:900; color:#1e3a8a; margin-bottom:4px;">🟢 தற்போதைய நேரடி D1 நிலை (Current Live — U.NO ${escapeHtmlAttr(uNo)}${(() => { const _ms = (Array.isArray(masterSchools) ? masterSchools : []).find(x => String(x.uNo) === String(uNo)); return _ms ? " • " + escapeHtmlAttr(_ms.nameEn || _ms.nameTa || "") : ""; })()})</div>
         <div style="display:flex; flex-wrap:wrap; gap:12px; font-size:0.78rem; font-weight:700; color:#334155;">
           <span>📦 அளவு: <strong>${fmtKb(data.live.bytes)}</strong></span>
           <span>👥 Staff Profiles: <strong>${data.live.staffProfileCount}</strong></span>
