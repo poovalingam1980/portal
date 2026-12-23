@@ -4346,23 +4346,35 @@ triggerUploadEbsExemptionCertificate = async function() {
     uploadedAt: new Date().toISOString()
   };
 
-  let firebaseVaultSaved = false;
-  const cleanFbUrl = typeof normalizeFirebaseDbUrl === "function" ? normalizeFirebaseDbUrl(firebaseDbUrl) : "";
-  if (cleanFbUrl) {
-    try {
-      const fbRes = await fetch(buildFirebaseEndpoint("ceosvg_live/exemption_certificates/" + encodeURIComponent(certKey)), {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(certVaultRecord)
-      });
-      if (fbRes && fbRes.ok) firebaseVaultSaved = true;
-    } catch (fbErr) {
-      console.warn("Firebase certificate vault save error:", fbErr);
+  // v12.10: Save Exemption Certificate into dedicated D1 Certificate Vault (NEVER bloat school_extra with multi-MB base64!)
+  let d1CertViewUrl = "";
+  try {
+    const _wBase = (typeof getWorkerBaseV85 === "function") ? getWorkerBaseV85() : "https://ceosvg-fb-cache.poovalingam1980.workers.dev";
+    const _tok = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") ||
+                 (typeof localStorage !== "undefined" ? localStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") || "";
+    const d1Res = await fetch(`${_wBase}/__d1/exemption_cert/upload`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(_tok ? { "Authorization": "Bearer " + _tok } : {}) },
+      body: JSON.stringify(certVaultRecord)
+    });
+    if (d1Res && d1Res.ok) {
+      const d1Data = await d1Res.json();
+      if (d1Data && d1Data.ok && d1Data.viewUrl) d1CertViewUrl = String(d1Data.viewUrl).trim();
     }
+  } catch (d1Err) {
+    console.warn("D1 certificate vault save error:", d1Err);
   }
 
-  // Determine final effective URL stored on the staff profile
-  const finalStoredUrl = driveFileUrl || (firebaseVaultSaved ? (`firebase-cert://${certKey}`) : _pendingExemptionCertUpload.base64Data);
+  // Determine final effective URL stored on the staff profile (NEVER store >35KB raw base64 inside school_extra!)
+  const safeInlineFallback = (_pendingExemptionCertUpload.base64Data && _pendingExemptionCertUpload.base64Data.length <= 35000)
+    ? _pendingExemptionCertUpload.base64Data
+    : "";
+  const finalStoredUrl = driveFileUrl || d1CertViewUrl || safeInlineFallback;
+  if (!finalStoredUrl) {
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = "☁️ Upload"; }
+    showToast("❌ சான்றிதழ் பதிவேற்றம் தோல்வியடைந்தது (4 MB-க்குள் சிறிய PDF/JPG ஆக மாற்றி மீண்டும் முயற்சிக்கவும்).", "#dc2626");
+    return false;
+  }
 
   if (urlInput) urlInput.value = finalStoredUrl;
   if (nameInput) nameInput.value = uploadedName;

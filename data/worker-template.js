@@ -1,4 +1,4 @@
-// Cloudflare Worker: ceosvg-fb-cache (v10.52 — EBS Anti-Rollback Server-Side Deep Merge + 5-Slot Snapshot History & 1-Click Restore + — Field-Level Delta Merge for ra_merge_section + EMIS Staffs Bank Lookup API + — Auto-Clean Stale #__chunk_ Rows + — Dynamic *.ceosvg.in CORS + Daily D1 Cron Backup + Server-Side Immutable Audit Log + SSO + D1 Primary)
+// Cloudflare Worker: ceosvg-fb-cache (v10.53 — D1 Exemption Certificate Vault + Auto-Extract Bloat Guard + 1-Click District Cleanup + — EBS Anti-Rollback Server-Side Deep Merge + 5-Slot Snapshot History & 1-Click Restore + — Field-Level Delta Merge for ra_merge_section + EMIS Staffs Bank Lookup API + — Auto-Clean Stale #__chunk_ Rows + — Dynamic *.ceosvg.in CORS + Daily D1 Cron Backup + Server-Side Immutable Audit Log + SSO + D1 Primary)
 // Bindings required: CEOSVG_CACHE_KV (KV Namespace), CEOSVG_D1 (D1 Database: ceosvg-portal-db)
 // Optional Secret for Auth Enforcement: SESSION_SECRET (Settings -> Variables & Secrets -> Add Secret)
 const FIREBASE_BASE = "https://ceosvg-school-portal-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -219,7 +219,9 @@ const AUDITED_WRITE_PATHS_V1046 = new Set([
   "auth/ct-login",
   "__auth/ct-login",
   "__d1/backups/run",
-  "__d1/ebs_snapshots/restore"
+  "__d1/ebs_snapshots/restore",
+  "__d1/exemption_cert/upload",
+  "__d1/exemption_cert/cleanup_all"
 ]);
 
 async function ensureAuditLogTableV1046(env) {
@@ -1252,6 +1254,185 @@ async function handleFetchV1047(request, env, ctx, url, pathname, corsInfo) {
       } catch (e) {}
     }
 
+    // === v10.53: D1 Exemption Certificate Vault + Auto-Extract Bloat Guard ===
+    function buildWorkerCertViewUrlV1053(reqUrlObj, certKey) {
+      return reqUrlObj.origin + "/__d1/exemption_cert/view?key=" + encodeURIComponent(certKey);
+    }
+
+    async function extractInlineExemptionCertsV1053(uNo, obj, now, sql, reqUrlObj) {
+      if (!obj || typeof obj !== "object") return { obj, extractedCount: 0 };
+      let extractedCount = 0;
+      const uStr = String(uNo || "").trim();
+
+      const offloadCertUrl = async (sid, curUrl, certName, ground) => {
+        if (typeof curUrl !== "string" || !curUrl.startsWith("data:") || curUrl.length < 20000) return curUrl;
+        const cleanSid = String(sid || "staff").trim().replace(/[^a-zA-Z0-9_-]/g, "_");
+        const certKey = uStr + "_" + cleanSid;
+        const d1Key = "ceosvg_live/exemption_certificates/" + certKey;
+        const mimeMatch = curUrl.match(/^data:([^;]+);base64,/i);
+        const mimeType = mimeMatch ? mimeMatch[1] : "application/pdf";
+        const vaultRec = JSON.stringify({
+          certKey,
+          uNo: uStr,
+          staffId: String(sid || "").trim(),
+          exemptionGround: String(ground || ""),
+          fileName: String(certName || "Certificate"),
+          mimeType,
+          base64Data: curUrl,
+          uploadedAt: new Date(now).toISOString()
+        });
+        if (vaultRec.length > D1_CHUNK_SIZE) await upsertChunkedItem(d1Key, vaultRec, now);
+        else {
+          await env.CEOSVG_D1.prepare(sql).bind(d1Key, vaultRec, now).run();
+          await deleteStaleChunksForKey(d1Key, 0);
+        }
+        extractedCount++;
+        return buildWorkerCertViewUrlV1053(reqUrlObj, certKey);
+      };
+
+      if (obj.ebs2026 && obj.ebs2026.staffProfiles && typeof obj.ebs2026.staffProfiles === "object") {
+        for (const sid of Object.keys(obj.ebs2026.staffProfiles)) {
+          const p = obj.ebs2026.staffProfiles[sid];
+          if (p && typeof p === "object" && typeof p.exemptionCertUrl === "string" && p.exemptionCertUrl.startsWith("data:") && p.exemptionCertUrl.length >= 20000) {
+            p.exemptionCertUrl = await offloadCertUrl(sid, p.exemptionCertUrl, p.exemptionCertName, p.exemptionGround);
+          }
+        }
+      }
+      if (Array.isArray(obj.staff)) {
+        for (const st of obj.staff) {
+          if (st && typeof st === "object" && typeof st.exemptionCertUrl === "string" && st.exemptionCertUrl.startsWith("data:") && st.exemptionCertUrl.length >= 20000) {
+            const sid = String(st.id || st.staffId || "staff").trim();
+            st.exemptionCertUrl = await offloadCertUrl(sid, st.exemptionCertUrl, st.exemptionCertName, st.exemptionGround);
+          }
+        }
+      }
+      return { obj, extractedCount };
+    }
+
+    // 6A-1) Upload Exemption Certificate directly into dedicated D1 Vault (keeps school_extra tiny!)
+    if (pathname === "__d1/exemption_cert/upload" && request.method === "POST") {
+      const auth = await verifySessionToken(request, env);
+      if (!auth.ok) return jsonResp({ ok: false, error: auth.error }, 401);
+      if (!env || !env.CEOSVG_D1) return jsonResp({ ok: false, error: "D1 not bound" }, 500);
+      await ensureD1Table(env);
+      let body = {};
+      try { body = JSON.parse(await request.text() || "{}"); } catch (e) {}
+      const uNo = String(body.uNo || "").trim();
+      const staffId = String(body.staffId || "").trim();
+      const base64Data = String(body.base64Data || "").trim();
+      if (!uNo || !staffId || !base64Data) return jsonResp({ ok: false, error: "uNo, staffId, base64Data required" }, 400);
+      if (auth.enforced && auth.role === "school" && String(auth.uNo || "").trim() !== uNo) {
+        return jsonResp({ ok: false, error: "Forbidden for another school" }, 403);
+      }
+      if (base64Data.length > 6 * 1024 * 1024) {
+        return jsonResp({ ok: false, error: "கோப்பு அளவு 4 MB-க்குள் இருக்க வேண்டும்." }, 413);
+      }
+      const cleanSid = staffId.replace(/[^a-zA-Z0-9_-]/g, "_");
+      const certKey = uNo + "_" + cleanSid;
+      const d1Key = "ceosvg_live/exemption_certificates/" + certKey;
+      const now = Date.now();
+      const sql = "INSERT INTO portal_kv_store (k, v, updated_at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at";
+      const recStr = JSON.stringify({
+        certKey,
+        uNo,
+        staffId,
+        staffName: String(body.staffName || ""),
+        formType: String(body.formType || ""),
+        exemptionGround: String(body.exemptionGround || ""),
+        fileName: String(body.fileName || "Certificate"),
+        mimeType: String(body.mimeType || "application/pdf"),
+        driveFileUrl: String(body.driveFileUrl || ""),
+        base64Data,
+        uploadedAt: new Date(now).toISOString()
+      });
+      if (recStr.length > D1_CHUNK_SIZE) await upsertChunkedItem(d1Key, recStr, now);
+      else {
+        await env.CEOSVG_D1.prepare(sql).bind(d1Key, recStr, now).run();
+        await deleteStaleChunksForKey(d1Key, 0);
+      }
+      const viewUrl = buildWorkerCertViewUrlV1053(url, certKey);
+      return jsonResp({ ok: true, certKey, viewUrl, bytes: base64Data.length });
+    }
+
+    // 6A-2) View / Download stored Exemption Certificate directly in browser (PDF / Image)
+    if (pathname === "__d1/exemption_cert/view" && request.method === "GET") {
+      if (!env || !env.CEOSVG_D1) return jsonResp({ ok: false, error: "D1 not bound" }, 500);
+      await ensureD1Table(env);
+      const certKey = String(url.searchParams.get("key") || "").trim().replace(/[^a-zA-Z0-9_-]/g, "_");
+      if (!certKey) return jsonResp({ ok: false, error: "key required" }, 400);
+      const d1Key = "ceosvg_live/exemption_certificates/" + certKey;
+      const row = await env.CEOSVG_D1.prepare("SELECT v FROM portal_kv_store WHERE k = ?").bind(d1Key).first();
+      if (!row || !row.v) return new Response("Certificate not found", { status: 404, headers: CORS_HEADERS });
+      const resolved = await resolveChunkedValue(d1Key, row.v);
+      let rec = null;
+      try { rec = JSON.parse(resolved); } catch (e) {}
+      if (!rec) return new Response("Invalid certificate record", { status: 500, headers: CORS_HEADERS });
+      if (rec.driveFileUrl && String(rec.driveFileUrl).startsWith("https://")) {
+        return Response.redirect(rec.driveFileUrl, 302);
+      }
+      const dataUri = String(rec.base64Data || "");
+      const m = dataUri.match(/^data:([^;]+);base64,(.+)$/i);
+      if (!m) return new Response("Certificate binary missing", { status: 404, headers: CORS_HEADERS });
+      const mime = m[1] || rec.mimeType || "application/pdf";
+      const binStr = atob(m[2]);
+      const bytes = new Uint8Array(binStr.length);
+      for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+      const safeFile = String(rec.fileName || (certKey + ".pdf")).replace(/[^a-zA-Z0-9_.-]/g, "_");
+      return new Response(bytes, {
+        status: 200,
+        headers: {
+          ...CORS_HEADERS,
+          "Content-Type": mime,
+          "Content-Disposition": 'inline; filename="' + safeFile + '"',
+          "Cache-Control": "public, max-age=3600"
+        }
+      });
+    }
+
+    // 6A-3) Admin 1-Click District-Wide Cleanup: Extract embedded base64 Exemption Certs out of ALL bloated school_extra/* rows!
+    if (pathname === "__d1/exemption_cert/cleanup_all" && request.method === "POST") {
+      const auth = await verifySessionToken(request, env);
+      if (!auth.ok || (auth.role !== "superadmin" && auth.role !== "officer")) {
+        return jsonResp({ ok: false, error: "Admin authentication required" }, 403);
+      }
+      if (!env || !env.CEOSVG_D1) return jsonResp({ ok: false, error: "D1 not bound" }, 500);
+      await ensureD1Table(env);
+      const now = Date.now();
+      const sql = "INSERT INTO portal_kv_store (k, v, updated_at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at";
+      // Find all chunked OR >100KB school_extra/* keys
+      const res = await env.CEOSVG_D1.prepare(
+        "SELECT k, v FROM portal_kv_store WHERE k >= 'ceosvg_live/school_extra/' AND k < 'ceosvg_live/school_extra0' AND k NOT LIKE '%#__chunk_%' AND (v LIKE '%__ceosvgChunked%' OR LENGTH(v) > 80000)"
+      ).all();
+      const rows = (res && res.results) ? res.results : [];
+      const healed = [];
+      for (const r of rows) {
+        const key = String(r.k || "");
+        const uNo = key.replace("ceosvg_live/school_extra/", "");
+        if (!uNo || uNo.includes("/")) continue;
+        try {
+          const fullStr = await resolveChunkedValue(key, r.v);
+          if (!fullStr || fullStr.charCodeAt(0) !== 123) continue;
+          const beforeBytes = fullStr.length;
+          if (!fullStr.includes("data:")) continue;
+          const parsed = JSON.parse(fullStr);
+          const { obj: cleanedObj, extractedCount } = await extractInlineExemptionCertsV1053(uNo, parsed, now, sql, url);
+          if (extractedCount > 0) {
+            const afterStr = JSON.stringify(cleanedObj);
+            if (afterStr.length > D1_CHUNK_SIZE) await upsertChunkedItem(key, afterStr, now);
+            else {
+              await env.CEOSVG_D1.prepare(sql).bind(key, afterStr, now).run();
+              await deleteStaleChunksForKey(key, 0);
+            }
+            if (env && env.CEOSVG_CACHE_KV) {
+              try { await env.CEOSVG_CACHE_KV.delete(key); } catch (e) {}
+            }
+            healed.push({ uNo, extractedCount, beforeKb: +(beforeBytes / 1024).toFixed(1), afterKb: +(afterStr.length / 1024).toFixed(1) });
+          }
+        } catch (e) {}
+      }
+      return jsonResp({ ok: true, scanned: rows.length, healedCount: healed.length, healed });
+    }
+
     // 6B) v10.52 Admin 1-Click School EBS Snapshot List & Restore APIs
     if (pathname === "__d1/ebs_snapshots" && request.method === "GET") {
       const auth = await verifySessionToken(request, env);
@@ -1422,7 +1603,9 @@ async function handleFetchV1047(request, env, ctx, url, pathname, corsInfo) {
                     const exObj = JSON.parse(fullPrevExtra);
                     const incObj = JSON.parse(valStr);
                     const safeMerged = mergeSchoolExtraSafeV1052(exObj, incObj);
-                    valStr = JSON.stringify(safeMerged);
+                    const uPartClean = itemKey.split("/").pop();
+                    const { obj: bloatFreeObj } = await extractInlineExemptionCertsV1053(uPartClean, safeMerged, now, sql, url);
+                    valStr = JSON.stringify(bloatFreeObj);
                     const uPartHist = itemKey.split("/").pop();
                     if (uPartHist && !uPartHist.includes("/") && fullPrevExtra.length >= 1000) {
                       await pushExtraRollingSnapshotV1052(uPartHist, fullPrevExtra, now, sql);

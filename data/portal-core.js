@@ -19379,6 +19379,7 @@ window.openAdminEbsSnapshotRestoreModalV1216 = function(defaultUNo) {
         </select>
         <input type="text" id="admEbsSnapUNoInpV1216" class="form-control" value="${escapeHtmlAttr(initU)}" placeholder="அல்லது U.NO (எ.கா: 206)" oninput="const _s=document.getElementById('admEbsSnapSchoolSelV1216'); if(_s) _s.value=this.value.trim();" onkeydown="if(event.key==='Enter'){event.preventDefault(); window.loadAdminEbsSnapshotsV1216(this.value);}" style="width:165px; font-size:0.82rem; font-weight:800;">
         <button type="button" class="btn btn-primary btn-sm" onclick="window.loadAdminEbsSnapshotsV1216()" style="font-weight:900; padding:7px 14px;">🔍 ஸ்னாப்ஷாட்களைப் பார்</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="window.runDistrictExemptionBloatCleanupV1218()" style="background:#fff; color:#0f766e; border-color:#0d9488; font-weight:900; padding:7px 12px;" title="அனைத்துப் பள்ளிகளின் school_extra உள்ளே சிக்கியுள்ள பெரிய Exemption சான்றிதழ்களைத் தனி D1 Vault-க்கு மாற்றி சேமிப்புப் பிழையை நிரந்தரமாகச் சரிசெய்ய">🧹 அனைத்துப் பள்ளி Bloat சுத்தம்</button>
       </div>
       <div id="admEbsSnapBodyV1216" style="flex:1; min-height:200px; overflow:auto; padding:14px 16px; background:#f8fafc;">
         <div style="text-align:center; padding:34px; color:#64748b; font-weight:800;">பள்ளியைத் தேர்ந்தெடுத்து <strong>"🔍 ஸ்னாப்ஷாட்களைப் பார்"</strong> பொத்தானை அழுத்தவும்.</div>
@@ -19466,5 +19467,32 @@ window.restoreAdminEbsSnapshotV1216 = async function(uNo, source, snapId) {
     window.loadAdminEbsSnapshotsV1216(uNo);
   } catch (err) {
     if (typeof showToast === "function") showToast(`❌ மீட்டெடுப்புத் தோல்வி: ${err.message || err}`, "#dc2626");
+  }
+};
+
+window.runDistrictExemptionBloatCleanupV1218 = async function() {
+  if (!confirm("அனைத்துப் பள்ளிகளின் school_extra தரவில் உள்ள பெரிய Exemption சான்றிதழ்களைத் தனி D1 Certificate Vault-க்குப் பாதுகாப்பாக நகர்த்தி (எந்தச் சான்றிதழும் அழியாமல்) சுத்தம் செய்யவா?")) return;
+  const body = document.getElementById("admEbsSnapBodyV1216");
+  if (body) body.innerHTML = `<div style="text-align:center; padding:30px; color:#0f766e; font-weight:900;">⏳ மாவட்டத்தின் அனைத்துப் பள்ளிகளின் பெரிய Exemption சான்றிதழ்களும் D1 Vault-க்குப் பாதுகாப்பாக மாற்றப்படுகின்றன...</div>`;
+  try {
+    const _wBase = (typeof getWorkerBaseV85 === "function") ? getWorkerBaseV85() : "https://ceosvg-fb-cache.poovalingam1980.workers.dev";
+    const _tok = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") ||
+                 (typeof localStorage !== "undefined" ? localStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") || "";
+    const resp = await fetch(`${_wBase}/__d1/exemption_cert/cleanup_all`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(_tok ? { "Authorization": "Bearer " + _tok } : {}) }
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) throw new Error(data.error || ("HTTP " + resp.status));
+    const listHtml = (Array.isArray(data.healed) && data.healed.length)
+      ? `<table style="width:100%; border-collapse:collapse; font-size:0.78rem; margin-top:10px; background:#fff;">
+          <thead><tr style="background:#0f294a; color:#fff;"><th style="padding:6px; border:1px solid #cbd5e1;">U.NO</th><th style="padding:6px; border:1px solid #cbd5e1;">மாற்றப்பட்ட சான்றிதழ்கள்</th><th style="padding:6px; border:1px solid #cbd5e1;">முன்பு (KB)</th><th style="padding:6px; border:1px solid #cbd5e1;">இப்போது (KB)</th></tr></thead>
+          <tbody>${data.healed.map(h => `<tr><td style="padding:5px 8px; border:1px solid #cbd5e1; font-weight:900;">${escapeHtmlAttr(h.uNo)}</td><td style="padding:5px 8px; border:1px solid #cbd5e1; text-align:center;">${h.extractedCount}</td><td style="padding:5px 8px; border:1px solid #cbd5e1; color:#dc2626; font-weight:800;">${h.beforeKb} KB</td><td style="padding:5px 8px; border:1px solid #cbd5e1; color:#16a34a; font-weight:900;">${h.afterKb} KB</td></tr>`).join("")}</tbody>
+        </table>`
+      : `<div style="margin-top:8px; color:#166534; font-weight:800;">✅ அனைத்துப் பள்ளிகளும் ஏற்கனவே சுத்தமாக உள்ளன!</div>`;
+    if (body) body.innerHTML = `<div style="background:#ecfdf5; border:1.5px solid #16a34a; border-radius:10px; padding:14px;"><div style="font-size:0.90rem; font-weight:900; color:#166534;">✅ சுத்தம் முடிந்தது! ஆய்வு: ${data.scanned} பள்ளிகள் | சரிசெய்யப்பட்டவை: ${data.healedCount} பள்ளிகள்</div>${listHtml}</div>`;
+    if (typeof showToast === "function") showToast(`✅ ${data.healedCount} பள்ளிகளின் Exemption Bloat பாதுகாப்பாகச் சரிசெய்யப்பட்டது!`, "#16a34a");
+  } catch (err) {
+    if (body) body.innerHTML = `<div style="padding:16px; background:#fef2f2; border:1px solid #fca5a5; border-radius:10px; color:#991b1b; font-weight:800;">❌ பிழை: ${escapeHtmlAttr(err.message || err)}</div>`;
   }
 };
