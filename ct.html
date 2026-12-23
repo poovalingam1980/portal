@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="CEO SVG CT">
 <link rel="manifest" href="manifest-ct.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><defs><linearGradient id='bg' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='%230f294a'/><stop offset='55%' stop-color='%230f766e'/><stop offset='100%' stop-color='%231d4ed8'/></linearGradient><linearGradient id='gold' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='%23fde047'/><stop offset='100%' stop-color='%23f59e0b'/></linearGradient></defs><rect width='512' height='512' rx='112' fill='url(%23bg)'/><rect x='18' y='18' width='476' height='476' rx='98' fill='none' stroke='url(%23gold)' stroke-width='10' opacity='0.92'/><polygon points='256,64 402,126 256,188 110,126' fill='url(%23gold)'/><path d='M168,154 v54 c0,24 40,42 88,42 s88,-18 88,-42 v-54 l-88,38 z' fill='%23ffffff' opacity='0.95'/><line x1='388' y1='132' x2='388' y2='210' stroke='%23fde047' stroke-width='10' stroke-linecap='round'/><circle cx='388' cy='218' r='12' fill='%23fde047'/><path d='M120,270 Q188,244 256,274 Q324,244 392,270 L392,374 Q324,350 256,378 Q188,350 120,374 Z' fill='%23ffffff' opacity='0.96'/><line x1='256' y1='274' x2='256' y2='378' stroke='%230f766e' stroke-width='7'/><text x='186' y='338' text-anchor='middle' font-family='Arial,sans-serif' font-weight='900' font-size='52' fill='%230f294a'>C</text><text x='326' y='338' text-anchor='middle' font-family='Arial,sans-serif' font-weight='900' font-size='52' fill='%230f766e'>T</text><rect x='92' y='402' width='328' height='54' rx='27' fill='rgba(15,41,74,0.88)' stroke='%23fde047' stroke-width='4'/><text x='256' y='438' text-anchor='middle' font-family='Arial,sans-serif' font-weight='900' font-size='28' fill='%23fde047' letter-spacing='2'>CEO SIVAGANGAI</text></svg>">
-<title>பள்ளிக்கல்வித்துறை | சிவகங்கை மாவட்டம் — வகுப்பாசிரியர் செயலி (Class Teacher App v2.9)</title>
+<title>பள்ளிக்கல்வித்துறை | சிவகங்கை மாவட்டம் — வகுப்பாசிரியர் செயலி (Class Teacher App)</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
@@ -243,7 +243,7 @@
     .reg-table { font-size: 8.5pt; }
   }
 </style>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
 </head>
 <body>
 
@@ -290,10 +290,7 @@
           <div id="hdrTeacher" class="hdr-sub">வகுப்பாசிரியர் / Class Teacher</div>
         </div>
       </div>
-      <div style="display:inline-flex; align-items:center; gap:6px; flex-shrink:0;">
-        <button type="button" class="hdr-logout" onclick="ctHardRefreshAppV27()" style="background:rgba(255,255,255,0.18); border:1px solid rgba(255,255,255,0.38);" title="புதுப்பி (Refresh App &amp; Data)">🔄 Refresh</button>
-        <button type="button" class="hdr-logout" onclick="ctLogout()">🚪 Logout</button>
-      </div>
+      <button type="button" class="hdr-logout" onclick="ctLogout()">🚪 வெளியேறு / Logout</button>
     </div>
     <div class="hdr-controls">
       <select id="selExam" class="hdr-select" onchange="onExamChange(this.value)">
@@ -338,10 +335,9 @@
         <button type="button" id="btnViewCard" class="vt-btn" onclick="setEntryViewMode('CARD')">📱 கார்டு / Card</button>
         <button type="button" id="btnViewTable" class="vt-btn" onclick="setEntryViewMode('TABLE')">📊 அட்டவணை / Table</button>
       </div>
-      <button id="btnAutoFill" type="button" class="chip-btn" onclick="autoFillIntPr()">⚡ Auto-Fill Int/Pr</button>
+      <button id="btnAutoFill" type="button" class="chip-btn" onclick="autoFillIntPr()">⚡ Int/Pr நிரப்பு</button>
       <button type="button" class="chip-btn danger" onclick="resetSectionMarks()">🔄 Reset</button>
     </div>
-    <div id="ctMissingEmisBannerHostV26"></div>
     <div id="markEntryHost"></div>
   </div>
 
@@ -355,7 +351,7 @@
   <div id="paneProgress" class="summary-box hidden"></div>
 
   <div class="bottom-bar">
-    <button id="btnSaveCloud" type="button" class="btn-save-cloud" onclick="saveToCloud(true)">💾 Save Marks</button>
+    <button id="btnSaveCloud" type="button" class="btn-save-cloud" onclick="saveToCloud(true)">💾 Cloud-இல் சேமி / Save Marks</button>
   </div>
 </div>
 
@@ -434,6 +430,115 @@ function showToast(msg, bg = "#0f766e") {
 }
 
 
+function isAndroidApkWebViewV210() {
+  try {
+    const ua = navigator.userAgent || "";
+    return Boolean(window.Capacitor || /;\s*wv\)/i.test(ua) || (/Android/i.test(ua) && /Version\/\d/i.test(ua)));
+  } catch (e) { return false; }
+}
+
+function blobToBase64V210(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const res = String(reader.result || "");
+      const idx = res.indexOf(",");
+      resolve(idx >= 0 ? res.slice(idx + 1) : res);
+    };
+    reader.onerror = () => reject(new Error("FileReader failed"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function showApkDownloadReadyModalV210(dlUrl, blob, filename, mimeType) {
+  const old = document.getElementById("ctApkDlModalV210");
+  if (old) old.remove();
+  const modal = document.createElement("div");
+  modal.id = "ctApkDlModalV210";
+  modal.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.72);display:flex;align-items:center;justify-content:center;padding:16px;";
+  const safeTitle = String(filename || "Report.pdf").replace(/</g, "&lt;");
+  modal.innerHTML = `
+    <div style="background:#ffffff;width:100%;max-width:420px;border-radius:12px;border:1.5px solid #1d4ed8;overflow:hidden;box-shadow:0 16px 40px rgba(15,41,74,0.3);">
+      <div style="background:#0f294a;color:#ffffff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
+        <div style="font-size:0.95rem;font-weight:900;">📥 கோப்பு பதிவிறக்கத் தயார் (Download Ready)</div>
+        <button type="button" onclick="document.getElementById('ctApkDlModalV210').remove()" style="background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.35);color:#fff;border-radius:6px;padding:3px 9px;font-weight:800;cursor:pointer;">✕</button>
+      </div>
+      <div style="padding:16px;">
+        <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 12px;font-size:0.80rem;color:#0f294a;font-weight:700;word-break:break-all;margin-bottom:14px;">
+          📄 ${safeTitle}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:9px;">
+          ${dlUrl ? `<a href="${dlUrl}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;background:#1d4ed8;color:#ffffff;padding:11px 14px;border-radius:8px;font-weight:900;font-size:0.9rem;">📥 Chrome / Phone-இல் பதிவிறக்கு (Download)</a>` : ""}
+          <button type="button" id="ctApkShareBtnV210" style="background:#ffffff;color:#0f294a;border:1.5px solid #1d4ed8;padding:10px 14px;border-radius:8px;font-weight:800;font-size:0.88rem;cursor:pointer;">📤 பகிர் / சேமி (WhatsApp / Drive / Files)</button>
+          <button type="button" onclick="document.getElementById('ctApkDlModalV210').remove(); window.print();" style="background:#f8fafc;color:#334155;border:1px solid #cbd5e1;padding:9px 14px;border-radius:8px;font-weight:700;font-size:0.84rem;cursor:pointer;">🖨️ அச்சிடுக / Save as PDF</button>
+        </div>
+        <div style="font-size:0.72rem;color:#64748b;margin-top:10px;text-align:center;">இணைப்பு 10 நிமிடங்கள் மட்டுமே செயலில் இருக்கும்.</div>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+  const shareBtn = document.getElementById("ctApkShareBtnV210");
+  if (shareBtn) {
+    shareBtn.onclick = async () => {
+      try {
+        const f = new File([blob], filename, { type: mimeType });
+        if (navigator.canShare && navigator.canShare({ files: [f] })) {
+          await navigator.share({ files: [f], title: filename });
+        } else if (dlUrl && navigator.share) {
+          await navigator.share({ title: filename, url: dlUrl });
+        } else if (dlUrl) {
+          window.open(dlUrl, "_blank");
+        } else {
+          showToast("⚠️ இந்த சாதனத்தில் Share வசதி இல்லை — மேலுள்ள பதிவிறக்கப் பொத்தானைப் பயன்படுத்தவும்.", "#d97706");
+        }
+      } catch (se) {
+        if (se && se.name !== "AbortError" && dlUrl) window.open(dlUrl, "_blank");
+      }
+    };
+  }
+}
+
+async function deliverFileSmartV210(blob, filename, mimeType) {
+  // Desktop / normal browser: instant blob download
+  if (!isAndroidApkWebViewV210()) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    showToast("✅ கோப்பு பதிவிறக்கப்பட்டது / Downloaded!", "#15803d");
+    return true;
+  }
+
+  // Android APK / Capacitor WebView: upload to Cloudflare Worker HTTPS Temp Relay (since WebView ignores blob: downloads)
+  let dlUrl = "";
+  try {
+    showToast("⏳ பதிவிறக்க இணைப்பு உருவாக்கப்படுகிறது...", "#1d4ed8");
+    const b64 = await blobToBase64V210(blob);
+    const resp = await fetch(`${WORKER_BASE}/__temp_dl/create`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filename, mimeType, base64: b64 })
+    });
+    if (resp && resp.ok) {
+      const data = await resp.json().catch(() => null);
+      if (data && data.ok && data.url) dlUrl = data.url;
+    }
+  } catch (_relayErr) {}
+
+  showApkDownloadReadyModalV210(dlUrl, blob, filename, mimeType);
+  if (dlUrl) {
+    // Also attempt automatic HTTPS download handoff to Android Chrome / DownloadManager
+    try { window.open(dlUrl, "_blank"); } catch (_oErr) {}
+    showToast("📥 பதிவிறக்க இணைப்பு தயார்! போனில் சேமிக்க கிளிக் செய்க.", "#1d4ed8");
+    return true;
+  }
+  showToast("⚠️ நேரடி இணைப்பு கிடைக்கவில்லை — பகிர் (Share) அல்லது Print பயன்படுத்தவும்.", "#d97706");
+  return false;
+}
+
 async function downloadElementAsPdf(elId, filename, orientation = "portrait", btnEl = null) {
   const el = document.getElementById(elId);
   if (!el) return;
@@ -445,15 +550,31 @@ async function downloadElementAsPdf(elId, filename, orientation = "portrait", bt
   const origTxt = btnEl ? btnEl.textContent : "";
   if (btnEl) { btnEl.disabled = true; btnEl.textContent = "⏳ PDF உருவாகிறது..."; }
   try {
-    await html2pdf().set({
+    const worker = html2pdf().set({
       margin: [6, 6, 8, 6],
       filename: filename,
-      image: { type: "jpeg", quality: 0.96 },
-      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", scrollY: 0 },
-      jsPDF: { unit: "mm", format: "a4", orientation: orientation || "portrait" },
+      image: { type: "jpeg", quality: 0.95 },
+      html2canvas: {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: "#ffffff",
+        scrollX: 0,
+        scrollY: 0,
+        onclone: function(clonedDoc) {
+          try {
+            clonedDoc.querySelectorAll("td, th, div, span, strong, b").forEach(node => {
+              node.style.letterSpacing = "normal";
+              node.style.wordSpacing = "normal";
+              node.style.fontVariantLigatures = "normal";
+            });
+          } catch (_e) {}
+        }
+      },
+      jsPDF: { unit: "mm", format: "a4", orientation: orientation || "portrait", compress: true },
       pagebreak: { mode: ["avoid-all", "css", "legacy"] }
-    }).from(el).save();
-    showToast("✅ PDF பதிவிறக்கப்பட்டது / PDF Downloaded!", "#15803d");
+    }).from(el);
+    const pdfBlob = await worker.outputPdf("blob");
+    await deliverFileSmartV210(pdfBlob, filename, "application/pdf");
   } catch (e) {
     showToast("⚠️ PDF உருவாக்கத்தில் பிழை — Print திறக்கிறது.", "#d97706");
     window.print();
@@ -523,15 +644,11 @@ async function sha256Hex(str) {
 }
 
 async function getWorkerToken(uNo) {
-  // v2.9 Security: Never request unauthenticated PRELOGIN tokens; require authenticated uNo
-  const cleanUNo = String(uNo || (state.session && state.session.uNo) || "").trim();
-  if (!cleanUNo || cleanUNo.toUpperCase() === "PRELOGIN") return state.token || "";
-  if (state.token) return state.token;
   try {
     const r = await fetch(`${WORKER_BASE}/__auth/session`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ role: "school", uNo: cleanUNo, ts: Date.now() })
+      body: JSON.stringify({ role: "school", uNo: String(uNo || "PRELOGIN"), ts: Date.now() })
     });
     if (r && r.ok) {
       const j = await r.json().catch(() => null);
@@ -542,7 +659,7 @@ async function getWorkerToken(uNo) {
 }
 
 async function d1ReadNode(key) {
-  const tok = state.token || (state.session && state.session.uNo ? await getWorkerToken(state.session.uNo) : "");
+  const tok = state.token || await getWorkerToken(state.session ? state.session.uNo : "PRELOGIN");
   try {
     const r = await fetch(`${WORKER_BASE}/__d1/node?k=${encodeURIComponent(key)}`, {
       headers: tok ? { "Authorization": "Bearer " + tok } : {}
@@ -565,7 +682,7 @@ async function d1ReadNode(key) {
 }
 
 async function d1UpsertNode(key, value) {
-  const tok = state.token || (state.session && state.session.uNo ? await getWorkerToken(state.session.uNo) : "");
+  const tok = state.token || await getWorkerToken(state.session ? state.session.uNo : "PRELOGIN");
   const r = await fetch(`${WORKER_BASE}/__d1/upsert`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(tok ? { "Authorization": "Bearer " + tok } : {}) },
@@ -614,56 +731,9 @@ function getActiveTermRecord() {
     rec.sections = toArr(rec.sections);
     if (rec.sections.length === 0 && cmSecs.length > 0) rec.sections = JSON.parse(JSON.stringify(cmSecs));
     rec.students = toArr(rec.students);
-    // v2.7 Auto-Reconcile: Merge missing students from Class Master & sibling terms, honoring restoredStudentKeys over stale deletedStudentKeys (parity with index.html v10.69)
-    const _is12Ct = String(asg.std) === "12";
-    const _restoredSet = new Set([
-      ...(Array.isArray(cm && cm.restoredStudentKeys) ? cm.restoredStudentKeys : []),
-      ...(Array.isArray(rec.restoredStudentKeys) ? rec.restoredStudentKeys : [])
-    ]);
-    const _cmDelSet = new Set((Array.isArray(cm && cm.deletedStudentKeys) ? cm.deletedStudentKeys : []).filter(k => !_restoredSet.has(k)));
-    const _recDelSet = new Set((Array.isArray(rec.deletedStudentKeys) ? rec.deletedStudentKeys : []).filter(k => !_restoredSet.has(k)));
-    const _nNm = (s) => String((s && (s.nameEn || s.nameTa || s.name)) || "").trim().toUpperCase().replace(/\s+/g, " ");
-    const _nSec = (s) => String((s && s.section) || "A").trim().toUpperCase();
-    const _nEm = (s) => String((s && s.emisId) || "").trim();
-    const _isDel = (s) => {
-      const em = _nEm(s);
-      if (em && (_cmDelSet.has("E_" + em) || _recDelSet.has("E_" + em))) return true;
-      const rn = String((s && s.rollNo) || "").trim();
-      const nm = _nNm(s);
-      const rk = nm ? ("R_" + rn + "_" + nm) : "";
-      return Boolean(rk && (_cmDelSet.has(rk) || _recDelSet.has(rk)));
-    };
-    const _exEm = new Set();
-    const _exSecNm = new Set();
-    rec.students.forEach(s => {
-      if (!s || typeof s !== "object") return;
-      const em = _nEm(s); if (em) _exEm.add(em);
-      const nm = _nNm(s); if (nm) _exSecNm.add(_nSec(s) + "|" + nm);
-    });
-    const _pool = cmRoster.slice();
-    Object.keys(pkt.terms || {}).forEach(sibTk => {
-      if (sibTk === tk) return;
-      const isSib12 = sibTk.endsWith("__STD12");
-      if ((_is12Ct && !isSib12) || (!_is12Ct && isSib12)) return;
-      const sib = pkt.terms[sibTk];
-      if (sib && sib.students) toArr(sib.students).forEach(s => _pool.push(s));
-    });
-    _pool.forEach(r => {
-      if (!r || typeof r !== "object") return;
-      const em = _nEm(r);
-      const nm = _nNm(r);
-      if (!em && !nm) return;
-      if (_isDel(r)) return;
-      const secNm = _nSec(r) + "|" + nm;
-      if ((em && _exEm.has(em)) || (nm && _exSecNm.has(secNm))) return;
-      const copy = JSON.parse(JSON.stringify(r));
-      copy.status = "PRESENT";
-      copy.marks = {};
-      copy.markParts = {};
-      rec.students.push(copy);
-      if (em) _exEm.add(em);
-      if (nm) _exSecNm.add(secNm);
-    });
+    if (rec.students.length === 0 && cmRoster.length > 0) {
+      rec.students = cmRoster.map(s => Object.assign({}, JSON.parse(JSON.stringify(s)), { status: s.status || "PRESENT", marks: {}, markParts: {} }));
+    }
   }
   return pkt.terms[tk];
 }
@@ -802,7 +872,6 @@ function getFilteredSectionList() {
 }
 
 function renderMarkEntryView() {
-  try { if (typeof renderMissingEmisBannerV26 === "function") renderMissingEmisBannerV26(); } catch (e) {}
   document.getElementById("btnViewCard").classList.toggle("active", state.viewMode === "CARD");
   document.getElementById("btnViewTable").classList.toggle("active", state.viewMode === "TABLE");
   updateKpis();
@@ -888,16 +957,9 @@ function renderCards() {
 
     return `<div class="stu-card ${cardCls}" id="card_${origIdx}">
       <div class="stu-head">
-        <div style="min-width:0; flex:1;">
+        <div>
           <div class="stu-name">${idx + 1}. ${esc(stu.nameTa || stu.nameEn || stu.name || "-")}</div>
-          <div class="stu-meta" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:2px;">
-            <span>Roll: ${esc(stu.rollNo || "-")}</span>
-            <button type="button" onclick="onEditStudentEmisV26(${origIdx})" style="cursor:pointer; font-size:0.68rem; font-weight:900; padding:1px 6px; border-radius:5px; border:1px ${/^\d{10}$/.test(String(stu.emisId||"").trim()) ? "solid #5eead4; background:#f0fdfa; color:#0f766e;" : "dashed #dc2626; background:#fef2f2; color:#b91c1c;"}">${/^\d{10}$/.test(String(stu.emisId||"").trim()) ? "EMIS: " + esc(stu.emisId) : "✏️ Add EMIS"}</button>
-            <select aria-label="Medium" onchange="onStudentMediumChangeV26(${origIdx}, this.value)" style="font-size:0.68rem; font-weight:900; padding:1px 5px; border-radius:5px; border:1px solid #93c5fd; background:#eff6ff; color:#1e40af; cursor:pointer;">
-              <option value="TM" ${String(stu.medium||"").toUpperCase().startsWith("T") ? "selected" : ""}>TM</option>
-              <option value="EM" ${!String(stu.medium||"").toUpperCase().startsWith("T") ? "selected" : ""}>EM</option>
-            </select>
-          </div>
+          <div class="stu-meta">Roll: ${esc(stu.rollNo || "-")} • ${esc(stu.nameEn || "")}</div>
         </div>
         <select class="stu-status-sel" onchange="onStatusChange(${origIdx}, this.value)">
           <option value="PRESENT" ${ev.status === "PRESENT" ? "selected" : ""}>✅ Present</option>
@@ -980,18 +1042,9 @@ function renderEditableTable() {
     return `<tr>
       <td style="text-align:center; font-weight:900;">${idx + 1}</td>
       <td style="text-align:center; font-weight:800;">${esc(stu.rollNo || "-")}</td>
-      <td style="text-align:center;">
-        <button type="button" onclick="onEditStudentEmisV26(${origIdx})" style="cursor:pointer; font-size:0.70rem; font-weight:900; padding:2px 6px; border-radius:5px; border:1px ${/^\d{10}$/.test(String(stu.emisId||"").trim()) ? "solid #5eead4; background:#f0fdfa; color:#0f766e;" : "dashed #dc2626; background:#fef2f2; color:#b91c1c;"}">${/^\d{10}$/.test(String(stu.emisId||"").trim()) ? esc(stu.emisId) : "✏️ Add EMIS"}</button>
-      </td>
-      <td style="min-width:175px;">
+      <td style="min-width:165px;">
         <div style="font-weight:900; color:#0f294a; font-size:0.80rem;">${esc(stu.nameTa || stu.nameEn || "-")}</div>
-        <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-top:2px;">
-          <span style="font-size:0.68rem; color:#1d4ed8; font-weight:800;">${esc(stu.nameEn || "")}</span>
-          <select aria-label="Medium" onchange="onStudentMediumChangeV26(${origIdx}, this.value)" style="font-size:0.66rem; font-weight:900; padding:1px 4px; border-radius:4px; border:1px solid #93c5fd; background:#eff6ff; color:#1e40af; cursor:pointer;">
-            <option value="TM" ${String(stu.medium||"").toUpperCase().startsWith("T") ? "selected" : ""}>TM</option>
-            <option value="EM" ${!String(stu.medium||"").toUpperCase().startsWith("T") ? "selected" : ""}>EM</option>
-          </select>
-        </div>
+        <div style="font-size:0.68rem; color:#1d4ed8; font-weight:800;">${esc(stu.nameEn || "")}</div>
       </td>
       <td>
         <select class="stu-status-sel" style="height:28px; font-size:0.70rem;" onchange="onStatusChange(${origIdx}, this.value)">
@@ -1013,7 +1066,6 @@ function renderEditableTable() {
         <tr>
           <th style="width:32px;">வ.எண்<br>S.No</th>
           <th style="width:66px;">Roll No</th>
-          <th style="width:88px;">EMIS ID</th>
           <th style="text-align:left; background:#115e59;">மாணவர் பெயர் / Student Name</th>
           <th style="width:74px;">வருகை<br>Status</th>
           ${thSubs}
@@ -1044,7 +1096,7 @@ function onSingleMark(origIdx, sk, inp) {
   if (inp.value !== v && v !== "AB" && v !== "EX" && v !== "") inp.value = v;
   if (!stu.marks) stu.marks = {};
   stu.marks[sk] = v;
-  if (typeof markCtDirtyV26 === "function") markCtDirtyV26(true); else state.dirty = true;
+  state.dirty = true;
   refreshRowOrCard(origIdx);
 }
 
@@ -1057,7 +1109,7 @@ function onSplitMark(origIdx, sk, part, max, inp) {
   if (!stu.markParts) stu.markParts = {};
   if (!stu.markParts[sk]) stu.markParts[sk] = { th: "", pr: "", in: "" };
   stu.markParts[sk][part] = v;
-  if (typeof markCtDirtyV26 === "function") markCtDirtyV26(true); else state.dirty = true;
+  state.dirty = true;
   refreshRowOrCard(origIdx, sk);
 }
 
@@ -1094,7 +1146,7 @@ function onStatusChange(origIdx, val) {
   const rec = getActiveTermRecord();
   if (!rec || !rec.students[origIdx]) return;
   rec.students[origIdx].status = val;
-  if (typeof markCtDirtyV26 === "function") markCtDirtyV26(true); else state.dirty = true;
+  state.dirty = true;
   renderMarkEntryView();
 }
 
@@ -1140,122 +1192,22 @@ async function saveToCloud(notify) {
   const asg = getCurrentAssign();
   const rec = getActiveTermRecord();
   if (!asg || !rec || !state.raPkt) return;
-  const mySec = String(asg.secId || "").trim();
-  const mySecStus = toArr(rec.students).filter(s => String(s && s.section || "").trim() === mySec);
-  if (!mySec || mySecStus.length === 0) {
-    if (notify) showToast("⚠️ மாணவர் பட்டியல் காலியாக உள்ளதால் Cloud சேமிப்பு நிறுத்தப்பட்டது!", "#d97706");
-    return;
-  }
   const btn = document.getElementById("btnSaveCloud");
-  btn.disabled = true; btn.textContent = "⏳ Saving...";
+  btn.disabled = true; btn.textContent = "⏳ சேமிக்கப்படுகிறது / Saving...";
   try {
-    const tk = getTermStoreKey(asg.std, state.termKey);
-    const nowIso = new Date().toISOString();
-    const tok = state.token || await getWorkerToken(state.session ? state.session.uNo : asg.uNo);
-    const termMeta = Object.assign({}, rec);
-    delete termMeta.students;
-    termMeta.updatedAt = nowIso;
-
-    // Shield #1 (v2.1): Server-Side Atomic Section Merge — sends ONLY this teacher's section to Cloudflare D1
-    let useFallback = false;
-    try {
-      const mergeRes = await fetch(`${WORKER_BASE}/__d1/ra_merge_section`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(tok ? { "Authorization": "Bearer " + tok } : {}) },
-        body: JSON.stringify({
-          uNo: String(asg.uNo).trim(),
-          termKey: tk,
-          section: mySec,
-          students: mySecStus,
-          termMeta: termMeta,
-          updatedAt: nowIso,
-          fbBackup: true
-        })
-      });
-      if (mergeRes && mergeRes.status === 423) {
-        showToast("🔒 இந்தத் தேர்வு Final Submit செய்யப்பட்டு பூட்டப்பட்டுள்ளது! திருத்த Admin Unlock தேவை.", "#dc2626");
-        return;
-      }
-      if (mergeRes && mergeRes.status === 404) {
-        useFallback = true; // Worker not yet redeployed with /__d1/ra_merge_section
-      } else if (mergeRes && mergeRes.ok) {
-        const mj = await mergeRes.json().catch(() => null);
-        if (mj && mj.ok) {
-          rec.updatedAt = nowIso;
-          if (typeof markCtDirtyV26 === "function") markCtDirtyV26(false); else state.dirty = false;
-          if (notify) showToast(`✅ பிரிவு ${mySec} மட்டும் பாதுகாப்பாக D1-இல் சேமிக்கப்பட்டது!`, "#15803d");
-          return;
-        }
-        showToast("⚠️ சேமிப்பில் பிழை / Save Failed!", "#dc2626");
-        return;
-      } else {
-        showToast("⚠️ சேமிப்பில் பிழை (Server Error) / மீண்டும் முயற்சிக்கவும்!", "#dc2626");
-        return;
-      }
-    } catch (netErr) {
-      showToast("❌ இணைய இணைப்புப் பிழை! மற்ற வகுப்புத் தரவு பாதுகாப்பிற்காக சேமிப்பு நிறுத்தப்பட்டது.", "#dc2626");
-      return;
-    }
-
-    // Shield #2 (Strict Abort Fallback when Worker is older): NEVER upload stale state.raPkt if cloud read fails!
-    if (useFallback) {
-      const nodeKey = `ceosvg_live/exam_result_analysis_by_uno/${asg.uNo}`;
-      const latestPkt = await d1ReadNode(nodeKey);
-      if (!latestPkt || typeof latestPkt !== "object") {
-        showToast("⚠️ சமீபத்திய தரவைப் பெற முடியவில்லை! மற்ற வகுப்புத் தரவு பாதுகாப்பிற்காக சேமிப்பு நிறுத்தப்பட்டது. இணையத்தைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.", "#dc2626");
-        return;
-      }
-      if (!latestPkt.terms || typeof latestPkt.terms !== "object") latestPkt.terms = {};
-      const cloudRec = latestPkt.terms[tk];
-      if (cloudRec && (cloudRec.isSubmitted === true || cloudRec.finalSubmitted === true)) {
-        showToast("🔒 இந்தத் தேர்வு Final Submit செய்யப்பட்டு பூட்டப்பட்டுள்ளது! திருத்த Admin Unlock தேவை.", "#dc2626");
-        return;
-      }
-      if (cloudRec && typeof cloudRec === "object") {
-        const cloudStus = toArr(cloudRec.students);
-        const sKey = (s, i) => (s && String(s.emisId || "").trim()) ? ("E_" + String(s.emisId).trim()) : ("R_" + String(s && s.rollNo || "") + "_" + String(s && (s.nameEn || s.nameTa || s.name) || i));
-        const incMap = new Map();
-        mySecStus.forEach((s, i) => incMap.set(sKey(s, i), s));
-        const used = new Set();
-        const mergedInPlace = [];
-        cloudStus.forEach((s, i) => {
-          if (!s) return;
-          if (String(s.section || "").trim() !== mySec) { mergedInPlace.push(s); return; }
-          const k = sKey(s, i);
-          if (incMap.has(k)) { mergedInPlace.push(incMap.get(k)); used.add(k); }
-        });
-        mySecStus.forEach((s, i) => { const k = sKey(s, i); if (!used.has(k)) { mergedInPlace.push(s); used.add(k); } });
-        const _fbRestored = Array.from(new Set([
-          ...(Array.isArray(cloudRec.restoredStudentKeys) ? cloudRec.restoredStudentKeys : []),
-          ...(Array.isArray(rec.restoredStudentKeys) ? rec.restoredStudentKeys : [])
-        ]));
-        if (_fbRestored.length > 0) {
-          cloudRec.restoredStudentKeys = _fbRestored;
-          const _fbRestSet = new Set(_fbRestored);
-          if (Array.isArray(cloudRec.deletedStudentKeys)) {
-            cloudRec.deletedStudentKeys = cloudRec.deletedStudentKeys.filter(k => !_fbRestSet.has(k));
-          }
-        }
-        cloudRec.students = mergedInPlace;
-        cloudRec.updatedAt = nowIso;
-      } else {
-        rec.updatedAt = nowIso;
-        latestPkt.terms[tk] = rec;
-      }
-      latestPkt.updatedAt = nowIso;
-      state.raPkt = latestPkt;
-      const ok = await d1UpsertNode(nodeKey, latestPkt);
-      if (ok) {
-        if (typeof markCtDirtyV26 === "function") markCtDirtyV26(false); else state.dirty = false;
-        if (notify) showToast(`✅ பிரிவு ${mySec} Cloud D1-இல் சேமிக்கப்பட்டது!`, "#15803d");
-      } else {
-        showToast("⚠️ சேமிப்பில் பிழை / Save Failed!", "#dc2626");
-      }
+    rec.updatedAt = new Date().toISOString();
+    state.raPkt.updatedAt = rec.updatedAt;
+    const ok = await d1UpsertNode(`ceosvg_live/exam_result_analysis_by_uno/${asg.uNo}`, state.raPkt);
+    if (ok) {
+      state.dirty = false;
+      if (notify) showToast("✅ Cloud D1-இல் சேமிக்கப்பட்டது / Saved Successfully!", "#15803d");
+    } else {
+      showToast("⚠️ சேமிப்பில் பிழை / Save Failed!", "#dc2626");
     }
   } catch (e) {
     showToast("❌ இணைப்புப் பிழை / Network Error!", "#dc2626");
   } finally {
-    btn.disabled = false; if (typeof markCtDirtyV26 === "function") markCtDirtyV26(state.dirty); else btn.textContent = "💾 Save Marks";
+    btn.disabled = false; btn.textContent = "💾 Cloud-இல் சேமி / Save Marks";
   }
 }
 
@@ -1283,10 +1235,8 @@ function exportRegisterCsv() {
     lines.push(row.join(","));
   });
   const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `[${asg.uNo}]_${asg.std}th_Sec_${asg.secId}_${state.termKey}_MarkRegister.csv`;
-  a.click();
+  const fname = `[${asg.uNo}]_${asg.std}th_Sec_${asg.secId}_${state.termKey}_MarkRegister.csv`;
+  deliverFileSmartV210(blob, fname, "text/csv");
 }
 
 function renderRegisterTab() {
@@ -1542,8 +1492,6 @@ function openAppView() {
 function ctLogout() {
   if (state.dirty && !confirm("சேமிக்காத மதிப்பெண்கள் உள்ளன. வெளியேறவா? / Unsaved marks exist. Logout?")) return;
   localStorage.removeItem(SESSION_KEY);
-  try { sessionStorage.removeItem(SESSION_KEY + "_TOK"); } catch (e) {}
-  state.token = "";
   state.session = null;
   state.raPkt = null;
   document.getElementById("viewApp").classList.add("hidden");
@@ -1561,36 +1509,20 @@ document.getElementById("ctLoginForm").addEventListener("submit", async (e) => {
   if (!emis || !pass) { showErr("⚠️ EMIS ID மற்றும் கடவுச்சொல்லை உள்ளிடவும் / Enter EMIS ID & Password."); return; }
   btn.disabled = true; btn.textContent = "⏳ சரிபார்க்கப்படுகிறது / Verifying...";
   try {
-    // v2.9 Security: Server-side credential verification via Cloudflare Worker (zero PRELOGIN / zero passHash exposure)
-    const authRes = await fetch(`${WORKER_BASE}/auth/ct-login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ emisId: emis, password: pass })
-    });
-    const authData = await authRes.json().catch(() => null);
-    if (!authRes.ok || !authData || !authData.ok || !authData.session || !authData.session.uNo) {
-      if (authRes.status === 429) {
-        showErr("⏳ அதிக தவறான முயற்சிகள். 10 நிமிடங்கள் கழித்து மீண்டும் முயற்சிக்கவும் / Too many failed attempts.");
-      } else if (authRes.status === 404 && authData && authData.code === "NOT_MAPPED") {
-        showErr("❌ இந்த EMIS ID வகுப்பாசிரியராகப் பதிவு செய்யப்படவில்லை / Not mapped as Class Teacher.");
-      } else if (authRes.status === 401) {
-        showErr("❌ கடவுச்சொல் தவறானது / Invalid Password (எ.கா / Ex: 9626@1980)");
-      } else if (authRes.status === 404 || authRes.status === 405) {
-        showErr("⚠️ சர்வர் உள்நுழைவு முனை (/auth/ct-login) இன்னும் Cloudflare Worker-இல் இணைக்கப்படவில்லை.");
-      } else {
-        showErr((authData && authData.message) || "❌ உள்நுழைவு தோல்வி / Login failed. மீண்டும் முயற்சிக்கவும்.");
-      }
+    await getWorkerToken("PRELOGIN");
+    const rec = await d1ReadNode(`ceosvg_live/class_teacher_auth/${encodeURIComponent(emis)}`);
+    if (!rec || !rec.passHash || !rec.uNo) {
+      showErr("❌ இந்த EMIS ID வகுப்பாசிரியராகப் பதிவு செய்யப்படவில்லை / Not mapped as Class Teacher.");
       return;
     }
-    const safeRec = Object.assign({}, authData.session);
-    delete safeRec.passHash;
-    state.token = String(authData.token || "");
-    state.session = safeRec;
-    state.assignIdx = 0;
-    localStorage.setItem(SESSION_KEY, JSON.stringify(safeRec));
-    if (state.token) {
-      try { sessionStorage.setItem(SESSION_KEY + "_TOK", state.token); } catch (e) {}
+    const h = await sha256Hex(`${emis}::${pass}`);
+    if (h !== rec.passHash) {
+      showErr("❌ கடவுச்சொல் தவறானது / Invalid Password (எ.கா / Ex: 9626@1980)");
+      return;
     }
+    state.session = rec;
+    state.assignIdx = 0;
+    localStorage.setItem(SESSION_KEY, JSON.stringify(rec));
     openAppView();
   } catch (err) {
     showErr("❌ இணைய இணைப்புப் பிழை / Network Error. மீண்டும் முயற்சிக்கவும்.");
@@ -1620,211 +1552,10 @@ document.getElementById("pwaInstallBanner").addEventListener("click", async () =
 try {
   const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
   if (saved && saved.emisId && saved.uNo) {
-    if (saved.passHash) { delete saved.passHash; localStorage.setItem(SESSION_KEY, JSON.stringify(saved)); }
-    try { state.token = sessionStorage.getItem(SESSION_KEY + "_TOK") || ""; } catch (e) {}
     state.session = saved;
     openAppView();
   }
 } catch (e) {}
-
-// === CEOSVG ct.html v2.8: Parity Upgrade (Medium Edit, Click-to-Edit EMIS, Bulk Delete Dummy Rows, Unsaved Indicator) ===
-function markCtDirtyV26(isDirty) {
-  state.dirty = Boolean(isDirty);
-  const btn = document.getElementById("btnSaveCloud");
-  if (!btn) return;
-  if (state.dirty) {
-    btn.style.background = "linear-gradient(135deg, #d97706, #b45309)";
-    btn.style.boxShadow = "0 0 0 3px rgba(245,158,11,0.38)";
-    btn.textContent = "🟠 Save Marks (Unsaved)";
-  } else {
-    btn.style.background = "";
-    btn.style.boxShadow = "";
-    btn.textContent = "💾 Save Marks";
-  }
-}
-
-function onStudentMediumChangeV26(origIdx, val) {
-  const rec = getActiveTermRecord();
-  const stu = rec && rec.students && rec.students[origIdx];
-  if (!stu) return;
-  const norm = String(val || "EM").toUpperCase().startsWith("T") ? "TM" : "EM";
-  stu.medium = norm;
-  markCtDirtyV26(true);
-  showToast(`✅ Medium updated to ${norm} — click "Save Marks" to sync D1.`, "#1d4ed8");
-}
-
-function onEditStudentEmisV26(origIdx) {
-  const rec = getActiveTermRecord();
-  const stu = rec && rec.students && rec.students[origIdx];
-  if (!stu) return;
-  const cur = String(stu.emisId || "").trim();
-  const nm = stu.nameEn || stu.nameTa || stu.name || "Student";
-  const entered = prompt(`Enter 10-digit EMIS ID for ${nm} (Roll: ${stu.rollNo || "-"}):`, cur);
-  if (entered === null) return;
-  const clean = String(entered).replace(/\D/g, "").trim();
-  if (clean && !/^\d{10}$/.test(clean)) {
-    showToast("⚠️ EMIS ID must be exactly 10 digits!", "#dc2626");
-    return;
-  }
-  stu.emisId = clean;
-  markCtDirtyV26(true);
-  renderMarkEntryView();
-  showToast(clean ? `✅ EMIS ID (${clean}) updated — click "Save Marks" to sync D1.` : "⚠️ EMIS ID cleared.", "#0f766e");
-}
-
-function _ctHasAnyMarksV26(stu) {
-  if (!stu) return false;
-  if (stu.marks && typeof stu.marks === "object") {
-    for (const v of Object.values(stu.marks)) {
-      if (String(v ?? "").trim() !== "") return true;
-    }
-  }
-  if (stu.markParts && typeof stu.markParts === "object") {
-    for (const p of Object.values(stu.markParts)) {
-      if (p && (String(p.th ?? "").trim() !== "" || String(p.pr ?? "").trim() !== "" || String(p.in ?? "").trim() !== "")) return true;
-    }
-  }
-  return false;
-}
-
-function renderMissingEmisBannerV26() {
-  const host = document.getElementById("ctMissingEmisBannerHostV26");
-  if (!host) return;
-  const secList = getSectionStudents();
-  const missing = secList.filter(({ stu }) => !/^\d{10}$/.test(String((stu && stu.emisId) || "").trim()));
-  if (missing.length === 0) {
-    host.innerHTML = "";
-    return;
-  }
-  const zeroMarkCnt = missing.filter(({ stu }) => !_ctHasAnyMarksV26(stu)).length;
-  host.innerHTML = `<div style="margin:6px 10px 8px; padding:8px 12px; background:#fffbeb; border:1.5px solid #f59e0b; border-radius:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-    <div style="font-size:0.76rem; font-weight:800; color:#92400e;">
-      ⚠️ <strong>${missing.length}</strong> students missing 10-digit EMIS ID (${zeroMarkCnt} zero-mark rows). Tap <strong>Add EMIS</strong> or delete dummy rows.
-    </div>
-    <button type="button" onclick="openCtBulkDeleteDummyModalV26()" style="cursor:pointer; background:#dc2626; color:#fff; border:none; border-radius:7px; padding:5px 10px; font-size:0.74rem; font-weight:900; white-space:nowrap;">
-      🧹 Delete Dummy Rows (${missing.length})
-    </button>
-  </div>`;
-}
-
-function openCtBulkDeleteDummyModalV26() {
-  const rec = getActiveTermRecord();
-  const asg = getCurrentAssign();
-  if (!rec || !asg) return;
-  const secList = getSectionStudents();
-  const missing = secList.filter(({ stu }) => !/^\d{10}$/.test(String((stu && stu.emisId) || "").trim()));
-  if (missing.length === 0) {
-    showToast("✅ No missing-EMIS / dummy rows found!", "#15803d");
-    return;
-  }
-  const old = document.getElementById("ctDummyDelModalV26");
-  if (old) old.remove();
-
-  const rowsHtml = missing.map(({ stu, origIdx }, i) => {
-    const hasM = _ctHasAnyMarksV26(stu);
-    return `<tr style="${hasM ? "background:#fffbeb;" : ""}">
-      <td style="text-align:center; padding:6px;"><input type="checkbox" class="ct-v26-dummy-chk" data-orig-idx="${origIdx}" ${hasM ? "" : "checked"} style="width:16px;height:16px;cursor:pointer;"></td>
-      <td style="text-align:center; padding:6px; font-weight:800;">${i + 1}</td>
-      <td style="text-align:center; padding:6px; font-weight:800;">${esc(stu.rollNo || "-")}</td>
-      <td style="padding:6px; font-weight:800; color:#0f294a;">${esc(stu.nameTa || stu.nameEn || "-")} <span style="font-size:0.72rem; color:#475569;">${esc(stu.nameEn || "")}</span></td>
-      <td style="text-align:center; padding:6px;">${hasM ? '<span style="background:#fef3c7;color:#92400e;padding:2px 6px;border-radius:99px;font-size:0.68rem;font-weight:900;">Has Marks</span>' : '<span style="background:#fee2e2;color:#b91c1c;padding:2px 6px;border-radius:99px;font-size:0.68rem;font-weight:900;">0 Marks (Dummy)</span>'}</td>
-    </tr>`;
-  }).join("");
-
-  const ov = document.createElement("div");
-  ov.id = "ctDummyDelModalV26";
-  ov.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.72);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;";
-  ov.innerHTML = `<div style="background:#fff;border-radius:12px;max-width:640px;width:100%;max-height:85vh;display:flex;flex-direction:column;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,0.35);border-top:4px solid #dc2626;">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <div style="font-size:0.96rem;font-weight:900;color:#991b1b;">🧹 Delete Dummy / Missing-EMIS Rows (Sec ${esc(asg.secId)})</div>
-      <button type="button" id="ctV26CloseX" style="background:none;border:none;font-size:1.2rem;cursor:pointer;color:#64748b;font-weight:900;">✕</button>
-    </div>
-    <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:7px 10px;margin-bottom:10px;font-size:0.74rem;color:#7f1d1d;font-weight:700;">
-      🛡️ Safety: Only 0-mark rows are auto-checked. Uncheck any real student before deleting.
-    </div>
-    <div style="overflow:auto;flex:1;border:1px solid #cbd5e1;border-radius:8px;">
-      <table style="width:100%;border-collapse:collapse;font-size:0.78rem;">
-        <thead>
-          <tr style="background:#7f1d1d;color:#fff;position:sticky;top:0;">
-            <th style="padding:6px;width:36px;"><input type="checkbox" id="ctV26SelAll" checked style="width:15px;height:15px;"></th>
-            <th style="padding:6px;width:36px;">#</th>
-            <th style="padding:6px;width:62px;">Roll</th>
-            <th style="padding:6px;text-align:left;">Student Name</th>
-            <th style="padding:6px;width:96px;">Status</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-    </div>
-    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
-      <button type="button" id="ctV26CancelBtn" style="cursor:pointer;background:#fff;color:#334155;border:1.5px solid #cbd5e1;border-radius:8px;padding:7px 14px;font-size:0.78rem;font-weight:800;">Close</button>
-      <button type="button" id="ctV26DelBtn" style="cursor:pointer;background:#dc2626;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:0.78rem;font-weight:900;">🗑️ Delete Selected &amp; Save</button>
-    </div>
-  </div>`;
-  document.body.appendChild(ov);
-
-  const closeM = () => ov.remove();
-  document.getElementById("ctV26CloseX").onclick = closeM;
-  document.getElementById("ctV26CancelBtn").onclick = closeM;
-  ov.onclick = (e) => { if (e.target === ov) closeM(); };
-  document.getElementById("ctV26SelAll").onchange = function() {
-    ov.querySelectorAll(".ct-v26-dummy-chk").forEach(ch => { ch.checked = this.checked; });
-  };
-  document.getElementById("ctV26DelBtn").onclick = async function() {
-    const idxs = Array.from(ov.querySelectorAll(".ct-v26-dummy-chk:checked"))
-      .map(ch => Number(ch.getAttribute("data-orig-idx")))
-      .filter(n => !isNaN(n) && n >= 0 && n < rec.students.length)
-      .sort((a, b) => b - a);
-    if (idxs.length === 0) {
-      showToast("⚠️ Select at least one row to delete.", "#d97706");
-      return;
-    }
-    if (!confirm(`Delete ${idxs.length} selected dummy row(s) from this exam and save to Cloudflare D1?`)) return;
-    if (!Array.isArray(rec.deletedStudentKeys)) rec.deletedStudentKeys = [];
-    idxs.forEach(i => {
-      const st = rec.students[i];
-      if (st) {
-        const k = String(st.emisId || "").replace(/\D/g, "").trim()
-          ? "EMIS:" + String(st.emisId).replace(/\D/g, "").trim()
-          : ("NM:" + String(st.section || "").trim().toUpperCase() + "|" + String(st.nameEn || st.nameTa || st.name || "").trim().toUpperCase());
-        if (k && !rec.deletedStudentKeys.includes(k)) rec.deletedStudentKeys.push(k);
-        rec.students.splice(i, 1);
-      }
-    });
-    closeM();
-    markCtDirtyV26(true);
-    renderMarkEntryView();
-    await saveToCloud(true);
-  };
-}
-
-window.addEventListener("beforeunload", function(e) {
-  if (state && state.dirty) {
-    e.preventDefault();
-    e.returnValue = "You have unsaved marks. Click 'Save Marks' before leaving.";
-    return e.returnValue;
-  }
-});
-
-
-async function ctHardRefreshAppV27() {
-  if (state && state.dirty) {
-    if (!confirm("You have unsaved marks. Refresh anyway and discard unsaved edits?")) return;
-  }
-  try {
-    if (typeof showToast === "function") showToast("🔄 புதுப்பிக்கப்படுகிறது / Refreshing...", "#0284c7");
-    if ("caches" in window) {
-      const keys = await caches.keys();
-      await Promise.all(keys.map(k => caches.delete(k)));
-    }
-    if ("serviceWorker" in navigator) {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map(r => r.update().catch(() => {})));
-    }
-  } catch (_e) {}
-  window.location.reload();
-}
-
 </script>
 </body>
 </html>
