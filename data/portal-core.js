@@ -9510,7 +9510,7 @@ if (cir && cir.readBySchools) {
 delete cir.readBySchools[uNo];
 }
 }
-safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore);
+safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore, true);
 safeSetStorage("CEOSVG_CIRCULARS", districtCirculars);
 renderSchoolCircularsAndNotifications(activeSchoolSession);
 renderAdminCircularsList();
@@ -9535,7 +9535,7 @@ if (marked === 0) {
 showToast("ℹ️ அனைத்துச் சுற்றறிக்கைகளும் ஏற்கனவே படிக்கப்பட்டுள்ளன!", "#0284c7");
 return;
 }
-safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore);
+safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore, true);
 safeSetStorage("CEOSVG_CIRCULARS", districtCirculars);
 renderSchoolCircularsAndNotifications(s);
 renderAdminCircularsList();
@@ -19346,3 +19346,125 @@ function initPortalLivePresenceEngine() {
   }
 }
 setTimeout(initPortalLivePresenceEngine, 400);
+
+// ============================================================================
+// v12.16: ADMIN 1-CLICK SCHOOL EBS SNAPSHOT INSPECT & RESTORE MODAL
+// ============================================================================
+window.openAdminEbsSnapshotRestoreModalV1216 = function(defaultUNo) {
+  let modal = document.getElementById("admEbsSnapshotRestoreModalV1216");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "admEbsSnapshotRestoreModalV1216";
+    modal.style.cssText = "position:fixed; inset:0; z-index:99998; background:rgba(15,23,42,0.72); display:flex; align-items:center; justify-content:center; padding:14px;";
+    modal.onclick = function(e) { if (e.target === modal) modal.style.display = "none"; };
+    document.body.appendChild(modal);
+  }
+  const initU = String(defaultUNo || "").trim();
+  const schoolOpts = (Array.isArray(masterSchools) ? masterSchools : []).map(s =>
+    `<option value="${escapeHtmlAttr(s.uNo)}" ${String(s.uNo) === initU ? "selected" : ""}>[${escapeHtmlAttr(s.uNo)}] ${escapeHtmlAttr(s.nameEn || s.nameTa || "")}</option>`
+  ).join("");
+  modal.innerHTML = `
+    <div style="background:#ffffff; width:100%; max-width:860px; max-height:88vh; border-radius:14px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.45);">
+      <div style="background:linear-gradient(135deg,#0f294a,#1d4ed8); color:#ffffff; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div>
+          <div style="font-size:0.98rem; font-weight:900;">🕰️ School EBS Snapshot மீட்டெடுப்பு (1-Click Time-Machine Restore)</div>
+          <div style="font-size:0.74rem; color:#bfdbfe; font-weight:700;">D1 Auto-Snapshot மற்றும் கடைசி 5 மாற்றங்களின் வரலாற்றிலிருந்து எந்தப் பள்ளியின் EBS தரவையும் பாதுகாப்பாக மீட்டெடுக்கலாம்</div>
+        </div>
+        <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('admEbsSnapshotRestoreModalV1216').style.display='none'" style="font-weight:900;">✖ மூடு</button>
+      </div>
+      <div style="padding:12px 16px; background:#eff6ff; border-bottom:1px solid #bfdbfe; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+        <select id="admEbsSnapSchoolSelV1216" class="form-control" style="flex:1; min-width:260px; font-size:0.82rem; font-weight:800;">
+          <option value="">-- பள்ளியைத் தேர்ந்தெடுக்கவும் (எ.கா: 206 - GOVT. HSS, ULAGAMPATTI) --</option>
+          ${schoolOpts}
+        </select>
+        <input type="text" id="admEbsSnapUNoInpV1216" class="form-control" value="${escapeHtmlAttr(initU)}" placeholder="அல்லது U.NO (எ.கா: 206)" style="width:165px; font-size:0.82rem; font-weight:800;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.loadAdminEbsSnapshotsV1216()" style="font-weight:900; padding:7px 14px;">🔍 ஸ்னாப்ஷாட்களைப் பார்</button>
+      </div>
+      <div id="admEbsSnapBodyV1216" style="flex:1; min-height:200px; overflow:auto; padding:14px 16px; background:#f8fafc;">
+        <div style="text-align:center; padding:34px; color:#64748b; font-weight:800;">பள்ளியைத் தேர்ந்தெடுத்து <strong>"🔍 ஸ்னாப்ஷாட்களைப் பார்"</strong> பொத்தானை அழுத்தவும்.</div>
+      </div>
+    </div>
+  `;
+  modal.style.display = "flex";
+  if (initU) setTimeout(() => window.loadAdminEbsSnapshotsV1216(initU), 50);
+};
+
+window.loadAdminEbsSnapshotsV1216 = async function(explicitUNo) {
+  const sel = document.getElementById("admEbsSnapSchoolSelV1216");
+  const inp = document.getElementById("admEbsSnapUNoInpV1216");
+  const body = document.getElementById("admEbsSnapBodyV1216");
+  const uNo = String(explicitUNo || (inp && inp.value) || (sel && sel.value) || "").trim();
+  if (!uNo) {
+    if (typeof showToast === "function") showToast("⚠️ முதலில் பள்ளியின் U.NO-ஐத் தேர்ந்தெடுக்கவும்.", "#d97706");
+    return;
+  }
+  if (inp) inp.value = uNo;
+  if (sel) sel.value = uNo;
+  if (body) body.innerHTML = `<div style="text-align:center; padding:30px; color:#1d4ed8; font-weight:800;">⏳ U.NO ${escapeHtmlAttr(uNo)} பள்ளியின் D1 ஸ்னாப்ஷாட்கள் ஆய்வு செய்யப்படுகின்றன...</div>`;
+
+  try {
+    const _wBase = (typeof getWorkerBaseV85 === "function") ? getWorkerBaseV85() : "https://ceosvg-fb-cache.poovalingam1980.workers.dev";
+    const _tok = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") ||
+                 (typeof localStorage !== "undefined" ? localStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") || "";
+    const resp = await fetch(`${_wBase}/__d1/ebs_snapshots?uNo=${encodeURIComponent(uNo)}`, {
+      headers: _tok ? { "Authorization": "Bearer " + _tok } : {}
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) throw new Error(data.error || ("HTTP " + resp.status));
+
+    const fmtDt = (iso) => iso ? new Date(iso).toLocaleString("en-IN") : "-";
+    const fmtKb = (b) => ((Number(b || 0)) / 1024).toFixed(1) + " KB";
+    const liveHtml = data.live ? `
+      <div style="background:#ffffff; border:1.5px solid #93c5fd; border-left:5px solid #1d4ed8; border-radius:10px; padding:10px 14px; margin-bottom:12px;">
+        <div style="font-size:0.84rem; font-weight:900; color:#1e3a8a; margin-bottom:4px;">🟢 தற்போதைய நேரடி D1 நிலை (Current Live — U.NO ${escapeHtmlAttr(uNo)})</div>
+        <div style="display:flex; flex-wrap:wrap; gap:12px; font-size:0.78rem; font-weight:700; color:#334155;">
+          <span>📦 அளவு: <strong>${fmtKb(data.live.bytes)}</strong></span>
+          <span>👥 Staff Profiles: <strong>${data.live.staffProfileCount}</strong></span>
+          <span>➕ Added Staff: <strong>${data.live.addedStaffCount}</strong></span>
+          <span>🕒 D1 நேரம்: <strong>${escapeHtmlAttr(fmtDt(data.live.savedIso))}</strong></span>
+        </div>
+      </div>
+    ` : `<div style="padding:10px; background:#fef2f2; border-radius:8px; color:#991b1b; font-weight:800; margin-bottom:10px;">⚠️ தற்போதைய நேரடி தரவு D1-இல் இல்லை.</div>`;
+
+    const snapsHtml = (Array.isArray(data.snapshots) && data.snapshots.length)
+      ? data.snapshots.map(s => `
+        <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:10px; padding:10px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <div style="font-size:0.84rem; font-weight:900; color:#0f294a;">🕰️ ${escapeHtmlAttr(s.label)}</div>
+            <div style="display:flex; flex-wrap:wrap; gap:10px; font-size:0.76rem; font-weight:700; color:#475569; margin-top:3px;">
+              <span>📦 <strong>${fmtKb(s.bytes)}</strong></span>
+              <span>👥 Staff Profiles: <strong style="color:#1d4ed8;">${s.staffProfileCount}</strong></span>
+              <span>➕ Added: <strong>${s.addedStaffCount}</strong></span>
+              <span>🕒 சேமித்த நேரம்: <strong>${escapeHtmlAttr(fmtDt(s.savedIso))}</strong></span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.restoreAdminEbsSnapshotV1216('${escapeHtmlAttr(uNo)}','${escapeHtmlAttr(s.source)}','${escapeHtmlAttr(s.id)}')" style="font-weight:900; padding:6px 12px;">♻️ மீட்டெடு (Restore)</button>
+        </div>
+      `).join("")
+      : `<div style="text-align:center; padding:26px; background:#ffffff; border:1.5px dashed #cbd5e1; border-radius:10px; color:#64748b; font-weight:800;">📭 இந்தப் பள்ளிக்கு D1 Snapshot பதிவுகள் இன்னும் இல்லை. (அடுத்த சேமிப்பிலிருந்து தானாக 5 பதிப்புகள் சேமிக்கப்படும்.)</div>`;
+
+    if (body) body.innerHTML = liveHtml + snapsHtml;
+  } catch (err) {
+    if (body) body.innerHTML = `<div style="padding:18px; background:#fef2f2; border:1px solid #fca5a5; border-radius:10px; color:#991b1b; font-weight:800;">❌ ஸ்னாப்ஷாட் பெற முடியவில்லை: ${escapeHtmlAttr(err.message || err)}</div>`;
+  }
+};
+
+window.restoreAdminEbsSnapshotV1216 = async function(uNo, source, snapId) {
+  if (!confirm(`U.NO ${uNo} பள்ளியின் EBS தரவை இந்த Snapshot பதிப்பிற்கு மீட்டெடுக்கவா? (தற்போதைய நிலையும் பாதுகாப்பாக வரலாற்றில் சேமிக்கப்படும்.)`)) return;
+  try {
+    const _wBase = (typeof getWorkerBaseV85 === "function") ? getWorkerBaseV85() : "https://ceosvg-fb-cache.poovalingam1980.workers.dev";
+    const _tok = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") ||
+                 (typeof localStorage !== "undefined" ? localStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") || "";
+    const resp = await fetch(`${_wBase}/__d1/ebs_snapshots/restore`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(_tok ? { "Authorization": "Bearer " + _tok } : {}) },
+      body: JSON.stringify({ uNo, source, snapshotId: snapId })
+    });
+    const res = await resp.json();
+    if (!resp.ok || !res.ok) throw new Error(res.error || ("HTTP " + resp.status));
+    if (typeof showToast === "function") showToast(`✅ U.NO ${uNo} EBS தரவு வெற்றிகரமாக மீட்டெடுக்கப்பட்டது! (${res.staffProfileCount} Staff Profiles)`, "#16a34a");
+    window.loadAdminEbsSnapshotsV1216(uNo);
+  } catch (err) {
+    if (typeof showToast === "function") showToast(`❌ மீட்டெடுப்புத் தோல்வி: ${err.message || err}`, "#dc2626");
+  }
+};
