@@ -11636,7 +11636,7 @@ if (typeof window !== "undefined") {
 
   function ensureEbsRowsLoadedForCodeMasterV1200() {
     const cur = window._ebsRawRowsByFormV1178;
-    const hasStaff = cur && ((cur.F3 && cur.F3.length) || (cur.F3A && cur.F3A.length) || (cur.F3B && cur.F3B.length) || (cur.F4 && cur.F4.length));
+    const hasStaff = cur && ((cur.F3 && cur.F3.length) || (cur.F3A && cur.F3A.length) || (cur.F3B && cur.F3B.length) || (cur.F3X && cur.F3X.length) || (cur.F4 && cur.F4.length));
     if (!hasStaff && typeof buildAllEbsRawRowsV1178 === "function") {
       try { window._ebsRawRowsByFormV1178 = buildAllEbsRawRowsV1178(); } catch (_e) {}
     }
@@ -11645,8 +11645,8 @@ if (typeof window !== "undefined") {
 
   function collectUnmappedEbsItemsV1199(tab) {
     const allRows = ensureEbsRowsLoadedForCodeMasterV1200();
-    const f3 = allRows.F3 || [], f3a = allRows.F3A || [], f3b = allRows.F3B || [], f4 = allRows.F4 || [];
-    const staffRows = [...f3, ...f3a, ...f3b, ...f4];
+    const f3 = allRows.F3 || [], f3a = allRows.F3A || [], f3b = allRows.F3B || [], f3x = allRows.F3X || [], f4 = allRows.F4 || [];
+    const staffRows = [...f3, ...f3a, ...f3b, ...f3x, ...f4];
     const counts = {};
     const draft = window._ebsCodeMasterDraftV1199 || EBS_DROPDOWN_DATA || {};
     const curKey = getEbsCodeMasterKeyByTabV1199(tab);
@@ -11945,7 +11945,7 @@ if (typeof window !== "undefined") {
 
     // Live-refresh computed codes in open EBS Raw Data Editor + Error Detector
     if (window._ebsRawRowsByFormV1178) {
-      ["F3", "F3A", "F3B", "F4"].forEach(fk => {
+      ["F3", "F3A", "F3B", "F3X", "F4"].forEach(fk => {
         (window._ebsRawRowsByFormV1178[fk] || []).forEach(r => {
           const isHss = /HSS|HR\s*SEC|HIGHER/i.test(r.level || "");
           r.desigCode = resolveEbsDesigCodeStrV1193(r.desig, isHss);
@@ -12328,6 +12328,23 @@ if (typeof window !== "undefined") {
         { key: "DUTY", label: "🎯 செய்முறை, தேர்வுப் பணி & விலக்கு (13)" }
       ]
     },
+    F3X: {
+      title: "படிவம் 3(X) — விலக்கு (Exemption) & நிர்வாகி விலக்கிய ஆசிரியர்கள்",
+      fields: EBS_F3_RAW_FIELDS_V1171,
+      isStaffForm: true,
+      isMarksForm: false,
+      readOnly: false,
+      pinnedNameLabel: "ஆசிரியர் பெயர் (English)",
+      xlsName: "EBS_FORM3X_EXEMPTION_EXCLUDED_EDITABLE.xlsx",
+      sheetName: "EBS_Form3X_Exemption",
+      groups: [
+        { key: "ALL", label: "📋 அனைத்தும் (57)" },
+        { key: "BASIC", label: "👤 அடிப்படை & வசிப்பிடம் (19)" },
+        { key: "SERVICE", label: "📅 நியமனம் & பணி (9)" },
+        { key: "CLASSES", label: "📚 வகுப்புகள் 6–12 (16)" },
+        { key: "DUTY", label: "🎯 செய்முறை, தேர்வுப் பணி & விலக்கு (13)" }
+      ]
+    },
     F4: {
       title: "படிவம் 4 — அலுவலகப் பணியாளர்கள்",
       fields: EBS_F4_RAW_FIELDS_V1178,
@@ -12472,7 +12489,16 @@ if (typeof window !== "undefined") {
     return !/^(none|not\s*applicable|n\/a|nil|null|-)(\s*[,;|\/]\s*(none|not\s*applicable|n\/a|nil|null|-))*$/i.test(s);
   }
 
+  function hasExemptionRequestV1208(rowObj) {
+    if (!rowObj) return false;
+    const g = String(rowObj.exemptionGround || "").trim();
+    const hasGround = !!g && !/^(none|no|not\s*applicable|n\/a|nil|null|-|இல்லை)$/i.test(g);
+    const hasCert = !!String(rowObj.exemptionCertUrl || "").trim();
+    return hasGround || hasCert;
+  }
+
   function computeAutoF3BucketV1197(rowObj) {
+    if (hasExemptionRequestV1208(rowObj)) return "F3X";
     const m1 = String((rowObj && rowObj.mgmt1) || "").trim().toUpperCase();
     const nat = String((rowObj && rowObj.nature) || "").trim();
     const isGovt = m1.startsWith("1") || m1 === "1G" || /\bGOVT\b|GOVERNMENT/i.test(m1);
@@ -12486,7 +12512,7 @@ if (typeof window !== "undefined") {
 
   function updateEbsF3TabCountBadgesV1197() {
     const rMap = window._ebsRawRowsByFormV1178 || {};
-    const labelMap = { F1: "F1", F2: "F2", F3: "F3", F3A: "F3(A)", F3B: "F3(B)", F4: "F4" };
+    const labelMap = { F1: "F1", F2: "F2", F3: "F3", F3A: "F3(A)", F3B: "F3(B)", F3X: "F3(X)", F4: "F4" };
     document.querySelectorAll(".ebs-raw-form-tab-v1178").forEach(btn => {
       const bFk = btn.getAttribute("data-form");
       if (!labelMap[bFk]) return;
@@ -12505,9 +12531,13 @@ if (typeof window !== "undefined") {
     if (idx < 0) return;
 
     const row = srcArr.splice(idx, 1)[0];
-    const newOv = (targetFk === "F3") ? "F3" : "";
+    let newOv = "";
+    if (targetFk === "F3") newOv = (row._autoBucket && row._autoBucket !== "F3") ? "F3" : "";
+    else if (targetFk === "F3X") newOv = (row._autoBucket === "F3X") ? "" : "F3X";
+    else newOv = "";
     row.ebsF3BucketOverride = newOv;
     row._movedToF3 = (targetFk === "F3" && row._autoBucket && row._autoBucket !== "F3");
+    row._movedToF3X = (targetFk === "F3X" && row._autoBucket !== "F3X");
     dstArr.push(row);
 
     if (!window._ebsRawDirtyByFormV1178[srcFk]) window._ebsRawDirtyByFormV1178[srcFk] = {};
@@ -12531,13 +12561,13 @@ if (typeof window !== "undefined") {
     updateEbsF3TabCountBadgesV1197();
     window.renderAdminEbsF3RawGridV1171(false);
     if (typeof showToast === "function") {
-      const dstLabel = targetFk === "F3" ? "F3 (முதன்மைப் பட்டியல்)" : (targetFk === "F3A" ? "F3(A)" : "F3(B)");
+      const dstLabel = targetFk === "F3" ? "F3 (முதன்மைப் பட்டியல்)" : (targetFk === "F3X" ? "F3(X) (விலக்குப் பட்டியல்)" : (targetFk === "F3A" ? "F3(A)" : "F3(B)"));
       showToast(`✅ "${row.name || row.staffId}" → ${dstLabel} பகுதிக்கு நகர்த்தப்பட்டார்! நிரந்தரமாக்க '💾 சேமி & D1' அழுத்தவும்.`, "#15803d");
     }
   };
 
   window.bulkMoveSelectedToF3V1197 = function(srcFk) {
-    if (srcFk !== "F3A" && srcFk !== "F3B") return;
+    if (srcFk !== "F3A" && srcFk !== "F3B" && srcFk !== "F3X") return;
     const selMap = window._ebsRawSelectedMapV1181 || {};
     const prefix = srcFk + "::";
     const rowKeys = Object.keys(selMap).filter(k => k.startsWith(prefix)).map(k => k.slice(prefix.length));
@@ -12556,13 +12586,15 @@ if (typeof window !== "undefined") {
       const idx = srcArr.findIndex(r => r.rowKey === rk);
       if (idx < 0) return;
       const row = srcArr.splice(idx, 1)[0];
-      row.ebsF3BucketOverride = "F3";
-      row._movedToF3 = true;
+      const newOv = (row._autoBucket && row._autoBucket !== "F3") ? "F3" : "";
+      row.ebsF3BucketOverride = newOv;
+      row._movedToF3 = (row._autoBucket && row._autoBucket !== "F3");
+      row._movedToF3X = false;
       dstArr.push(row);
 
       const prevDirty = window._ebsRawDirtyByFormV1178[srcFk][rk];
       const mergedChanges = Object.assign({}, (prevDirty && prevDirty.changes) ? prevDirty.changes : {}, {
-        ebsF3BucketOverride: "F3"
+        ebsF3BucketOverride: newOv
       });
       delete window._ebsRawDirtyByFormV1178[srcFk][rk];
       window._ebsRawDirtyByFormV1178.F3[rk] = {
@@ -12577,13 +12609,60 @@ if (typeof window !== "undefined") {
     updateEbsF3TabCountBadgesV1197();
     window.renderAdminEbsF3RawGridV1171(false);
     if (typeof showToast === "function") {
-      showToast(`✅ ${movedCnt} ஆசிரியர்கள் ${srcFk === "F3A" ? "F3(A)" : "F3(B)"} → F3 முதன்மைப் பட்டியலுக்கு நகர்த்தப்பட்டனர்! '💾 சேமி & D1' அழுத்திச் சேமிக்கவும்.`, "#15803d");
+      const srcLabel = srcFk === "F3A" ? "F3(A)" : (srcFk === "F3B" ? "F3(B)" : "F3(X)");
+      showToast(`✅ ${movedCnt} ஆசிரியர்கள் ${srcLabel} → F3 முதன்மைப் பட்டியலுக்கு நகர்த்தப்பட்டனர்! '💾 சேமி & D1' அழுத்திச் சேமிக்கவும்.`, "#15803d");
+    }
+  };
+
+  window.bulkMoveSelectedToF3XV1208 = function() {
+    const selMap = window._ebsRawSelectedMapV1181 || {};
+    const prefix = "F3::";
+    const rowKeys = Object.keys(selMap).filter(k => k.startsWith(prefix)).map(k => k.slice(prefix.length));
+    if (!rowKeys.length) {
+      if (typeof showToast === "function") showToast("ℹ️ முதலில் F3(X)-க்கு நகர்த்த வேண்டிய ஆசிரியர்களை ☑️ டிக் செய்யவும்.", "#d97706");
+      return;
+    }
+    const allRows = window._ebsRawRowsByFormV1178 || {};
+    const srcArr = allRows.F3 || [];
+    const dstArr = allRows.F3X || (allRows.F3X = []);
+    if (!window._ebsRawDirtyByFormV1178.F3) window._ebsRawDirtyByFormV1178.F3 = {};
+    if (!window._ebsRawDirtyByFormV1178.F3X) window._ebsRawDirtyByFormV1178.F3X = {};
+
+    let movedCnt = 0;
+    rowKeys.forEach(rk => {
+      const idx = srcArr.findIndex(r => r.rowKey === rk);
+      if (idx < 0) return;
+      const row = srcArr.splice(idx, 1)[0];
+      const newOv = (row._autoBucket === "F3X") ? "" : "F3X";
+      row.ebsF3BucketOverride = newOv;
+      row._movedToF3 = false;
+      row._movedToF3X = (row._autoBucket !== "F3X");
+      dstArr.push(row);
+
+      const prevDirty = window._ebsRawDirtyByFormV1178.F3[rk];
+      const mergedChanges = Object.assign({}, (prevDirty && prevDirty.changes) ? prevDirty.changes : {}, {
+        ebsF3BucketOverride: newOv
+      });
+      delete window._ebsRawDirtyByFormV1178.F3[rk];
+      window._ebsRawDirtyByFormV1178.F3X[rk] = {
+        uNo: row.uNo,
+        staffId: row.staffId,
+        changes: mergedChanges
+      };
+      delete selMap[prefix + rk];
+      movedCnt++;
+    });
+
+    updateEbsF3TabCountBadgesV1197();
+    window.renderAdminEbsF3RawGridV1171(false);
+    if (typeof showToast === "function") {
+      showToast(`✅ ${movedCnt} ஆசிரியர்கள் F3 → F3(X) விலக்குப் பட்டியலுக்கு நகர்த்தப்பட்டனர்! '💾 சேமி & D1' அழுத்திச் சேமிக்கவும்.`, "#b45309");
     }
   };
 
   function buildAllEbsRawRowsV1178() {
     const schools = (typeof getEbs282MasterSchools === "function") ? getEbs282MasterSchools() : (typeof masterSchools !== "undefined" ? masterSchools : []);
-    const f1Rows = [], f2Rows = [], f3Rows = [], f3aRows = [], f3bRows = [], f4Rows = [];
+    const f1Rows = [], f2Rows = [], f3Rows = [], f3aRows = [], f3bRows = [], f3xRows = [], f4Rows = [];
     const nStr = (v) => String(v == null || v === "" ? "0" : Number(v) || 0);
 
     schools.forEach(sch => {
@@ -12694,17 +12773,21 @@ if (typeof window !== "undefined") {
           childCentre1: String(st.childCentre1 || "").trim(),
           childCentre2: String(st.childCentre2 || "").trim(),
           exemptionGround: String(st.exemptionGround || "").trim(),
-          exemptionOtherSpec: String(st.exemptionOtherSpec || "").trim()
+          exemptionOtherSpec: String(st.exemptionOtherSpec || "").trim(),
+          exemptionCertUrl: String(st.exemptionCertUrl || "").trim()
         });
         if (st.isTeaching) {
           const ebsProf = (ebs && ebs.staffProfiles && ebs.staffProfiles[sid]) || {};
+          if (!rowObj.exemptionCertUrl && ebsProf.exemptionCertUrl) rowObj.exemptionCertUrl = String(ebsProf.exemptionCertUrl).trim();
           const ovBucket = String(ebsProf.ebsF3BucketOverride || st.ebsF3BucketOverride || "").trim().toUpperCase();
           const autoBucket = computeAutoF3BucketV1197(rowObj);
           rowObj._autoBucket = autoBucket;
           rowObj.ebsF3BucketOverride = ovBucket;
           rowObj._movedToF3 = (ovBucket === "F3" && autoBucket !== "F3");
-          const finalBucket = (ovBucket === "F3") ? "F3" : autoBucket;
-          if (finalBucket === "F3A") f3aRows.push(rowObj);
+          rowObj._movedToF3X = (ovBucket === "F3X" && autoBucket !== "F3X");
+          const finalBucket = (ovBucket === "F3" || ovBucket === "F3X") ? ovBucket : autoBucket;
+          if (finalBucket === "F3X") f3xRows.push(rowObj);
+          else if (finalBucket === "F3A") f3aRows.push(rowObj);
           else if (finalBucket === "F3B") f3bRows.push(rowObj);
           else f3Rows.push(rowObj);
         } else {
@@ -12717,7 +12800,7 @@ if (typeof window !== "undefined") {
     if (!window._ebsRawMarksTermV1179) {
       window._ebsRawMarksTermV1179 = (typeof _activeMidTermTermKey !== "undefined" && _activeMidTermTermKey) || (terms[0] && terms[0].key) || "2026_QUARTERLY";
     }
-    return { F1: f1Rows, F2: f2Rows, F3: f3Rows, F3A: f3aRows, F3B: f3bRows, F4: f4Rows, M10: [], M12: [] };
+    return { F1: f1Rows, F2: f2Rows, F3: f3Rows, F3A: f3aRows, F3B: f3bRows, F3X: f3xRows, F4: f4Rows, M10: [], M12: [] };
   }
 
   function getActiveEbsRawMetaV1178() {
@@ -12736,7 +12819,7 @@ if (typeof window !== "undefined") {
     const dAll = window._ebsRawDirtyByFormV1178 || {};
     let rows = 0;
     const schSet = new Set();
-    ["F1", "F2", "F3", "F3A", "F3B", "F4"].forEach(fk => {
+    ["F1", "F2", "F3", "F3A", "F3B", "F3X", "F4"].forEach(fk => {
       const d = dAll[fk] || {};
       Object.keys(d).forEach(rk => {
         rows++;
@@ -13758,17 +13841,27 @@ if (typeof window !== "undefined") {
     });
     const subBanner = document.getElementById("ebsRawF3SubBannerV1197");
     if (subBanner) {
-      if (fk === "F3A" || fk === "F3B") {
+      const selCnt = selKeysCur.length;
+      if (fk === "F3A" || fk === "F3B" || fk === "F3X") {
         const subTitle = fk === "F3A"
           ? "📋 F3(A) — அரசுப்பள்ளிகளில் பணியாற்றும் தற்காலிகப் (Contract) பணியாளர்கள் (பணி ஒதுக்கீட்டிலிருந்து தனியாகப் பிரிக்கப்பட்டது)"
-          : "📋 F3(B) — மெட்ரிக் (3P) பள்ளிகளில் 9 முதல் 12 ஆம் வகுப்பு வரை கற்பிக்காத ஆசிரியர்கள் (பணி ஒதுக்கீட்டிலிருந்து தனியாகப் பிரிக்கப்பட்டது)";
-        const selCnt = selKeysCur.length;
+          : (fk === "F3B"
+              ? "📋 F3(B) — மெட்ரிக் (3P) பள்ளிகளில் 9 முதல் 12 ஆம் வகுப்பு வரை கற்பிக்காத ஆசிரியர்கள் (பணி ஒதுக்கீட்டிலிருந்து தனியாகப் பிரிக்கப்பட்டது)"
+              : "🛡️ F3(X) — தேர்வுப் பணி விலக்கு (Exemption) கோரியவர்கள் & நிர்வாகி விலக்கிய ஆசிரியர்கள்");
         subBanner.style.display = "flex";
         subBanner.innerHTML = `
-          <div style="font-size:0.74rem; font-weight:900; color:#1e3a8a;">${subTitle}</div>
+          <div style="font-size:0.74rem; font-weight:900; color:${fk === "F3X" ? "#9a3412" : "#1e3a8a"};">${subTitle}</div>
           <div style="display:flex; align-items:center; gap:6px;">
             <span style="font-size:0.71rem; font-weight:700; color:#475569;">தேவைப்பட்டால் வரிசையின் <strong>➡️ F3</strong> பொத்தான் அல்லது ☑️ டிக் செய்து நகர்த்தலாம்:</span>
             <button type="button" onclick="window.bulkMoveSelectedToF3V1197('${fk}')" ${selCnt ? "" : "disabled"} style="cursor:${selCnt ? "pointer" : "default"}; border-radius:6px; font-size:0.72rem; font-weight:900; padding:3px 10px; border:1px solid ${selCnt ? "#15803d" : "#94a3b8"}; background:${selCnt ? "#16a34a" : "#e2e8f0"}; color:${selCnt ? "#fff" : "#64748b"};">➡️ தேர்ந்தெடுத்தோரை F3-க்கு நகர்த்து (${selCnt})</button>
+          </div>
+        `;
+      } else if (fk === "F3") {
+        subBanner.style.display = "flex";
+        subBanner.innerHTML = `
+          <div style="font-size:0.74rem; font-weight:900; color:#1e3a8a;">👨‍🏫 F3 முதன்மைப் பட்டியல் — தேவைப்பட்டால் குறிப்பிட்ட ஆசிரியர்களை <strong>➡️ F3(X)</strong> விலக்குத் தாவலுக்கு நகர்த்தலாம்</div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <button type="button" onclick="window.bulkMoveSelectedToF3XV1208()" ${selCnt ? "" : "disabled"} style="cursor:${selCnt ? "pointer" : "default"}; border-radius:6px; font-size:0.72rem; font-weight:900; padding:3px 10px; border:1px solid ${selCnt ? "#b45309" : "#94a3b8"}; background:${selCnt ? "#d97706" : "#e2e8f0"}; color:${selCnt ? "#fff" : "#64748b"};">🛡️ தேர்ந்தெடுத்தோரை F3(X)-க்கு நகர்த்து (${selCnt})</button>
           </div>
         `;
       } else {
@@ -13877,7 +13970,7 @@ if (typeof window !== "undefined") {
     }
 
     const expBtn = document.getElementById("ebsRawExportBtnV1178");
-    if (expBtn) expBtn.textContent = `📥 ${formKey === "F3A" ? "F3(A)" : (formKey === "F3B" ? "F3(B)" : formKey)} Excel`;
+    if (expBtn) expBtn.textContent = `📥 ${formKey === "F3A" ? "F3(A)" : (formKey === "F3B" ? "F3(B)" : (formKey === "F3X" ? "F3(X)" : formKey))} Excel`;
 
     window.renderAdminEbsF3RawGridV1171(true);
   };
@@ -13934,6 +14027,7 @@ if (typeof window !== "undefined") {
         <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F3" onclick="window.switchEbsRawFormTabV1178('F3')" style="font-size:0.72rem; font-weight:900; padding:3px 9px; border:1px solid rgba(255,255,255,0.3);">F3 (${counts.F3.length})<span class="ebs-dirty-badge"></span></button>
         <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F3A" onclick="window.switchEbsRawFormTabV1178('F3A')" style="font-size:0.72rem; font-weight:900; padding:3px 9px; border:1px solid rgba(255,255,255,0.3);" title="அரசுப்பள்ளி தற்காலிக (Contract) ஆசிரியர்கள் — பணி ஒதுக்கீட்டிலிருந்து விலக்கப்பட்டது">F3(A) (${(counts.F3A || []).length})<span class="ebs-dirty-badge"></span></button>
         <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F3B" onclick="window.switchEbsRawFormTabV1178('F3B')" style="font-size:0.72rem; font-weight:900; padding:3px 9px; border:1px solid rgba(255,255,255,0.3);" title="மெட்ரிக் (3P) 9–12 வகுப்புகள் கற்பிக்காத ஆசிரியர்கள் — பணி ஒதுக்கீட்டிலிருந்து விலக்கப்பட்டது">F3(B) (${(counts.F3B || []).length})<span class="ebs-dirty-badge"></span></button>
+        <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F3X" onclick="window.switchEbsRawFormTabV1178('F3X')" style="font-size:0.72rem; font-weight:900; padding:3px 9px; border:1px solid rgba(251,191,36,0.6);" title="தேர்வுப் பணி விலக்கு (Exemption) கோரியவர்கள் மற்றும் நிர்வாகி விலக்கிய ஆசிரியர்கள்">F3(X) (${(counts.F3X || []).length})<span class="ebs-dirty-badge"></span></button>
         <button type="button" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="F4" onclick="window.switchEbsRawFormTabV1178('F4')" style="font-size:0.72rem; font-weight:900; padding:3px 9px; border:1px solid rgba(255,255,255,0.3);">F4 (${counts.F4.length})<span class="ebs-dirty-badge"></span></button>
         <button type="button" id="ebsTabBtnErrV1196" class="btn btn-sm ebs-raw-form-tab-v1178" data-form="ERR" onclick="window.switchEbsRawFormTabV1178('ERR')" style="font-size:0.72rem; font-weight:900; padding:3px 9px; background:#dc2626; color:#fff; border:1px solid #fca5a5;" title="F3 &amp; F4 பிழைகளை மட்டும் தனித்தாவலில் பார்த்துத் திருத்த">🚨 பிழைகள் (0)</button>
         <select id="ebsRawColGrpSelV1179" onchange="window.switchEbsF3RawColGrpV1177(this.value)" style="background:#fffbeb; color:#78350f; border:1px solid #f59e0b; border-radius:6px; font-size:0.73rem; font-weight:900; padding:3px 8px; cursor:pointer; max-width:245px;"></select>
@@ -14006,7 +14100,7 @@ if (typeof window !== "undefined") {
 
   window.openAdminEbsForm3RawEditorModalV1171 = function() {
     window._ebsRawRowsByFormV1178 = buildAllEbsRawRowsV1178();
-    window._ebsRawDirtyByFormV1178 = { F1: {}, F2: {}, F3: {}, F3A: {}, F3B: {}, F4: {} };
+    window._ebsRawDirtyByFormV1178 = { F1: {}, F2: {}, F3: {}, F3A: {}, F3B: {}, F3X: {}, F4: {} };
     openUnifiedFullScreenRawModalV1180("EBS", "F3");
   };
 
@@ -14067,7 +14161,7 @@ if (typeof window !== "undefined") {
     const esc = (s) => (typeof escapeHtmlAttr === "function") ? escapeHtmlAttr(String(s == null ? "" : s)) : String(s == null ? "" : s);
     const flts = window._ebsRawColFiltersV1179 || {};
     const showErrCol = (fk === "F3" || fk === "F4") && !!window._ebsRawErrPanelOpenV1195;
-    const showMoveCol = (fk === "F3A" || fk === "F3B" || fk === "F3");
+    const showMoveCol = (fk === "F3A" || fk === "F3B" || fk === "F3X" || fk === "F3");
     const errAuditNow = (fk === "F3" || fk === "F4") ? scanEbsStaffErrorsV1195() : null;
     const errRowMapNow = (errAuditNow && errAuditNow.byForm[fk] && errAuditNow.byForm[fk].rowMap) || {};
     const sCol = window._ebsRawSortColV1179;
@@ -14213,12 +14307,14 @@ if (typeof window !== "undefined") {
         ${pinnedNameCell}
         <td style="border:1px solid #cbd5e1; padding:3px 5px; font-family:monospace; font-weight:800; color:#334155;">${esc(r.staffId)}</td>
         ${!meta.isMarksForm ? `<td style="border:1px solid #cbd5e1; padding:3px 5px; font-weight:600; color:#475569; white-space:nowrap;">${esc(r.block)}</td>` : ""}
-        ${showMoveCol ? `<td style="border:1px solid #cbd5e1; padding:2px 4px; text-align:center; white-space:nowrap; background:${(fk === "F3A" || fk === "F3B") ? "#eff6ff" : (r._movedToF3 ? "#fefce8" : "transparent")};">${
-          (fk === "F3A" || fk === "F3B")
-            ? `<button type="button" onclick="window.moveEbsRowBetweenF3BucketsV1197('${fk}', 'F3', '${esc(r.rowKey)}')" style="cursor:pointer; background:#16a34a; color:#fff; border:1px solid #15803d; border-radius:5px; font-size:0.68rem; font-weight:900; padding:2px 7px;" title="இந்த ஆசிரியரை F3 முதன்மைப் பட்டியலுக்கு நகர்த்து">➡️ F3</button>`
-            : (r._movedToF3 && r._autoBucket && r._autoBucket !== "F3"
-                ? `<button type="button" onclick="window.moveEbsRowBetweenF3BucketsV1197('F3', '${r._autoBucket}', '${esc(r.rowKey)}')" style="cursor:pointer; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; border-radius:5px; font-size:0.67rem; font-weight:900; padding:2px 6px;" title="${r._autoBucket === "F3A" ? "F3(A)" : "F3(B)"}-இலிருந்து நகர்த்தப்பட்டவர் — திரும்ப அனுப்ப கிளிக் செய்">↩️ ${r._autoBucket === "F3A" ? "F3(A)" : "F3(B)"}</button>`
-                : `<span style="font-size:0.68rem; font-weight:800; color:#15803d;">F3</span>`)
+        ${showMoveCol ? `<td style="border:1px solid #cbd5e1; padding:2px 4px; text-align:center; white-space:nowrap; background:${(fk === "F3A" || fk === "F3B") ? "#eff6ff" : (fk === "F3X" ? "#fff7ed" : (r._movedToF3 ? "#fefce8" : "transparent"))};">${
+          (fk === "F3A" || fk === "F3B" || fk === "F3X")
+            ? `<div style="display:inline-flex; align-items:center; gap:3px;">${fk === "F3X" ? `<span style="font-size:0.62rem; font-weight:900; padding:1px 4px; border-radius:4px; background:${r._movedToF3X ? "#ede9fe" : "#ffedd5"}; color:${r._movedToF3X ? "#5b21b6" : "#9a3412"};" title="${r._movedToF3X ? "நிர்வாகி நகர்த்தியது" : "Exemption கோரியவர்"}">${r._movedToF3X ? "👤" : "🛡️"}</span>` : ""}<button type="button" onclick="window.moveEbsRowBetweenF3BucketsV1197('${fk}', 'F3', '${esc(r.rowKey)}')" style="cursor:pointer; background:#16a34a; color:#fff; border:1px solid #15803d; border-radius:5px; font-size:0.68rem; font-weight:900; padding:2px 7px;" title="இந்த ஆசிரியரை F3 முதன்மைப் பட்டியலுக்கு நகர்த்து">➡️ F3</button></div>`
+            : `<div style="display:inline-flex; align-items:center; gap:3px;">${
+                (r._movedToF3 && r._autoBucket && r._autoBucket !== "F3")
+                  ? `<button type="button" onclick="window.moveEbsRowBetweenF3BucketsV1197('F3', '${r._autoBucket}', '${esc(r.rowKey)}')" style="cursor:pointer; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; border-radius:5px; font-size:0.66rem; font-weight:900; padding:2px 5px;" title="${r._autoBucket === "F3A" ? "F3(A)" : (r._autoBucket === "F3B" ? "F3(B)" : "F3(X)")}-இலிருந்து நகர்த்தப்பட்டவர் — திரும்ப அனுப்ப கிளிக் செய்">↩️ ${r._autoBucket === "F3A" ? "F3(A)" : (r._autoBucket === "F3B" ? "F3(B)" : "F3(X)")}</button>`
+                  : ""
+              }<button type="button" onclick="window.moveEbsRowBetweenF3BucketsV1197('F3', 'F3X', '${esc(r.rowKey)}')" style="cursor:pointer; background:#fff7ed; color:#9a3412; border:1px solid #f59e0b; border-radius:5px; font-size:0.66rem; font-weight:900; padding:2px 6px;" title="இந்த ஆசிரியரை F3(X) விலக்குப் பட்டியலுக்கு நகர்த்து">➡️ F3(X)</button></div>`
         }</td>` : ""}
         ${showErrCol ? `<td data-err-rk="${esc(r.rowKey)}" style="border:1px solid #cbd5e1; padding:2px 5px; background:${errRec ? "#fff7ed" : "#f0fdf4"}; max-width:340px; white-space:normal; line-height:1.35;">${renderErrBadgeHtmlV1195(errRec)}</td>` : ""}
         ${cells}
@@ -14361,7 +14457,7 @@ if (typeof window !== "undefined") {
       if (typeof showToast === "function") showToast("⚠️ Excel நூலகம் (XLSX) இன்னும் ஏற்றப்படவில்லை.", "#d97706");
       return;
     }
-    const formKeys = ["F1", "F2", "F3", "F3A", "F3B", "F4"];
+    const formKeys = ["F1", "F2", "F3", "F3A", "F3B", "F3X", "F4"];
     const flts = window._ebsRawColFiltersV1179 || {};
     const sharedFilterCols = ["uNo", "schoolName", "block", "mgmt1"].filter(k => isHeaderFilterActiveV1183(flts[k]));
     const wb = XLSX.utils.book_new();
@@ -14506,7 +14602,7 @@ if (typeof window !== "undefined") {
 
     // v11.86: Collect all affected schools up front and pull latest cloud copies so admin RAM never wipes recent school edits
     const pendingSchoolUNos = new Set();
-    ["F1", "F2", "F3", "F3A", "F3B", "F4"].forEach(fk => {
+    ["F1", "F2", "F3", "F3A", "F3B", "F3X", "F4"].forEach(fk => {
       Object.values(dAll[fk] || {}).forEach(ent => { if (ent && ent.uNo) pendingSchoolUNos.add(String(ent.uNo).trim()); });
     });
     if (typeof buildFirebaseEndpoint === "function" && pendingSchoolUNos.size > 0 && pendingSchoolUNos.size <= 40) {
@@ -14587,7 +14683,7 @@ if (typeof window !== "undefined") {
       "exemptionGround", "exemptionOtherSpec", "ebsF3BucketOverride"
     ];
 
-    ["F3", "F3A", "F3B", "F4"].forEach(fk => {
+    ["F3", "F3A", "F3B", "F3X", "F4"].forEach(fk => {
       const formRows = (window._ebsRawRowsByFormV1178 && window._ebsRawRowsByFormV1178[fk]) || [];
       Object.values(dAll[fk] || {}).forEach(ent => {
         const { uNo, staffId, changes } = ent;
@@ -14599,7 +14695,7 @@ if (typeof window !== "undefined") {
         const existingProf = extra.ebs2026.staffProfiles[staffId] || {};
         const rowOrig = formRows.find(r => r.uNo === uNo && r.staffId === staffId) || {};
         const ch = Object.assign({}, existingProf.classesHandling || {});
-        const isTeachingFk = (fk === "F3" || fk === "F3A" || fk === "F3B");
+        const isTeachingFk = (fk === "F3" || fk === "F3A" || fk === "F3B" || fk === "F3X");
         if (isTeachingFk) {
           ["6", "7", "8", "9", "10", "11", "12"].forEach(cls => {
             const sk = "sub" + cls, mk = "med" + cls;
@@ -14657,7 +14753,7 @@ if (typeof window !== "undefined") {
     // v11.86: Fresh-merge CEOSVG_STAFF_OVERRIDES with cloud so other schools' recent teacher edits are NEVER overwritten
     let mergedStaffOverridesV1186 = staffOverrides;
     const editedStaffIdsV1186 = new Set();
-    ["F3", "F3A", "F3B", "F4"].forEach(fk => {
+    ["F3", "F3A", "F3B", "F3X", "F4"].forEach(fk => {
       Object.values(dAll[fk] || {}).forEach(ent => { if (ent && ent.staffId) editedStaffIdsV1186.add(String(ent.staffId)); });
     });
     if (editedStaffIdsV1186.size > 0 && typeof buildFirebaseEndpoint === "function") {
@@ -14708,7 +14804,7 @@ if (typeof window !== "undefined") {
     if (activeFk === "M10" || activeFk === "M12") {
       window._ebsRawRowsByFormV1178[activeFk] = buildMarksRawRowsV1179(activeFk === "M12" ? "12" : "10", window._ebsRawMarksTermV1179);
     }
-    window._ebsRawDirtyByFormV1178 = { F1: {}, F2: {}, F3: {}, F3A: {}, F3B: {}, F4: {} };
+    window._ebsRawDirtyByFormV1178 = { F1: {}, F2: {}, F3: {}, F3A: {}, F3B: {}, F3X: {}, F4: {} };
     if (btn) btn.disabled = false;
     updateEbsF3TabCountBadgesV1197();
     if (window._ebsRawActiveFormV1178 === "ERR") window.renderEbsDedicatedErrTabV1196();
