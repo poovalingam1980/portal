@@ -1957,31 +1957,87 @@ try {
   }
 } catch (_kpiErr) {}
 }
+function isCircularExpiredV1214(c) {
+  if (!c || !c.expiresAt) return false;
+  const ts = Date.parse(c.expiresAt);
+  if (isNaN(ts)) return false;
+  return ts <= Date.now();
+}
+if (typeof window !== "undefined") window.isCircularExpiredV1214 = isCircularExpiredV1214;
+
 function getActiveAdminLedCircularsV1213() {
-  const list = Array.isArray(districtCirculars) ? districtCirculars.filter(c => c && (c.headline || c.title || c.desc)) : [];
+  const list = Array.isArray(districtCirculars)
+    ? districtCirculars.filter(c => c && (c.headline || c.title) && !isCircularExpiredV1214(c))
+    : [];
   if (typeof activeSchoolSession !== "undefined" && activeSchoolSession && activeSchoolSession.uNo && typeof doesCircularMatchSchool === "function") {
     return list.filter(c => doesCircularMatchSchool(c, activeSchoolSession));
   }
   return list;
 }
+
+function openLedCircularDetailModalV1214(cirId) {
+  const list = getActiveAdminLedCircularsV1213();
+  const c = (cirId ? list.find(x => String(x.id) === String(cirId)) : null) || list[0];
+  if (!c) {
+    if (typeof activeSchoolSession !== "undefined" && activeSchoolSession && typeof switchSchoolTab === "function") {
+      switchSchoolTab("needs");
+    }
+    return;
+  }
+  const modal = document.getElementById("ledCircularDetailModalV1214");
+  const titleEl = document.getElementById("ledCirModalHeadlineV1214");
+  const metaEl = document.getElementById("ledCirModalMetaV1214");
+  const descEl = document.getElementById("ledCirModalDescV1214");
+  const extraEl = document.getElementById("ledCirModalExtraV1214");
+  const footEl = document.getElementById("ledCirModalFooterV1214");
+  if (!modal || !titleEl || !descEl) return;
+
+  titleEl.textContent = c.headline || c.title || "சுற்றறிக்கை";
+  const expText = c.expiresAt ? ` | ⏳ முடிவு: ${new Date(c.expiresAt).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}` : "";
+  if (metaEl) {
+    metaEl.innerHTML = `<span style="background:#dbeafe; color:#1e40af; font-weight:900; padding:2px 9px; border-radius:999px; font-size:0.74rem;">${escapeHtmlAttr(c.category || "CEO CIRCULAR")}</span> <span style="color:#475569; font-size:0.76rem; font-weight:700;">🕒 ${escapeHtmlAttr(c.createdAt || c.date || "")}${escapeHtmlAttr(expText)}</span>`;
+  }
+  descEl.textContent = (c.desc && String(c.desc).trim()) ? c.desc : "கூடுதல் விவரங்கள் இல்லை.";
+  if (extraEl) {
+    let extraHtml = "";
+    if (typeof renderAttachmentsBadgesHtml === "function") extraHtml += renderAttachmentsBadgesHtml(c);
+    if (c.link) {
+      extraHtml += `<div style="margin-top:10px;"><a href="${escapeHtmlAttr(c.link)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="text-decoration:none; font-weight:800;">🔗 இணைப்பு முகவரியைத் திற ❯</a></div>`;
+    }
+    extraEl.innerHTML = extraHtml;
+  }
+  if (footEl) {
+    const isSchool = typeof activeSchoolSession !== "undefined" && activeSchoolSession && activeSchoolSession.uNo;
+    const isRead = isSchool && typeof isCircularReadBySchool === "function" && isCircularReadBySchool(c, activeSchoolSession.uNo);
+    footEl.innerHTML = (isSchool ? `
+      ${!isRead ? `<button type="button" class="btn btn-primary btn-sm" onclick="markSchoolCircularAsRead('${escapeHtmlAttr(c.id)}', true); document.getElementById('ledCircularDetailModalV1214').style.display='none';">✅ படிக்கப்பட்டது எனக் குறி</button>` : `<span style="color:#16a34a; font-weight:800; font-size:0.8rem;">✅ படிக்கப்பட்டது</span>`}
+      <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('ledCircularDetailModalV1214').style.display='none'; switchSchoolTab('needs');">📢 அனைத்துச் சுற்றறிக்கைகள்</button>
+    ` : "") + `<button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ledCircularDetailModalV1214').style.display='none';">மூடுக (Close)</button>`;
+  }
+  modal.style.display = "flex";
+}
+if (typeof window !== "undefined") window.openLedCircularDetailModalV1214 = openLedCircularDetailModalV1214;
+
 function syncLedCircularTickerV1213() {
   const el = document.getElementById("flashTickerText");
   const nextBtn = document.getElementById("ledTickerNextBtnV1213");
+  const bar = document.getElementById("ledAnnouncementBarV1213");
   if (!el) return;
   const list = getActiveAdminLedCircularsV1213();
   if (list.length === 0) {
-    el.innerHTML = `<span class="led-marquee-track led-idle">✦ முதன்மைக் கல்வி அலுவலகம், சிவகங்கை — நிர்வாகி முகப்பிலிருந்து புதிய அறிவிப்புகள் ஏதுமில்லை ✦</span>`;
+    el.innerHTML = `<span class="led-marquee-track led-idle">✦ முதன்மைக் கல்வி அலுவலகம், சிவகங்கை — புதிய அறிவிப்புகள் ஏதுமில்லை ✦</span>`;
     if (nextBtn) nextBtn.style.display = "none";
     return;
   }
-  const combined = list.map((c, idx) => {
-    const cat = escapeHtmlAttr(c.category || "அறிவிப்பு");
-    const hd = escapeHtmlAttr(c.headline || c.title || "");
-    const ds = escapeHtmlAttr(c.desc || "").replace(/\s+/g, " ").trim();
-    return `<span class="led-item"><span class="led-tag">[${cat}]</span> <strong>${hd}</strong>${ds ? " — " + ds : ""}</span>`;
-  }).join(`<span class="led-sep"> ◆ </span>`);
-  el.innerHTML = `<div class="led-marquee-track" title="அறிவிப்புகளைப் பார்க்க கிளிக் செய்க">${combined}</div>`;
+  const combined = list.map((c) => {
+    const hd = escapeHtmlAttr((c.headline || c.title || "").replace(/\s+/g, " ").trim());
+    const cid = escapeHtmlAttr(c.id || "");
+    return `<span class="led-item" onclick="event.stopPropagation(); window.openLedCircularDetailModalV1214('${cid}')" title="விரிவான தகவலைப் பார்க்க கிளிக் செய்க">📢 ${hd}</span>`;
+  }).join(`<span class="led-sep">  ★  </span>`);
+  const durSec = Math.max(18, Math.min(48, Math.round(combined.length / 8)));
+  el.innerHTML = `<div class="led-marquee-track" style="animation-duration:${durSec}s;">${combined}</div>`;
   if (nextBtn) nextBtn.style.display = list.length > 1 ? "inline-flex" : "none";
+  if (bar) bar.dataset.activeCount = String(list.length);
 }
 if (typeof window !== "undefined") window.syncLedCircularTickerV1213 = syncLedCircularTickerV1213;
 
@@ -1991,15 +2047,102 @@ function cycleFlashNews() {
   flashIndex = (flashIndex + 1) % list.length;
   const c = list[flashIndex];
   const el = document.getElementById("flashTickerText");
-  if (el) {
-    const cat = escapeHtmlAttr(c.category || "அறிவிப்பு");
-    const hd = escapeHtmlAttr(c.headline || c.title || "");
-    const ds = escapeHtmlAttr(c.desc || "").replace(/\s+/g, " ").trim();
-    el.innerHTML = `<div class="led-marquee-track"><span class="led-item"><span class="led-tag">[${cat}]</span> <strong>${hd}</strong>${ds ? " — " + ds : ""}</span></div>`;
+  if (el && c) {
+    const hd = escapeHtmlAttr((c.headline || c.title || "").replace(/\s+/g, " ").trim());
+    const cid = escapeHtmlAttr(c.id || "");
+    el.innerHTML = `<div class="led-marquee-track" style="animation-duration:22s;"><span class="led-item" onclick="event.stopPropagation(); window.openLedCircularDetailModalV1214('${cid}')" title="விரிவான தகவலைப் பார்க்க கிளிக் செய்க">📢 ${hd}</span></div>`;
   }
 }
+
+// Fast-Boot Instant Circular Prefetcher (v12.14): fetches ONLY CEOSVG_CIRCULARS from Edge Worker immediately
+let _fastCirBootFetchedV1214 = false;
+async function fastPrefetchCircularsOnBootV1214() {
+  if (_fastCirBootFetchedV1214) return;
+  _fastCirBootFetchedV1214 = true;
+  try { syncLedCircularTickerV1213(); } catch (_e) {}
+  try {
+    const _wBase = (typeof getWorkerBaseV85 === "function") ? getWorkerBaseV85() : "https://ceosvg-fb-cache.poovalingam1980.workers.dev";
+    const resp = await fetch(`${_wBase}/ceosvg_live/stores/CEOSVG_CIRCULARS.json`, { cache: "no-store" });
+    if (resp && resp.ok) {
+      const data = await resp.json();
+      if (Array.isArray(data)) {
+        districtCirculars = data;
+        safeSetStorage("CEOSVG_CIRCULARS", districtCirculars, true);
+        syncLedCircularTickerV1213();
+        if (typeof activeSchoolSession !== "undefined" && activeSchoolSession && activeSchoolSession.uNo && typeof renderSchoolCircularsAndNotifications === "function") {
+          renderSchoolCircularsAndNotifications(activeSchoolSession);
+        }
+      }
+    }
+  } catch (_e) {}
+}
+if (typeof window !== "undefined") {
+  window.fastPrefetchCircularsOnBootV1214 = fastPrefetchCircularsOnBootV1214;
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => { fastPrefetchCircularsOnBootV1214(); });
+  } else {
+    setTimeout(() => { fastPrefetchCircularsOnBootV1214(); }, 0);
+  }
+}
+
+// Exam-wise Result Analysis Backup for Schools (v12.14)
+function downloadSchoolExamRaBackupJsonV1214() {
+  if (typeof activeSchoolSession === "undefined" || !activeSchoolSession || !activeSchoolSession.uNo) {
+    if (typeof showToast === "function") showToast("⚠️ முதலில் பள்ளி உள்நுழைவு செய்யவும்.", "#dc2626");
+    return;
+  }
+  const uNo = String(activeSchoolSession.uNo).trim();
+  const stdSel = document.getElementById("raTopStdSelectV1012");
+  const examSel = document.getElementById("schMidTermExamSelect");
+  const std = stdSel ? String(stdSel.value || "10").trim() : "10";
+  const examKey = examSel ? String(examSel.value || "2026_QUARTERLY").trim() : "2026_QUARTERLY";
+  const examLabel = (examSel && examSel.options && examSel.selectedIndex >= 0) ? examSel.options[examSel.selectedIndex].text : examKey;
+  const termKey = (typeof getRaTermBucketKey === "function")
+    ? getRaTermBucketKey(std, examKey)
+    : `${std}_${examKey}`;
+
+  const raStore = (typeof examResultAnalysisStore !== "undefined" && examResultAnalysisStore && examResultAnalysisStore[uNo])
+    ? examResultAnalysisStore[uNo]
+    : (typeof safeGetStorage === "function" ? (safeGetStorage("CEOSVG_EXAM_RESULT_ANALYSIS_2026_V1", {})[uNo] || {}) : {});
+  const termData = (raStore && raStore.terms && raStore.terms[termKey]) ? raStore.terms[termKey] : null;
+  if (!termData || !Array.isArray(termData.students) || termData.students.length === 0) {
+    if (typeof showToast === "function") showToast(`⚠️ ${std}ஆம் வகுப்பு (${examLabel}) மதிப்பெண் பதிவுகள் எதுவும் இல்லை.`, "#d97706");
+    return;
+  }
+  const payload = {
+    backupType: "CEOSVG_SCHOOL_EXAM_RA_BACKUP_V1214",
+    exportedAt: new Date().toISOString(),
+    school: {
+      uNo: uNo,
+      udiseNo: activeSchoolSession.udiseNo || "",
+      nameEn: activeSchoolSession.nameEn || "",
+      nameTa: activeSchoolSession.nameTa || ""
+    },
+    standard: std,
+    examKey: examKey,
+    examLabel: examLabel,
+    termKey: termKey,
+    studentsCount: termData.students.length,
+    termData: termData
+  };
+  const dateTag = new Date().toISOString().slice(0, 10);
+  const safeExam = examKey.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const fileName = `CEOSVG_ExamBackup_${uNo}_${std}th_${safeExam}_${dateTag}.json`;
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (_e) {} }, 400);
+  if (typeof showToast === "function") showToast(`💾 ${std}ஆம் வகுப்பு (${examLabel}) Backup பதிவிறக்கம் செய்யப்பட்டது!`, "#16a34a");
+}
+if (typeof window !== "undefined") window.downloadSchoolExamRaBackupJsonV1214 = downloadSchoolExamRaBackupJsonV1214;
+
 function switchMainView(viewName) {
   setTimeout(() => { if (typeof sendLiveUserHeartbeat === "function") sendLiveUserHeartbeat(); }, 50);
+  if (viewName !== "auth" && typeof syncLedCircularTickerV1213 === "function") try { syncLedCircularTickerV1213(); } catch (_ledSwErr) {}
 ["viewAuth", "viewSchool", "viewAdmin"].forEach(id => {
 const el = document.getElementById(id);
 if (el) el.classList.remove("active");
@@ -9196,6 +9339,7 @@ if (event) event.preventDefault();
 const sfx = suffix || "Pane";
 const catEl = document.getElementById("cirCategory" + sfx);
 const headEl = document.getElementById("cirHeadline" + sfx);
+const expEl = document.getElementById("cirExpiry" + sfx);
 const descEl = document.getElementById("cirDesc" + sfx);
 const linkEl = document.getElementById("cirLink" + sfx);
 const emailChkEl = document.getElementById("cirSendEmailCheckbox" + sfx);
@@ -9224,6 +9368,7 @@ link: (linkEl ? linkEl.value.trim() : ""),
 attachments: [..._uploadedCircularAttachments],
 emailSent: sendEmail,
 readBySchools: {},
+expiresAt: (expEl && expEl.value ? expEl.value.trim() : ""),
 createdAt: new Date().toLocaleString("en-IN")
 };
 districtCirculars.unshift(cir);
@@ -9308,8 +9453,10 @@ if (submitBtn) {
 submitBtn.disabled = false;
 submitBtn.textContent = "📢 பள்ளிகளுக்குச் சுற்றறிக்கை & அறிவிப்பு அனுப்பு (Publish Circular)";
 }
+if (expEl) expEl.value = "";
+if (emailChkEl) { emailChkEl.checked = false; const _eBox = document.getElementById("cirBulkEmailControlsPane"); if (_eBox) _eBox.style.display = "none"; }
 renderAdminCircularsList();
-cycleFlashNews();
+syncLedCircularTickerV1213();
 if (activeSchoolSession) renderSchoolDashboard();
 showToast(`📢 புதிய சுற்றறிக்கை (${summaryText})${emailNoticeText} வெற்றிகரமாக அனுப்பப்பட்டது!`, "#16a34a");
 }
@@ -9408,7 +9555,7 @@ return `
 function renderSchoolCircularsAndNotifications(s) {
 if (!s || !s.uNo) return;
 const uNo = String(s.uNo).trim();
-const applicableCirculars = (Array.isArray(districtCirculars) ? districtCirculars : []).filter(c => doesCircularMatchSchool(c, s));
+const applicableCirculars = (Array.isArray(districtCirculars) ? districtCirculars : []).filter(c => doesCircularMatchSchool(c, s) && !(typeof isCircularExpiredV1214 === "function" && isCircularExpiredV1214(c)));
 const unreadCirculars = applicableCirculars.filter(c => !isCircularReadBySchool(c, uNo));
 const readCirculars = applicableCirculars.filter(c => isCircularReadBySchool(c, uNo));
 const menuBadge = document.getElementById("schMenuUnreadCirBadge");
@@ -9567,7 +9714,7 @@ return `
                 <div style="color:#1e293b; white-space:pre-line;">${escapeHtmlAttr(c.desc || "")}</div>
                 ${renderAttachmentsBadgesHtml(c)}
                 ${c.link ? `<div style="margin-top:4px;"><a href="${escapeHtmlAttr(c.link)}" target="_blank" rel="noopener noreferrer" style="font-size:0.76rem; font-weight:800; color:#2563eb;">🔗 இணைப்பு முகவரியைத் திற ❯</a></div>` : ""}
-                <div style="font-size:0.70rem; color:#64748b; margin-top:4px;">🕒 ${escapeHtmlAttr(c.createdAt || c.date || "")}</div>
+                <div style="font-size:0.70rem; color:#64748b; margin-top:4px;">🕒 ${escapeHtmlAttr(c.createdAt || c.date || "")}${c.expiresAt ? (isCircularExpiredV1214(c) ? ` &nbsp;|&nbsp; <span style="color:#dc2626; font-weight:800;">⌛ காலாவதியானது (${escapeHtmlAttr(new Date(c.expiresAt).toLocaleString("en-IN"))})</span>` : ` &nbsp;|&nbsp; <span style="color:#0369a1; font-weight:800;">⏳ மறையும் நேரம்: ${escapeHtmlAttr(new Date(c.expiresAt).toLocaleString("en-IN"))}</span>`) : ""}</div>
               </div>
               <button type="button" class="btn btn-danger btn-sm" onclick="deleteCircularItem('${escapeHtmlAttr(c.id)}')" title="இச்சுற்றறிக்கையை நீக்கு">✕</button>
             </div>
@@ -10778,6 +10925,7 @@ Object.keys(val).forEach(uKey => {
 deletedStaffArchiveStore = val;
 } else if (key === "CEOSVG_CIRCULARS" && Array.isArray(val)) {
 districtCirculars = val;
+if (typeof syncLedCircularTickerV1213 === "function") try { syncLedCircularTickerV1213(); } catch (_e) {}
 } else if (key === "CEOSVG_DIGNITARIES_DATA_V3" && Array.isArray(val)) {
 const localList = Array.isArray(dignitariesMemoryStore) && dignitariesMemoryStore.length > 0
   ? dignitariesMemoryStore
@@ -11295,6 +11443,7 @@ changed = true;
 if (Array.isArray(data.circulars) && data.circulars.length > 0) {
 districtCirculars = data.circulars;
 safeSetStorage("CEOSVG_CIRCULARS", districtCirculars, true);
+if (typeof syncLedCircularTickerV1213 === "function") try { syncLedCircularTickerV1213(); } catch (_e) {}
 changed = true;
 }
 if (Array.isArray(data.hssGroups) && data.hssGroups.length > 0) {

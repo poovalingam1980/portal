@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="ta">
 <head>
-<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v12.13)</title>
+<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v12.14)</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <script>
 // === CEOSVG v11.49: Auto-Detect Newer Live index.html & Bypass Stale Browser Cache ===
 (function(){
-  var CUR_VER = "v12.13";
+  var CUR_VER = "v12.14";
   document.addEventListener("DOMContentLoaded", function() {
     var b = document.getElementById("portalVersionLoginBadge");
     if (b) b.textContent = "பதிப்பு " + CUR_VER;
@@ -1083,47 +1083,32 @@ document.addEventListener("click", function(ev) {
     color: #ffffff !important;
   }
 
-  /* === CEOSVG v12.13: LED MATRIX ANNOUNCEMENT DISPLAY & MODERN TRENDING SCHOOL PORTAL === */
+  /* === CEOSVG v12.14: SHARP LED ANNOUNCEMENT DISPLAY (HIDDEN ON LOGIN) === */
+  body.auth-mode #ledAnnouncementBarV1213 {
+    display: none !important;
+  }
   .led-display-bar-v1213 {
     display: flex;
     align-items: center;
     gap: 10px;
-    background:
-      radial-gradient(rgba(56, 189, 248, 0.14) 1px, transparent 1px),
-      linear-gradient(180deg, #040b18 0%, #09152b 52%, #040b18 100%);
-    background-size: 6px 6px, 100% 100%;
-    border-top: 2px solid #1e3a8a;
-    border-bottom: 2px solid #1e3a8a;
-    box-shadow: inset 0 0 18px rgba(14, 165, 233, 0.18), 0 4px 14px rgba(15, 23, 42, 0.22);
-    padding: 7px 14px;
-    color: #fde047;
+    background: #061224;
+    border-top: 2px solid #1d4ed8;
+    border-bottom: 2px solid #1d4ed8;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.22);
+    padding: 8px 14px;
+    color: #fef08a;
     position: relative;
     overflow: hidden;
   }
-  .led-badge-v1213 {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: rgba(15, 23, 42, 0.92);
-    border: 1px solid #38bdf8;
-    color: #e0f2fe;
-    font-size: 0.72rem;
-    font-weight: 900;
-    letter-spacing: 0.4px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    white-space: nowrap;
-    box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
-    flex-shrink: 0;
-  }
   .led-pulse-dot-v1213 {
-    width: 8px;
-    height: 8px;
+    width: 9px;
+    height: 9px;
     border-radius: 50%;
     background: #ef4444;
-    box-shadow: 0 0 8px #ef4444, 0 0 14px #f87171;
-    animation: ledPulseV1213 1.4s ease-in-out infinite;
+    box-shadow: 0 0 8px #ef4444;
+    animation: ledPulseV1213 1.5s ease-in-out infinite;
     display: inline-block;
+    flex-shrink: 0;
   }
   @keyframes ledPulseV1213 {
     0%, 100% { opacity: 1; transform: scale(1); }
@@ -1135,54 +1120,87 @@ document.addEventListener("click", function(ev) {
     overflow: hidden;
     white-space: nowrap;
     position: relative;
-    padding: 3px 6px;
+    padding: 3px 8px;
     border-radius: 6px;
-    background: rgba(2, 6, 23, 0.55);
-    border: 1px solid rgba(56, 189, 248, 0.22);
+    background: #0b1c36;
+    border: 1px solid rgba(96, 165, 250, 0.30);
     cursor: pointer;
   }
   .led-marquee-track {
     display: inline-block;
-    padding-left: 100%;
-    font-size: 0.86rem;
+    padding-left: 14px;
+    font-size: 0.98rem;
     font-weight: 800;
-    letter-spacing: 0.35px;
-    color: #fde047;
-    text-shadow: 0 0 8px rgba(253, 224, 71, 0.55), 0 0 2px rgba(250, 204, 21, 0.85);
-    animation: ledScrollV1213 28s linear infinite;
+    line-height: 1.45;
+    letter-spacing: 0.2px;
+    color: #fef08a;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+    -webkit-font-smoothing: antialiased;
+    animation: ledScrollV1214 24s linear infinite;
+  }
+  .led-marquee-track .led-item {
+    cursor: pointer;
+    color: #fef9c3;
+    transition: color 0.15s ease;
+  }
+  .led-marquee-track .led-item:hover {
+    color: #ffffff;
+    text-decoration: underline;
+  }
+  .led-marquee-track .led-sep {
+    color: #38bdf8;
+    font-weight: 900;
+    padding: 0 10px;
   }
   .led-marquee-track.led-idle {
-    padding-left: 10px;
-    color: #93c5fd;
-    text-shadow: 0 0 6px rgba(147, 197, 253, 0.45);
+    padding-left: 8px;
+    color: #bfdbfe;
+    font-size: 0.92rem;
     animation: none;
   }
   .led-screen-viewport-v1213:hover .led-marquee-track {
     animation-play-state: paused;
   }
-  @keyframes ledScrollV1213 {
-    0% { transform: translateX(0); }
+  @keyframes ledScrollV1214 {
+    0%, 8% { transform: translateX(0); }
     100% { transform: translateX(-100%); }
   }
   .led-next-btn-v1213 {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    background: rgba(29, 78, 216, 0.85) !important;
+    background: #1d4ed8 !important;
     color: #ffffff !important;
     border: 1px solid #60a5fa !important;
     border-radius: 999px !important;
-    font-size: 0.72rem !important;
+    font-size: 0.74rem !important;
     font-weight: 800 !important;
-    padding: 4px 11px !important;
+    padding: 4px 12px !important;
     cursor: pointer;
     white-space: nowrap;
     flex-shrink: 0;
-    transition: all 0.18s ease;
   }
   .led-next-btn-v1213:hover {
     background: #2563eb !important;
-    box-shadow: 0 0 10px rgba(96, 165, 250, 0.55);
+  }
+  .sch-higher-ed-standout-btn-v1214 {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: linear-gradient(135deg, #059669 0%, #0d9488 100%) !important;
+    color: #ffffff !important;
+    border: 1.5px solid #6ee7b7 !important;
+    border-radius: 9px !important;
+    padding: 5px 13px !important;
+    font-size: 0.77rem !important;
+    font-weight: 900 !important;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(5, 150, 105, 0.35) !important;
+    transition: all 0.18s ease;
+  }
+  .sch-higher-ed-standout-btn-v1214:hover {
+    background: linear-gradient(135deg, #047857 0%, #0f766e 100%) !important;
+    transform: translateY(-1px);
   }
 
   /* Modern Trending School Portal Navigation & Cards (Blue & White) */
@@ -1344,11 +1362,11 @@ document.addEventListener("click", function(ev) {
 </div>
 </div>
 </header>
-<!-- LIVE LED MATRIX ANNOUNCEMENT BAR (v12.13 - ADMIN CIRCULARS ONLY) -->
+<!-- LIVE LED ANNOUNCEMENT BAR (v12.14 - HIDDEN ON LOGIN, HEADLINE ONLY, CLICK FOR DETAILS) -->
 <div id="ledAnnouncementBarV1213" class="led-display-bar-v1213" role="region" aria-label="முக்கிய அறிவிப்புகள்">
-  <span class="led-badge-v1213"><span class="led-pulse-dot-v1213"></span> LED அறிவிப்பு</span>
-  <div class="led-screen-viewport-v1213" id="flashTickerText" onclick="if(typeof activeSchoolSession!=='undefined'&&activeSchoolSession&&typeof switchSchoolTab==='function'){switchSchoolTab('needs');}else{cycleFlashNews();}">
-    <span class="led-marquee-track led-idle">✦ முதன்மைக் கல்வி அலுவலகம், சிவகங்கை — நிர்வாகி முகப்பிலிருந்து புதிய அறிவிப்புகள் ஏதுமில்லை ✦</span>
+  <span class="led-pulse-dot-v1213" aria-hidden="true"></span>
+  <div class="led-screen-viewport-v1213" id="flashTickerText" onclick="window.openLedCircularDetailModalV1214()">
+    <span class="led-marquee-track led-idle">✦ முதன்மைக் கல்வி அலுவலகம், சிவகங்கை — புதிய அறிவிப்புகள் ஏதுமில்லை ✦</span>
   </div>
   <button type="button" id="ledTickerNextBtnV1213" class="led-next-btn-v1213" style="display:none;" onclick="cycleFlashNews()">அடுத்தது ❯</button>
 </div>
@@ -1775,14 +1793,9 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
       <span class="topmenu-label"><span class="topmenu-num">6.</span> <span class="topmenu-title">EBS-27 படிவங்கள்</span></span>
       <span class="topmenu-en">Forms I–IV</span>
     </button>
-    <button type="button" class="school-topmenu-item" id="schCgSsoTopBtn" onclick="window.openHigherEducationGuidanceSsoV1165()" title="உயர்கல்வி வழிகாட்டுதல் தளத்திற்கு (cg.ceosvg.in) கடவுச்சொல் இன்றி நேரடியாக உள்நுழைய">
-      <span class="topmenu-icon">🎓</span>
-      <span class="topmenu-label"><span class="topmenu-num">7.</span> <span class="topmenu-title">உயர்கல்வி SSO</span></span>
-      <span class="topmenu-en">cg.ceosvg.in</span>
-    </button>
     <button type="button" class="school-topmenu-item" id="schTabBtnSecurity" onclick="switchSchoolTab('security')">
       <span class="topmenu-icon">🔑</span>
-      <span class="topmenu-label"><span class="topmenu-num">8.</span> <span class="topmenu-title">கடவுச்சொல் மாற்றம்</span></span>
+      <span class="topmenu-label"><span class="topmenu-num">7.</span> <span class="topmenu-title">கடவுச்சொல் மாற்றம்</span></span>
       <span class="topmenu-en">Password</span>
     </button>
   </div>
@@ -1813,9 +1826,8 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
     <span style="font-size:0.79rem; color:#fde68a; font-weight:700;" id="schBannerMeta">ஒன்றியம்: 01 S.Pudur | தொகுதி: 185 Tiruppattur</span>
   </div>
   <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+    <button type="button" id="schCgSsoTopBtn" class="sch-higher-ed-standout-btn-v1214" onclick="window.openHigherEducationGuidanceSsoV1165()" title="உயர்கல்வி வழிகாட்டுதல் தளத்திற்கு (cg.ceosvg.in) நேரடியாக உள்நுழைய">🎓 உயர்கல்வி வழிகாட்டுதல்</button>
     <button type="button" class="sch-glass-util-btn-v1213 primary-pill" onclick="openQuickSchoolHmEditModal()" title="தலைமையாசிரியர் மற்றும் முகவரி திருத்தம்">✏️ HM &amp; முகவரி</button>
-    <button type="button" id="schOneClickBackupBtnV1209" class="sch-glass-util-btn-v1213" onclick="if(typeof window.downloadSchoolFullBackupJsonV1209==='function') window.downloadSchoolFullBackupJsonV1209();" title="பள்ளியின் முழுத் தரவையும் ஒரே கிளிக்கில் Backup எடுக்க">💾 Backup</button>
-    <button type="button" id="schBackupRestoreBtnV1209" class="sch-glass-util-btn-v1209 sch-glass-util-btn-v1213" onclick="if(typeof window.openSchoolBackupRestoreModalV1209==='function') window.openSchoolBackupRestoreModalV1209();" title="முன்பு எடுத்த Backup கோப்பிலிருந்து மீட்டெடுக்க">📂 மீட்டெடு</button>
     <button type="button" class="sch-glass-util-btn-v1213" onclick="printSchoolProfileReport()" title="பள்ளி சுயவிவர அறிக்கையை அச்சிடுக">🖨️ அச்சிடுக</button>
     <button type="button" class="sch-glass-util-btn-v1213" onclick="window.portalHardRefreshAppV1097()" title="புதிய பதிப்பு &amp; தரவைப் புதுப்பி">🔄 Refresh</button>
   </div>
@@ -2886,6 +2898,9 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
         </button>
         <button type="button" id="schDirectMarkRegPdfBtnV1209" onclick="if(typeof window.downloadSchoolMarkRegisterPdfPortrait==='function') window.downloadSchoolMarkRegisterPdfPortrait(this);" style="cursor:pointer; padding:5px 11px; border-radius:7px; font-size:0.78rem; font-weight:900; border:1.5px solid #60a5fa; background:#1d4ed8; color:#ffffff; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; transition:all 0.15s;" title="வகுப்பு மதிப்பெண் பதிவேட்டை நேரடியாக A4 PDF-ஆகப் பதிவிறக்க">
           <span>📄</span><span>Mark Register PDF</span>
+        </button>
+        <button type="button" id="raExamWiseBackupBtnV1214" onclick="if(typeof window.downloadSchoolExamRaBackupJsonV1214==='function') window.downloadSchoolExamRaBackupJsonV1214();" style="cursor:pointer; padding:5px 11px; border-radius:7px; font-size:0.78rem; font-weight:900; border:1.5px solid #93c5fd; background:#ffffff; color:#1e3a8a; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; transition:all 0.15s;" title="தற்போது தேர்ந்தெடுக்கப்பட்ட தேர்வு மதிப்பெண் பதிவுகளை மட்டும் Backup எடுக்க">
+          <span>💾</span><span>தேர்வு Backup</span>
         </button>
       </div>
       <!-- Hidden compatibility nodes -->
@@ -4413,6 +4428,11 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 <input type="text" id="cirHeadlinePane" class="form-control" placeholder="எ.கா: நாள்: 24.10.2026 / உடனடி நடவடிக்கை" required>
 </div>
 <div class="form-group">
+<label for="cirExpiryPane" class="form-label">⏳ அறிவிப்பு தானாக மறைய வேண்டிய நாள் &amp; நேரம் (Auto-Expiry — விருப்பத்திற்குரியது)</label>
+<input type="datetime-local" id="cirExpiryPane" class="form-control" title="குறிப்பிட்ட நாள் மற்றும் நேரத்திற்குப் பிறகு இந்த அறிவிப்பு பள்ளிகளின் அறிவிப்புப் பட்டையிலிருந்து தானாக மறையும்">
+<div style="font-size:0.72rem; color:#475569; margin-top:3px;">குறிப்பிட்ட நாள்/நேரத்திற்குப் பிறகு பழைய அறிவிப்பு தானாகவே மறைந்துவிடும்.</div>
+</div>
+<div class="form-group">
 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
 <label for="cirTargetPane" class="form-label" style="margin:0;">யாருக்கு அனுப்ப வேண்டும்? (Target Schools – Multiple Selection) <span class="required">*</span></label>
 <span id="cirTargetMatchedCountBadge" style="background:#1e3a8a; color:#fff; font-size:0.74rem; font-weight:900; padding:2px 10px; border-radius:999px;">🎯 தேர்ந்தெடுக்கப்பட்டவை: அனைத்துப் பள்ளிகள் (282)</span>
@@ -4581,10 +4601,10 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 <!-- Bulk Email Dispatch Option (Batched Apps Script + Live Progress) -->
 <div style="background:#eff6ff; border:1.5px solid #93c5fd; border-radius:10px; padding:11px 13px; margin-bottom:12px;">
 <label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer; font-size:0.82rem; font-weight:800; color:#1e3a8a; line-height:1.45; margin:0;">
-<input type="checkbox" id="cirSendEmailCheckboxPane" checked onchange="const box=document.getElementById('cirBulkEmailControlsPane'); if(box) box.style.display=this.checked?'block':'none';" style="width:17px; height:17px; margin-top:2px; accent-color:#2563eb; cursor:pointer; flex-shrink:0;">
+<input type="checkbox" id="cirSendEmailCheckboxPane" onchange="const box=document.getElementById('cirBulkEmailControlsPane'); if(box) box.style.display=this.checked?'block':'none';" style="width:17px; height:17px; margin-top:2px; accent-color:#2563eb; cursor:pointer; flex-shrink:0;">
 <span>📧 பள்ளி இணைய முகப்புடன் (Dashboard Notification) சேர்த்து, சம்பந்தப்பட்ட பள்ளிகளின் பதிவு செய்யப்பட்ட மின்னஞ்சலுக்கும் (<strong>Bulk Email</strong>) இந்த அறிவிப்பை அனுப்புக</span>
 </label>
-<div id="cirBulkEmailControlsPane" style="margin-top:9px; padding-top:8px; border-top:1px dashed #93c5fd;">
+<div id="cirBulkEmailControlsPane" style="display:none; margin-top:9px; padding-top:8px; border-top:1px dashed #93c5fd;">
   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
     <div id="cirBulkEmailStatsPane" style="font-size:0.76rem; font-weight:800; color:#1d4ed8;">
       📨 தேர்ந்தெடுக்கப்பட்ட பள்ளிகளின் மின்னஞ்சல் எண்ணிக்கை கணக்கிடப்படுகிறது...
@@ -8323,9 +8343,26 @@ if (typeof window.showPortalAlertToastV1131 !== "function") {
   };
 }
 </script>
-<script src="data/portal-core.js?v=12.07"></script>
+<script src="data/portal-core.js?v=12.08"></script>
 <script src="data/portal-ra-core.js?v=12.11"></script>
 <script src="data/portal-ebs.js?v=12.06"></script>
+
+<!-- LED CIRCULAR FULL DETAIL MODAL (v12.14) -->
+<div id="ledCircularDetailModalV1214" class="modal-backdrop" style="display:none;" onclick="if(event.target===this) this.style.display='none';">
+  <div class="modal-card" style="max-width:620px; border-radius:14px; overflow:hidden;">
+    <div class="modal-header" style="background:linear-gradient(135deg,#0f294a,#1d4ed8); color:#ffffff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center;">
+      <h3 style="margin:0; font-size:1.0rem; font-weight:900;">📢 சுற்றறிக்கை முழு விவரம்</h3>
+      <button type="button" onclick="document.getElementById('ledCircularDetailModalV1214').style.display='none';" style="background:rgba(255,255,255,0.18); border:none; color:#fff; font-weight:900; border-radius:8px; padding:4px 10px; cursor:pointer;">✕</button>
+    </div>
+    <div class="modal-body" style="padding:18px; background:#ffffff;">
+      <div id="ledCirModalMetaV1214" style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;"></div>
+      <div id="ledCirModalHeadlineV1214" style="font-size:1.04rem; font-weight:900; color:#0f294a; margin-bottom:10px; line-height:1.45;"></div>
+      <div id="ledCirModalDescV1214" style="font-size:0.90rem; color:#1e293b; white-space:pre-line; line-height:1.65; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px;"></div>
+      <div id="ledCirModalExtraV1214" style="margin-top:10px;"></div>
+    </div>
+    <div id="ledCirModalFooterV1214" style="padding:12px 18px; background:#f8fafc; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:8px;"></div>
+  </div>
+</div>
 
 <!-- HM FINAL DECLARATION LOCK MODAL -->
 <div id="ebsHmFinalLockModal" class="modal-backdrop">
