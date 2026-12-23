@@ -14801,6 +14801,124 @@ if (typeof window !== "undefined") {
     window.renderAdminEbsF3RawGridV1171(false);
   };
 
+  // ============================================================================
+  // v12.15: ADMIN CUSTOM COLUMN SELECTOR & REORDER ENGINE FOR SELECTED STAFF REPORT
+  // ============================================================================
+  const EBS_SEL_BOX_ALL_COLS_V1215 = [
+    { key: "_formKey", label: "படிவம் (Form)", excel: "Form" },
+    { key: "uNo", label: "U.No", excel: "U.No" },
+    { key: "schoolName", label: "பள்ளிப் பெயர் (School)", excel: "School_Name" },
+    { key: "block", label: "ஒன்றியம் (Block)", excel: "Block" },
+    { key: "mgmt1", label: "நிர்வாகம் (Mgmt)", excel: "Management" },
+    { key: "level", label: "பள்ளி நிலை (Level)", excel: "Level" },
+    { key: "staffId", label: "EMIS ID", excel: "EMIS_ID" },
+    { key: "ifhrmsId", label: "IFHRMS ID", excel: "IFHRMS_ID" },
+    { key: "name", label: "பெயர் (English)", excel: "Name_English" },
+    { key: "nameTa", label: "பெயர் (தமிழ்)", excel: "Name_Tamil" },
+    { key: "gender", label: "பாலினம் (Gender)", excel: "Gender" },
+    { key: "dob", label: "பிறந்த தேதி (DOB)", excel: "DOB" },
+    { key: "dor", label: "ஓய்வு தேதி (DOR)", excel: "DOR" },
+    { key: "desig", label: "பதவி (Designation)", excel: "Designation" },
+    { key: "desigCode", label: "பதவி குறியீடு", excel: "Desig_Code" },
+    { key: "qualification", label: "கல்வித் தகுதி", excel: "Qualification" },
+    { key: "subject", label: "முதன்மைப் பாடம்", excel: "Main_Subject" },
+    { key: "mainSubCode", label: "பாடக் குறியீடு", excel: "Subject_Code" },
+    { key: "sub10", label: "10th பாடம்", excel: "Class10_Sub" },
+    { key: "med10", label: "10th பயிற்று மொழி", excel: "Class10_Medium" },
+    { key: "sub12", label: "12th பாடம்", excel: "Class12_Sub" },
+    { key: "med12", label: "12th பயிற்று மொழி", excel: "Class12_Medium" },
+    { key: "mobile", label: "அலைபேசி (Mobile)", excel: "Mobile" },
+    { key: "altMobile", label: "மாற்று எண்", excel: "Alt_Mobile" },
+    { key: "email", label: "மின்னஞ்சல் (Email)", excel: "Email" },
+    { key: "resPlace", label: "வசிப்பிடம் (Residence)", excel: "Res_Place" },
+    { key: "prefCamp", label: "விருப்ப முகாம் (Pref Camp)", excel: "Pref_Camp" },
+    { key: "nature", label: "பணித் தன்மை (Nature)", excel: "Nature" },
+    { key: "dojService", label: "பணியில் சேர்ந்த நாள்", excel: "DOJ_Service" },
+    { key: "dojSchool", label: "பள்ளியில் சேர்ந்த நாள்", excel: "DOJ_School" },
+    { key: "exemptionGround", label: "விலக்கு காரணம்", excel: "Exemption_Ground" }
+  ];
+  const EBS_SEL_BOX_DEFAULT_COLS_V1215 = ["uNo", "schoolName", "block", "staffId", "name", "desig", "subject", "mobile", "resPlace"];
+  const EBS_SEL_BOX_LS_KEY_V1215 = "CEOSVG_EBS_SEL_BOX_COLS_V1215";
+
+  function getEbsSelBoxActiveColKeysV1215() {
+    const validSet = new Set(EBS_SEL_BOX_ALL_COLS_V1215.map(c => c.key));
+    if (Array.isArray(window._ebsSelBoxColOrderV1215) && window._ebsSelBoxColOrderV1215.length) {
+      return window._ebsSelBoxColOrderV1215.filter(k => validSet.has(k));
+    }
+    try {
+      const saved = JSON.parse(localStorage.getItem(EBS_SEL_BOX_LS_KEY_V1215) || "null");
+      if (Array.isArray(saved) && saved.length) {
+        const clean = saved.filter(k => validSet.has(k));
+        if (clean.length) {
+          window._ebsSelBoxColOrderV1215 = clean;
+          return clean;
+        }
+      }
+    } catch (_e) {}
+    window._ebsSelBoxColOrderV1215 = [...EBS_SEL_BOX_DEFAULT_COLS_V1215];
+    return window._ebsSelBoxColOrderV1215;
+  }
+
+  function saveEbsSelBoxActiveColKeysV1215(keys) {
+    window._ebsSelBoxColOrderV1215 = [...keys];
+    try { localStorage.setItem(EBS_SEL_BOX_LS_KEY_V1215, JSON.stringify(keys)); } catch (_e) {}
+  }
+
+  function getEbsSelBoxColDefV1215(key) {
+    return EBS_SEL_BOX_ALL_COLS_V1215.find(c => c.key === key) || { key, label: key, excel: key };
+  }
+
+  function getEbsSelBoxCellValV1215(r, key) {
+    if (!r) return "";
+    if (key === "name") return String(r.name || r.hmName || "").trim();
+    if (key === "mobile") return String(r.mobile || r.hmMobile || "").trim();
+    if (key === "subject") return String(r.subject || r.sub12 || r.sub10 || "").trim();
+    return String(r[key] == null ? "" : r[key]).trim();
+  }
+
+  window.toggleEbsSelBoxColPanelV1215 = function() {
+    window._ebsSelBoxColPanelOpenV1215 = !window._ebsSelBoxColPanelOpenV1215;
+    window.openEbsRawSelectedBoxModalV1181();
+  };
+
+  window.toggleEbsSelBoxColV1215 = function(colKey, checked) {
+    let cur = [...getEbsSelBoxActiveColKeysV1215()];
+    if (checked) {
+      if (!cur.includes(colKey)) cur.push(colKey);
+    } else {
+      if (cur.length <= 1) {
+        if (typeof showToast === "function") showToast("⚠️ குறைந்தபட்சம் 1 நெடுவரிசை அவசியம்.", "#d97706");
+        window.openEbsRawSelectedBoxModalV1181();
+        return;
+      }
+      cur = cur.filter(k => k !== colKey);
+    }
+    saveEbsSelBoxActiveColKeysV1215(cur);
+    window.openEbsRawSelectedBoxModalV1181();
+  };
+
+  window.moveEbsSelBoxColV1215 = function(colKey, dir) {
+    const cur = [...getEbsSelBoxActiveColKeysV1215()];
+    const idx = cur.indexOf(colKey);
+    if (idx === -1) return;
+    const targetIdx = idx + dir;
+    if (targetIdx < 0 || targetIdx >= cur.length) return;
+    const tmp = cur[idx];
+    cur[idx] = cur[targetIdx];
+    cur[targetIdx] = tmp;
+    saveEbsSelBoxActiveColKeysV1215(cur);
+    window.openEbsRawSelectedBoxModalV1181();
+  };
+
+  window.resetEbsSelBoxColsV1215 = function(mode) {
+    if (mode === "ALL") {
+      saveEbsSelBoxActiveColKeysV1215(EBS_SEL_BOX_ALL_COLS_V1215.map(c => c.key));
+    } else {
+      saveEbsSelBoxActiveColKeysV1215([...EBS_SEL_BOX_DEFAULT_COLS_V1215]);
+    }
+    window.openEbsRawSelectedBoxModalV1181();
+  };
+
   window.exportEbsSelectedBoxExcelV1181 = function() {
     if (typeof XLSX === "undefined") {
       if (typeof showToast === "function") showToast("⚠️ Excel நூலகம் ஏற்றப்படவில்லை.", "#d97706");
@@ -14808,39 +14926,29 @@ if (typeof window !== "undefined") {
     }
     const items = Object.values(window._ebsRawSelectedMapV1181 || {});
     if (!items.length) return;
+    const activeCols = getEbsSelBoxActiveColKeysV1215().map(getEbsSelBoxColDefV1215);
     const titleVal = String((document.getElementById("ebsSelBoxTitleInpV1181") || {}).value || "Selected_Teachers_List").trim();
-    const out = items.map((r, i) => ({
-      "S.No": i + 1,
-      "Form": r._formKey || "",
-      "U.No": r.uNo || "",
-      "School_Name": r.schoolName || "",
-      "Block": r.block || "",
-      "EMIS_ID": r.staffId || "",
-      "Name_English": r.name || "",
-      "Name_Tamil": r.nameTa || "",
-      "Designation": r.desig || "",
-      "Main_Subject": r.subject || "",
-      "Class10_Sub": r.sub10 || "",
-      "Class12_Sub": r.sub12 || "",
-      "Mobile": r.mobile || "",
-      "Email": r.email || "",
-      "Res_Place": r.resPlace || "",
-      "Pref_Camp": r.prefCamp || ""
-    }));
+    const out = items.map((r, i) => {
+      const obj = { "S.No": i + 1 };
+      activeCols.forEach(c => { obj[c.excel] = getEbsSelBoxCellValV1215(r, c.key); });
+      return obj;
+    });
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(out), "Selected_List");
     const safeName = titleVal.replace(/[^A-Za-z0-9_\-]+/g, "_").slice(0, 40) || "Selected_Teachers_List";
     XLSX.writeFile(wb, `${safeName}.xlsx`);
-    if (typeof showToast === "function") showToast(`✅ ${items.length} தேர்ந்தெடுக்கப்பட்டோர் Excel பதிவிறக்கப்பட்டது!`, "#15803d");
+    if (typeof showToast === "function") showToast(`✅ ${items.length} தேர்ந்தெடுக்கப்பட்டோர் (${activeCols.length} நெடுவரிசைகள்) Excel பதிவிறக்கப்பட்டது!`, "#15803d");
   };
 
   window.copyEbsSelectedBoxTextV1181 = function() {
     const items = Object.values(window._ebsRawSelectedMapV1181 || {});
     if (!items.length) return;
+    const activeCols = getEbsSelBoxActiveColKeysV1215().map(getEbsSelBoxColDefV1215);
     const titleVal = String((document.getElementById("ebsSelBoxTitleInpV1181") || {}).value || "தேர்ந்தெடுக்கப்பட்ட ஆசிரியர்கள் பட்டியல்").trim();
     const lines = [titleVal, "--------------------------------"];
     items.forEach((r, i) => {
-      lines.push(`${i + 1}. ${r.name || "-"} (${r.desig || r._formKey || "-"}) - ${r.schoolName || "-"} [U.No ${r.uNo || "-"}]${r.mobile ? " | Mob: " + r.mobile : ""}`);
+      const parts = activeCols.map(c => getEbsSelBoxCellValV1215(r, c.key)).filter(Boolean);
+      lines.push(`${i + 1}. ${parts.join(" | ")}`);
     });
     const txt = lines.join("\n");
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -14853,17 +14961,23 @@ if (typeof window !== "undefined") {
   window.printEbsSelectedBoxV1181 = function() {
     const items = Object.values(window._ebsRawSelectedMapV1181 || {});
     if (!items.length) return;
+    const activeCols = getEbsSelBoxActiveColKeysV1215().map(getEbsSelBoxColDefV1215);
     const titleVal = String((document.getElementById("ebsSelBoxTitleInpV1181") || {}).value || "தேர்ந்தெடுக்கப்பட்ட ஆசிரியர்கள் / பணியாளர்கள் பட்டியல்").trim();
     const esc = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const w = window.open("", "_blank");
     if (!w) return;
+    const thHtml = `<th>#</th>` + activeCols.map(c => `<th>${esc(c.label)}</th>`).join("");
+    const tbHtml = items.map((r, i) => `<tr><td>${i + 1}</td>` + activeCols.map(c => {
+      const v = esc(getEbsSelBoxCellValV1215(r, c.key));
+      return c.key === "name" ? `<td><b>${v}</b></td>` : `<td>${v}</td>`;
+    }).join("") + `</tr>`).join("");
     w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(titleVal)}</title>
       <style>body{font-family:Arial,sans-serif;margin:16px;font-size:12px;} h2{text-align:center;margin:0 0 4px;} .sub{text-align:center;color:#475569;margin-bottom:12px;font-size:11px;} table{width:100%;border-collapse:collapse;} th,td{border:1px solid #334155;padding:5px 6px;text-align:left;} th{background:#e2e8f0;} @page{size:A4 landscape;margin:10mm;}</style>
       </head><body>
       <h2>முதன்மைக் கல்வி அலுவலகம், சிவகங்கை — ${esc(titleVal)}</h2>
       <div class="sub">மொத்தம் தேர்ந்தெடுக்கப்பட்டோர்: ${items.length} &bull; நாள்: ${new Date().toLocaleDateString("en-IN")}</div>
-      <table><thead><tr><th>#</th><th>U.No</th><th>பள்ளி</th><th>ஒன்றியம்</th><th>EMIS ID</th><th>பெயர் (English)</th><th>பதவி</th><th>பாடம்</th><th>அலைபேசி</th><th>வசிப்பிடம்</th></tr></thead>
-      <tbody>${items.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.uNo)}</td><td>${esc(r.schoolName)}</td><td>${esc(r.block)}</td><td>${esc(r.staffId)}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.desig)}</td><td>${esc(r.subject || r.sub12 || r.sub10 || "")}</td><td>${esc(r.mobile)}</td><td>${esc(r.resPlace)}</td></tr>`).join("")}</tbody></table>
+      <table><thead><tr>${thHtml}</tr></thead>
+      <tbody>${tbHtml}</tbody></table>
       <div style="margin-top:34px; text-align:right; font-weight:700;">முதன்மைக் கல்வி அலுவலர், சிவகங்கை</div>
       <script>window.onload=function(){window.print();};<\/script></body></html>`);
     w.document.close();
@@ -14871,6 +14985,10 @@ if (typeof window !== "undefined") {
 
   window.openEbsRawSelectedBoxModalV1181 = function() {
     const items = Object.entries(window._ebsRawSelectedMapV1181 || {});
+    const activeKeys = getEbsSelBoxActiveColKeysV1215();
+    const activeCols = activeKeys.map(getEbsSelBoxColDefV1215);
+    const activeSet = new Set(activeKeys);
+    const colPanelOpen = Boolean(window._ebsSelBoxColPanelOpenV1215);
     const esc = (s) => (typeof escapeHtmlAttr === "function") ? escapeHtmlAttr(String(s == null ? "" : s)) : String(s == null ? "" : s);
     let box = document.getElementById("ebsRawSelectedBoxOverlayV1181");
     if (!box) {
@@ -14880,35 +14998,58 @@ if (typeof window !== "undefined") {
       document.body.appendChild(box);
     }
     const prevTitle = (document.getElementById("ebsSelBoxTitleInpV1181") || {}).value || "பயிற்சி / சிறப்புப் பணி — தேர்ந்தெடுக்கப்பட்டோர் பட்டியல்";
+    const orderChipsHtml = activeCols.map((c, idx) => `
+      <span style="display:inline-flex; align-items:center; gap:4px; background:#eff6ff; border:1px solid #93c5fd; color:#1e3a8a; border-radius:999px; padding:3px 8px; font-size:0.72rem; font-weight:800;">
+        <span style="background:#1d4ed8; color:#fff; border-radius:999px; padding:0 5px; font-size:0.66rem;">${idx + 1}</span>
+        <span>${esc(c.label)}</span>
+        <button type="button" onclick="window.moveEbsSelBoxColV1215('${esc(c.key)}', -1)" ${idx === 0 ? "disabled" : ""} title="இடப்புறம் நகர்த்து" style="border:none; background:#dbeafe; color:#1e3a8a; border-radius:4px; cursor:pointer; padding:0 4px; font-size:0.68rem; font-weight:900;">◀</button>
+        <button type="button" onclick="window.moveEbsSelBoxColV1215('${esc(c.key)}', 1)" ${idx === activeCols.length - 1 ? "disabled" : ""} title="வலப்புறம் நகர்த்து" style="border:none; background:#dbeafe; color:#1e3a8a; border-radius:4px; cursor:pointer; padding:0 4px; font-size:0.68rem; font-weight:900;">▶</button>
+        <button type="button" onclick="window.toggleEbsSelBoxColV1215('${esc(c.key)}', false)" title="நீக்கு" style="border:none; background:transparent; color:#dc2626; cursor:pointer; padding:0 2px; font-size:0.74rem; font-weight:900;">✕</button>
+      </span>
+    `).join("");
+    const allChkHtml = EBS_SEL_BOX_ALL_COLS_V1215.map(c => `
+      <label style="display:inline-flex; align-items:center; gap:5px; padding:3px 7px; border-radius:6px; border:1px solid ${activeSet.has(c.key) ? "#2563eb" : "#cbd5e1"}; background:${activeSet.has(c.key) ? "#eff6ff" : "#fff"}; font-size:0.72rem; font-weight:700; color:#0f294a; cursor:pointer;">
+        <input type="checkbox" ${activeSet.has(c.key) ? "checked" : ""} onchange="window.toggleEbsSelBoxColV1215('${esc(c.key)}', this.checked)" style="accent-color:#1d4ed8; cursor:pointer;">
+        <span>${esc(c.label)}</span>
+      </label>
+    `).join("");
     box.innerHTML = `
-      <div style="background:#fff; width:100%; max-width:1180px; max-height:88vh; border-radius:12px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.45);">
-        <div style="background:linear-gradient(135deg,#0f766e,#0d9488); color:#fff; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <div style="background:#fff; width:100%; max-width:1240px; max-height:90vh; border-radius:12px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.45);">
+        <div style="background:linear-gradient(135deg,#0f294a,#1d4ed8); color:#fff; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div style="font-size:0.96rem; font-weight:900;">☑️ Selected Teachers / Staff Box — தேர்ந்தெடுக்கப்பட்டோர் (${items.length})</div>
           <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('ebsRawSelectedBoxOverlayV1181').style.display='none'" style="font-weight:900;">✖ மூடு</button>
         </div>
-        <div style="padding:8px 14px; background:#f0fdfa; border-bottom:1px solid #99f6e4; display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between;">
-          <input type="text" id="ebsSelBoxTitleInpV1181" class="form-control" value="${esc(prevTitle)}" placeholder="பயிற்சி / பட்டியல் தலைப்பு..." style="max-width:380px; font-size:0.78rem; font-weight:800;">
+        <div style="padding:8px 14px; background:#eff6ff; border-bottom:1px solid #bfdbfe; display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between;">
+          <input type="text" id="ebsSelBoxTitleInpV1181" class="form-control" value="${esc(prevTitle)}" placeholder="பயிற்சி / பட்டியல் தலைப்பு..." style="max-width:340px; font-size:0.78rem; font-weight:800;">
           <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="window.toggleEbsSelBoxColPanelV1215()" style="background:${colPanelOpen ? "#1d4ed8" : "#fff"}; color:${colPanelOpen ? "#fff" : "#1e3a8a"}; border-color:#2563eb; font-weight:900;">⚙️ நெடுவரிசைகள் &amp; வரிசை (${activeCols.length})</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="window.exportEbsSelectedBoxExcelV1181()" style="background:#0284c7; border-color:#0284c7; font-weight:900;" ${items.length ? "" : "disabled"}>📥 Excel பதிவிறக்கம்</button>
-            <button type="button" class="btn btn-primary btn-sm" onclick="window.printEbsSelectedBoxV1181()" style="background:#4338ca; border-color:#4338ca; font-weight:900;" ${items.length ? "" : "disabled"}>🖨️ அச்சு / PDF</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.printEbsSelectedBoxV1181()" style="background:#1d4ed8; border-color:#1d4ed8; font-weight:900;" ${items.length ? "" : "disabled"}>🖨️ அச்சு / PDF</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="window.copyEbsSelectedBoxTextV1181()" style="background:#0f766e; border-color:#0f766e; font-weight:900;" ${items.length ? "" : "disabled"}>📋 பட்டியல் நகலெடு</button>
             <button type="button" class="btn btn-danger btn-sm" onclick="window.clearAllEbsSelectedBoxV1181()" style="font-weight:900;" ${items.length ? "" : "disabled"}>🗑️ அனைத்தும் நீக்கு</button>
           </div>
         </div>
+        ${colPanelOpen ? `
+          <div style="padding:10px 14px; background:#f8fafc; border-bottom:1.5px solid #cbd5e1;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:7px;">
+              <div style="font-size:0.76rem; font-weight:900; color:#0f294a;">1️⃣ தேர்ந்தெடுக்கப்பட்ட நெடுவரிசைகளின் வரிசை (◀ ▶ அழுத்தி வரிசைப்படுத்தவும் — Excel &amp; அச்சு அறிக்கையில் இதே வரிசையில் வரும்):</div>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="window.resetEbsSelBoxColsV1215('DEFAULT')" style="font-size:0.70rem; padding:2px 8px; font-weight:800;">🔄 இயல்புநிலை (Default)</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="window.resetEbsSelBoxColsV1215('ALL')" style="font-size:0.70rem; padding:2px 8px; font-weight:800;">✅ அனைத்தும் (All 31)</button>
+              </div>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:9px;">${orderChipsHtml}</div>
+            <div style="font-size:0.74rem; font-weight:800; color:#334155; margin-bottom:5px;">2️⃣ சேர்க்க / நீக்க வேண்டிய நெடுவரிசைகளைத் தேர்ந்தெடுக்கவும்:</div>
+            <div style="display:flex; flex-wrap:wrap; gap:5px; max-height:110px; overflow:auto;">${allChkHtml}</div>
+          </div>
+        ` : ""}
         <div style="flex:1; min-height:0; overflow:auto; padding:10px 14px;">
           ${items.length ? `
             <table style="width:100%; border-collapse:collapse; font-size:0.75rem;">
               <thead>
                 <tr style="background:#0f294a; color:#fff; position:sticky; top:0;">
                   <th style="border:1px solid #334155; padding:5px;">#</th>
-                  <th style="border:1px solid #334155; padding:5px;">படிவம்</th>
-                  <th style="border:1px solid #334155; padding:5px;">U.No</th>
-                  <th style="border:1px solid #334155; padding:5px;">பள்ளி</th>
-                  <th style="border:1px solid #334155; padding:5px;">ஒன்றியம்</th>
-                  <th style="border:1px solid #334155; padding:5px;">பெயர் (English)</th>
-                  <th style="border:1px solid #334155; padding:5px;">EMIS ID</th>
-                  <th style="border:1px solid #334155; padding:5px;">பதவி &amp; பாடம்</th>
-                  <th style="border:1px solid #334155; padding:5px;">அலைபேசி</th>
+                  ${activeCols.map(c => `<th style="border:1px solid #334155; padding:5px; white-space:nowrap;">${esc(c.label)}</th>`).join("")}
                   <th style="border:1px solid #334155; padding:5px;">நீக்கு</th>
                 </tr>
               </thead>
@@ -14916,14 +15057,11 @@ if (typeof window !== "undefined") {
                 ${items.map(([fkKey, r], idx) => `
                   <tr style="background:${idx % 2 ? "#f8fafc" : "#fff"};">
                     <td style="border:1px solid #cbd5e1; padding:4px 6px; text-align:center; font-weight:800;">${idx + 1}</td>
-                    <td style="border:1px solid #cbd5e1; padding:4px 6px; font-weight:900; color:#1e3a8a;">${esc(r._formKey || "")}</td>
-                    <td style="border:1px solid #cbd5e1; padding:4px 6px; font-weight:900; color:#4c1d95;">${esc(r.uNo)}</td>
-                    <td style="border:1px solid #cbd5e1; padding:4px 6px; font-weight:700;">${esc(r.schoolName)}</td>
-                    <td style="border:1px solid #cbd5e1; padding:4px 6px;">${esc(r.block)}</td>
-                    <td style="border:1px solid #cbd5e1; padding:4px 6px; font-weight:900; color:#0f172a;">${esc(r.name || r.hmName || "-")}</td>
-                    <td style="border:1px solid #cbd5e1; padding:4px 6px; font-family:monospace;">${esc(r.staffId)}</td>
-                    <td style="border:1px solid #cbd5e1; padding:4px 6px;">${esc([r.desig, r.subject || r.sub12 || r.sub10].filter(Boolean).join(" • "))}</td>
-                    <td style="border:1px solid #cbd5e1; padding:4px 6px; font-family:monospace;">${esc(r.mobile || r.hmMobile || "")}</td>
+                    ${activeCols.map(c => {
+                      const val = esc(getEbsSelBoxCellValV1215(r, c.key));
+                      const st = c.key === "name" ? "font-weight:900; color:#0f172a;" : (c.key === "uNo" ? "font-weight:900; color:#1e3a8a;" : (c.key === "staffId" || c.key === "mobile" ? "font-family:monospace;" : ""));
+                      return `<td style="border:1px solid #cbd5e1; padding:4px 6px; ${st}">${val}</td>`;
+                    }).join("")}
                     <td style="border:1px solid #cbd5e1; padding:4px 6px; text-align:center;"><button type="button" class="btn btn-outline btn-sm" onclick="window.removeFromEbsSelectedBoxV1181('${esc(fkKey)}')" style="padding:1px 6px; font-size:0.7rem; color:#dc2626; border-color:#fca5a5;">✖</button></td>
                   </tr>
                 `).join("")}

@@ -1995,7 +1995,7 @@ function openLedCircularDetailModalV1214(cirId) {
   titleEl.textContent = c.headline || c.title || "சுற்றறிக்கை";
   const expText = c.expiresAt ? ` | ⏳ முடிவு: ${new Date(c.expiresAt).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}` : "";
   if (metaEl) {
-    metaEl.innerHTML = `<span style="background:#dbeafe; color:#1e40af; font-weight:900; padding:2px 9px; border-radius:999px; font-size:0.74rem;">${escapeHtmlAttr(c.category || "CEO CIRCULAR")}</span> <span style="color:#475569; font-size:0.76rem; font-weight:700;">🕒 ${escapeHtmlAttr(c.createdAt || c.date || "")}${escapeHtmlAttr(expText)}</span>`;
+    metaEl.innerHTML = `<span style="background:#dbeafe; color:#1e40af; font-weight:900; padding:2px 9px; border-radius:999px; font-size:0.74rem;">${escapeHtmlAttr(c.category || "CEO CIRCULAR")}</span> <span style="color:#475569; font-size:0.76rem; font-weight:700;">🕒 ${escapeHtmlAttr(c.createdAt || c.date || "")}${c.updatedAt ? ` &nbsp;|&nbsp; <span style="color:#0f766e; font-weight:700;">✏️ திருத்தம்: ${escapeHtmlAttr(c.updatedAt)}</span>` : ""}${escapeHtmlAttr(expText)}</span>`;
   }
   descEl.textContent = (c.desc && String(c.desc).trim()) ? c.desc : "கூடுதல் விவரங்கள் இல்லை.";
   if (extraEl) {
@@ -9353,8 +9353,13 @@ await uploadPendingCircularAttachments();
 }
 const { cfg, matched, summaryText } = updateCirTargetSelectionSummary();
 const sendEmail = emailChkEl ? Boolean(emailChkEl.checked) : false;
+const editingIdV1215 = window._editingCircularIdV1215 ? String(window._editingCircularIdV1215) : "";
+const existingCirV1215 = editingIdV1215 ? districtCirculars.find(x => x && String(x.id) === editingIdV1215) : null;
+const mergedAttachmentsV1215 = existingCirV1215
+  ? [...(Array.isArray(existingCirV1215.attachments) ? existingCirV1215.attachments : []), ..._uploadedCircularAttachments]
+  : [..._uploadedCircularAttachments];
 const cir = {
-id: "CIR-" + Date.now(),
+id: existingCirV1215 ? existingCirV1215.id : ("CIR-" + Date.now()),
 category: (catEl ? catEl.value.trim() : "CEO CIRCULAR"),
 headline: (headEl ? headEl.value.trim() : ""),
 target: cfg.isAll ? "ALL" : ([...cfg.targetGroups, ...cfg.targetBlocks].join(",") || "CUSTOM"),
@@ -9365,13 +9370,20 @@ targetSummary: summaryText,
 targetCount: matched.length,
 desc: (descEl ? descEl.value.trim() : ""),
 link: (linkEl ? linkEl.value.trim() : ""),
-attachments: [..._uploadedCircularAttachments],
-emailSent: sendEmail,
-readBySchools: {},
+attachments: mergedAttachmentsV1215,
+emailSent: existingCirV1215 ? Boolean(existingCirV1215.emailSent || sendEmail) : sendEmail,
+readBySchools: existingCirV1215 && existingCirV1215.readBySchools ? existingCirV1215.readBySchools : {},
 expiresAt: (expEl && expEl.value ? expEl.value.trim() : ""),
-createdAt: new Date().toLocaleString("en-IN")
+createdAt: existingCirV1215 ? (existingCirV1215.createdAt || existingCirV1215.date || new Date().toLocaleString("en-IN")) : new Date().toLocaleString("en-IN"),
+updatedAt: existingCirV1215 ? new Date().toLocaleString("en-IN") : ""
 };
-districtCirculars.unshift(cir);
+if (existingCirV1215) {
+  const eIdx = districtCirculars.findIndex(x => x && String(x.id) === editingIdV1215);
+  if (eIdx !== -1) districtCirculars[eIdx] = cir;
+  else districtCirculars.unshift(cir);
+} else {
+  districtCirculars.unshift(cir);
+}
 safeSetStorage("CEOSVG_CIRCULARS", districtCirculars);
 let emailNoticeText = "";
 const progEl = document.getElementById("cirBulkEmailProgressPane");
@@ -9455,10 +9467,12 @@ submitBtn.textContent = "📢 பள்ளிகளுக்குச் சு�
 }
 if (expEl) expEl.value = "";
 if (emailChkEl) { emailChkEl.checked = false; const _eBox = document.getElementById("cirBulkEmailControlsPane"); if (_eBox) _eBox.style.display = "none"; }
+const wasEditModeV1215 = Boolean(window._editingCircularIdV1215);
+if (typeof cancelAdminCircularEditV1215 === "function") cancelAdminCircularEditV1215(true);
 renderAdminCircularsList();
 syncLedCircularTickerV1213();
 if (activeSchoolSession) renderSchoolDashboard();
-showToast(`📢 புதிய சுற்றறிக்கை (${summaryText})${emailNoticeText} வெற்றிகரமாக அனுப்பப்பட்டது!`, "#16a34a");
+showToast(wasEditModeV1215 ? `✅ சுற்றறிக்கை (${summaryText})${emailNoticeText} வெற்றிகரமாகத் திருத்தப்பட்டது!` : `📢 புதிய சுற்றறிக்கை (${summaryText})${emailNoticeText} வெற்றிகரமாக அனுப்பப்பட்டது!`, "#16a34a");
 }
 function isCircularReadBySchool(cir, uNo) {
 if (!cir || !uNo) return false;
@@ -9575,46 +9589,8 @@ const cRead = document.getElementById("schCirCountRead");
 if (cRead) cRead.textContent = String(readCirculars.length);
 const homeBox = document.getElementById("schHomeUnreadCircularsBox");
 if (homeBox) {
-if (unreadCirculars.length === 0) {
-homeBox.style.display = "none";
-homeBox.innerHTML = "";
-} else {
-homeBox.style.display = "block";
-homeBox.innerHTML = `
-          <div style="background:#fff1f2; border:2px solid #fda4af; border-left:6px solid #dc2626; border-radius:10px; padding:10px 14px; box-shadow:0 3px 10px rgba(220,38,38,0.08);">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-              <div style="display:flex; align-items:center; gap:8px;">
-                <span style="background:#dc2626; color:#fff; font-size:0.74rem; font-weight:900; padding:2px 9px; border-radius:999px;">📢 புதிய சுற்றறிக்கை / அறிவிப்பு (${unreadCirculars.length})</span>
-                <span style="font-size:0.80rem; font-weight:800; color:#881337;">பார்வையிட்ட பின் <strong>"☑️ படித்துவிட்டேன் (Mark as Read)"</strong> என்பதைத் தேர்ந்தெடுக்கவும்:</span>
-              </div>
-              <button type="button" class="btn btn-outline btn-sm" onclick="switchSchoolTab('needs')" style="font-size:0.74rem; font-weight:900; border-color:#be123c; color:#be123c; background:#fff; padding:3px 10px;">
-                📢 4. Open Circulars (சுற்றறிக்கை) ❯
-              </button>
-            </div>
-            <div style="display:grid; gap:8px;">
-              ${unreadCirculars.map(c => `
-<div style="background:#ffffff; border:1px solid #fecdd3; border-radius:8px; padding:10px 12px; display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
-<div style="flex:1; min-width:240px;">
-<div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:4px;">
-<span style="background:#fee2e2; color:#991b1b; font-weight:900; font-size:0.73rem; padding:2px 8px; border-radius:999px;">${escapeHtmlAttr(c.category || "CEO CIRCULAR")}</span>
-<strong style="color:#dc2626; font-size:0.86rem;">${escapeHtmlAttr(c.headline || c.title || "")}</strong>
-<span style="color:#64748b; font-size:0.72rem; font-weight:700;">🕒 ${escapeHtmlAttr(c.createdAt || c.date || "")}</span>
-</div>
-<div style="font-size:0.83rem; color:#1e293b; white-space:pre-line;">${escapeHtmlAttr(c.desc || "")}</div>
-${renderAttachmentsBadgesHtml(c)}
-${c.link ? `<div style="margin-top:6px;"><a href="${escapeHtmlAttr(c.link)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="font-size:0.74rem; font-weight:800; padding:3px 9px;">🔗 ஆன்லைன் பதிவு / இணைப்பைத் திற ❯</a></div>` : ""}
-</div>
-<div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
-<button type="button" class="btn btn-success btn-sm" onclick="markSchoolCircularAsRead('${escapeHtmlAttr(c.id)}', true)" style="background:#16a34a; border-color:#15803d; font-weight:900; font-size:0.76rem; padding:6px 12px; white-space:nowrap;">
-☑️ படித்துவிட்டேன் (Mark as Read)
-</button>
-</div>
-</div>
-`).join("")}
-            </div>
-          </div>
-        `;
-}
+  homeBox.style.display = "none";
+  homeBox.innerHTML = "";
 }
 const cirBox = document.getElementById("schCircularsList");
 if (!cirBox) return;
@@ -9688,6 +9664,63 @@ if (activeSchoolSession) renderSchoolDashboard();
 if (typeof syncLedCircularTickerV1213 === "function") syncLedCircularTickerV1213();
 showToast("🗑️ பள்ளிகளுக்கு அனுப்பப்பட்ட அனைத்துச் சுற்றறிக்கைகளும் நீக்கப்பட்டன!", "#ef4444");
 }
+function editAdminCircularItemV1215(id) {
+  const c = districtCirculars.find(x => x && String(x.id) === String(id));
+  if (!c) return;
+  window._editingCircularIdV1215 = String(c.id);
+  const catEl = document.getElementById("cirCategoryPane");
+  const headEl = document.getElementById("cirHeadlinePane");
+  const expEl = document.getElementById("cirExpiryPane");
+  const descEl = document.getElementById("cirDescPane");
+  const linkEl = document.getElementById("cirLinkPane");
+  const submitBtn = document.getElementById("cirSubmitBtnPane");
+  const banner = document.getElementById("cirEditModeBannerV1215");
+  const bannerTxt = document.getElementById("cirEditModeBannerTextV1215");
+  if (catEl) catEl.value = c.category || "";
+  if (headEl) headEl.value = c.headline || c.title || "";
+  if (expEl) expEl.value = c.expiresAt || "";
+  if (descEl) descEl.value = c.desc || "";
+  if (linkEl) linkEl.value = c.link || "";
+  if (submitBtn) {
+    submitBtn.textContent = "💾 சுற்றறிக்கை மாற்றத்தைச் சேமி (Update Circular)";
+    submitBtn.style.background = "#1d4ed8";
+    submitBtn.style.borderColor = "#1d4ed8";
+  }
+  if (banner) banner.style.display = "flex";
+  if (bannerTxt) bannerTxt.textContent = `✏️ திருத்தப்படுகிறது: ${c.headline || c.title || c.id}`;
+  if (headEl) {
+    headEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => { try { headEl.focus(); } catch (_e) {} }, 250);
+  }
+  if (typeof showToast === "function") showToast("✏️ சுற்றறிக்கை திருத்தப் பயன்முறை திறக்கப்பட்டது. மாற்றம் செய்து சேமிக்கவும்.", "#1d4ed8");
+}
+if (typeof window !== "undefined") window.editAdminCircularItemV1215 = editAdminCircularItemV1215;
+
+function cancelAdminCircularEditV1215(silent) {
+  window._editingCircularIdV1215 = "";
+  const catEl = document.getElementById("cirCategoryPane");
+  const headEl = document.getElementById("cirHeadlinePane");
+  const expEl = document.getElementById("cirExpiryPane");
+  const descEl = document.getElementById("cirDescPane");
+  const linkEl = document.getElementById("cirLinkPane");
+  const submitBtn = document.getElementById("cirSubmitBtnPane");
+  const banner = document.getElementById("cirEditModeBannerV1215");
+  if (!silent) {
+    if (catEl) catEl.value = "";
+    if (headEl) headEl.value = "";
+    if (expEl) expEl.value = "";
+    if (descEl) descEl.value = "";
+    if (linkEl) linkEl.value = "";
+  }
+  if (submitBtn) {
+    submitBtn.textContent = "📢 பள்ளிகளுக்குச் சுற்றறிக்கை & அறிவிப்பு அனுப்பு (Publish Circular)";
+    submitBtn.style.background = "#dc2626";
+    submitBtn.style.borderColor = "#dc2626";
+  }
+  if (banner) banner.style.display = "none";
+}
+if (typeof window !== "undefined") window.cancelAdminCircularEditV1215 = cancelAdminCircularEditV1215;
+
 function renderAdminCircularsList() {
 if (typeof syncLedCircularTickerV1213 === "function") try { syncLedCircularTickerV1213(); } catch (_ledErr) {}
 const countBadge1 = document.getElementById("admChooserCircularCount");
@@ -9716,7 +9749,10 @@ return `
                 ${c.link ? `<div style="margin-top:4px;"><a href="${escapeHtmlAttr(c.link)}" target="_blank" rel="noopener noreferrer" style="font-size:0.76rem; font-weight:800; color:#2563eb;">🔗 இணைப்பு முகவரியைத் திற ❯</a></div>` : ""}
                 <div style="font-size:0.70rem; color:#64748b; margin-top:4px;">🕒 ${escapeHtmlAttr(c.createdAt || c.date || "")}${c.expiresAt ? (isCircularExpiredV1214(c) ? ` &nbsp;|&nbsp; <span style="color:#dc2626; font-weight:800;">⌛ காலாவதியானது (${escapeHtmlAttr(new Date(c.expiresAt).toLocaleString("en-IN"))})</span>` : ` &nbsp;|&nbsp; <span style="color:#0369a1; font-weight:800;">⏳ மறையும் நேரம்: ${escapeHtmlAttr(new Date(c.expiresAt).toLocaleString("en-IN"))}</span>`) : ""}</div>
               </div>
-              <button type="button" class="btn btn-danger btn-sm" onclick="deleteCircularItem('${escapeHtmlAttr(c.id)}')" title="இச்சுற்றறிக்கையை நீக்கு">✕</button>
+              <div style="display:flex; flex-direction:column; gap:5px; flex-shrink:0;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="editAdminCircularItemV1215('${escapeHtmlAttr(c.id)}')" title="இச்சுற்றறிக்கையைத் திருத்து" style="padding:3px 9px; font-size:0.74rem; font-weight:800; color:#1d4ed8; border-color:#93c5fd; background:#eff6ff;">✏️ திருத்து</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="deleteCircularItem('${escapeHtmlAttr(c.id)}')" title="இச்சுற்றறிக்கையை நீக்கு" style="padding:3px 9px; font-size:0.74rem;">✕ நீக்கு</button>
+              </div>
             </div>
           `;
 }).join("");
