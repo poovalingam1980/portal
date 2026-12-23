@@ -11558,9 +11558,59 @@ if (typeof window !== "undefined") {
       return "";
     };
 
+    // v12.09: Main Subject fallback alias map (checked only when EBS Code Master has no exact entry)
+    const EBS_MAIN_SUB_ALIAS_CODE_MAP_V1209 = {
+      "HEALTH & PHYSICAL EDUCATION - SS": "9",
+      "HEALTH AND PHYSICAL EDUCATION - SS": "9",
+      "HEALTH & PHYSICAL EDUCATION": "9",
+      "HEALTH AND PHYSICAL EDUCATION": "9",
+      "SPORTS": "9",
+      "OTHER": "37",
+      "OTHERS": "37",
+      "IE (SPECIAL EDUCATION)": "37",
+      "SPECIAL EDUCATION": "37",
+      "COMMON": "37",
+      "ART EDUCATION - SS": "10",
+      "ART EDUCATION": "10",
+      "FINE ARTS": "10",
+      "AGRICULTURE": "25",
+      "AGRICULTURE SCIENCE": "25",
+      "AGRICULTURAL SCIENCE": "25",
+      "COMPUTER APPLICATION": "20",
+      "COMPUTER APPLICATIONS": "20",
+      "COMPUTER TECHNOLOGY": "20",
+      "BASIC MECHANICAL ENGINEERING": "26",
+      "BASIC ELECTRICAL ENGINEERING": "28",
+      "ENGLISH - REMEDIAL": "5",
+      "ENGLISH REMEDIAL": "5",
+      "COMMUNICATIVE ENGLISH": "5",
+      "BASIC ELECTRONICS ENGINEERING": "30",
+      "OFFICE MANAGEMENT AND SECRETARYSHIP": "27",
+      "OFFICE MANAGEMENT & SECRETARYSHIP": "27",
+      "ACCOUNTANCY AND AUDITING": "24",
+      "ACCOUNTANCY & AUDITING": "24",
+      "NURSING VOCATIONAL": "33",
+      "BIO-ZOOLOGY": "18",
+      "BIO ZOOLOGY": "18",
+      "MICROBIOLOGY": "37",
+      "MICRO BIOLOGY": "37",
+      "BIO-CHEMISTRY": "37",
+      "BIO CHEMISTRY": "37",
+      "BIOCHEMISTRY": "37",
+      "GEOGRAPHY": "37"
+    };
+
     let found = "";
     if (mode === "MAIN") {
       found = matchList(desigSubs) || matchList(teachSubs);
+      if (!found) {
+        const normAlias = norm.replace(/\s*[-–—]\s*/g, " - ").replace(/\s+/g, " ").trim();
+        const normNoHyphen = norm.replace(/[-–—]/g, " ").replace(/\s+/g, " ").trim();
+        found = EBS_MAIN_SUB_ALIAS_CODE_MAP_V1209[norm]
+          || EBS_MAIN_SUB_ALIAS_CODE_MAP_V1209[normAlias]
+          || EBS_MAIN_SUB_ALIAS_CODE_MAP_V1209[normNoHyphen]
+          || "";
+      }
     } else if (mode === "10") {
       found = matchList(teachSubs, it => {
         const cr = (typeof normalizeClientTeachingClassRange === "function") ? normalizeClientTeachingClassRange(it.classRange) : String(it.classRange || "");
@@ -12205,6 +12255,12 @@ if (typeof window !== "undefined") {
     { key: "exemptionOtherSpec", grp: "DUTY", label: "விலக்கு விளக்கம்", width: 136, xlsCol: "Exemption_Spec" }
   ];
 
+  // v12.09: F3(X) fields append Exemption Certificate View Link as the last column
+  const EBS_F3X_RAW_FIELDS_V1209 = [
+    ...EBS_F3_RAW_FIELDS_V1171,
+    { key: "exemptionCertUrl", grp: "DUTY", label: "விலக்கு சான்றிதழ்", width: 145, xlsCol: "Exemption_Cert_Link", isCertLink: true }
+  ];
+
   const EBS_F4_RAW_FIELDS_V1178 = EBS_F3_RAW_FIELDS_V1171.filter(f =>
     f.grp !== "CLASSES" && f.key !== "subject" && f.key !== "mainSubCode" && f.key !== "pracSslc1" && f.key !== "pracHsc1" && f.key !== "pracHsc2"
   );
@@ -12330,7 +12386,7 @@ if (typeof window !== "undefined") {
     },
     F3X: {
       title: "படிவம் 3(X) — விலக்கு (Exemption) & நிர்வாகி விலக்கிய ஆசிரியர்கள்",
-      fields: EBS_F3_RAW_FIELDS_V1171,
+      fields: EBS_F3X_RAW_FIELDS_V1209,
       isStaffForm: true,
       isMarksForm: false,
       readOnly: false,
@@ -12338,11 +12394,11 @@ if (typeof window !== "undefined") {
       xlsName: "EBS_FORM3X_EXEMPTION_EXCLUDED_EDITABLE.xlsx",
       sheetName: "EBS_Form3X_Exemption",
       groups: [
-        { key: "ALL", label: "📋 அனைத்தும் (57)" },
+        { key: "ALL", label: "📋 அனைத்தும் (58)" },
         { key: "BASIC", label: "👤 அடிப்படை & வசிப்பிடம் (19)" },
         { key: "SERVICE", label: "📅 நியமனம் & பணி (9)" },
         { key: "CLASSES", label: "📚 வகுப்புகள் 6–12 (16)" },
-        { key: "DUTY", label: "🎯 செய்முறை, தேர்வுப் பணி & விலக்கு (13)" }
+        { key: "DUTY", label: "🎯 செய்முறை, தேர்வுப் பணி & விலக்கு (14)" }
       ]
     },
     F4: {
@@ -12774,11 +12830,13 @@ if (typeof window !== "undefined") {
           childCentre2: String(st.childCentre2 || "").trim(),
           exemptionGround: String(st.exemptionGround || "").trim(),
           exemptionOtherSpec: String(st.exemptionOtherSpec || "").trim(),
-          exemptionCertUrl: String(st.exemptionCertUrl || "").trim()
+          exemptionCertUrl: String(st.exemptionCertUrl || "").trim(),
+          exemptionCertName: String(st.exemptionCertName || "").trim()
         });
         if (st.isTeaching) {
           const ebsProf = (ebs && ebs.staffProfiles && ebs.staffProfiles[sid]) || {};
           if (!rowObj.exemptionCertUrl && ebsProf.exemptionCertUrl) rowObj.exemptionCertUrl = String(ebsProf.exemptionCertUrl).trim();
+          if (!rowObj.exemptionCertName && ebsProf.exemptionCertName) rowObj.exemptionCertName = String(ebsProf.exemptionCertName).trim();
           const ovBucket = String(ebsProf.ebsF3BucketOverride || st.ebsF3BucketOverride || "").trim().toUpperCase();
           const autoBucket = computeAutoF3BucketV1197(rowObj);
           rowObj._autoBucket = autoBucket;
@@ -14277,6 +14335,18 @@ if (typeof window !== "undefined") {
           else if (f.key === "sub12Code") curVal = resolveEbsSubjectCodeStrV1193((dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "sub12")) ? dRec.changes.sub12 : r.sub12, "12");
           return `<td data-code-rk="${esc(r.rowKey)}" data-code-fk="${f.key}" style="border:1px solid #cbd5e1; padding:3px 5px; text-align:center; font-family:monospace; font-weight:900; color:#0369a1; background:#f0f9ff; white-space:nowrap;">${esc(curVal || "-")}</td>`;
         }
+        if (f.isCertLink) {
+          const certUrl = String(r.exemptionCertUrl || "").trim();
+          const certName = String(r.exemptionCertName || "").trim();
+          if (!certUrl) {
+            return `<td style="border:1px solid #cbd5e1; padding:3px 6px; text-align:center; color:#94a3b8; font-size:0.70rem; white-space:nowrap;">— இல்லை</td>`;
+          }
+          if (certUrl.startsWith("data:")) {
+            return `<td style="border:1px solid #cbd5e1; padding:3px 6px; text-align:center; white-space:nowrap; background:#eff6ff;"><button type="button" onclick="window.openEbsCertPreviewV1209('${esc(r.rowKey)}')" style="cursor:pointer; display:inline-flex; align-items:center; gap:4px; background:#1d4ed8; color:#fff; border:1px solid #1e40af; border-radius:5px; font-size:0.69rem; font-weight:800; padding:2px 8px;" title="${esc(certName || "விலக்கு சான்றிதழ் பார்")}">📄 சான்றிதழ் பார்</button></td>`;
+          }
+          const resolvedHref = certUrl.startsWith("/__d1/") ? ("https://ceosvg-fb-cache.poovalingam1980.workers.dev" + certUrl) : certUrl;
+          return `<td style="border:1px solid #cbd5e1; padding:3px 6px; text-align:center; white-space:nowrap; background:#eff6ff;"><a href="${esc(resolvedHref)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:4px; background:#1d4ed8; color:#fff; border:1px solid #1e40af; border-radius:5px; font-size:0.69rem; font-weight:800; padding:2px 8px; text-decoration:none;" title="${esc(certName || resolvedHref)}">📄 சான்றிதழ் பார்</a></td>`;
+        }
         if (meta.readOnly) {
           const isPass = f.key === "resultType" && curVal === "PASS";
           const isFail = f.key === "resultType" && (curVal === "FAIL" || curVal === "FAIL_1S");
@@ -14322,6 +14392,32 @@ if (typeof window !== "undefined") {
     }).join("") : `<tr><td colspan="${totalCols}" style="text-align:center; padding:24px; color:#64748b; font-weight:800;">பொருந்தும் தரவுகள் ஏதும் இல்லை</td></tr>`;
 
     updateEbsRawLiveIndicatorsV1178();
+  };
+
+  // v12.09: Safe viewer for legacy data: URI exemption certificates in F3(X)
+  window.openEbsCertPreviewV1209 = function(rowKey) {
+    try {
+      const fk = window._ebsRawActiveFormV1178 || "F3X";
+      const rows = (window._ebsRawRowsByFormV1178 && window._ebsRawRowsByFormV1178[fk]) || [];
+      const row = rows.find(r => r.rowKey === rowKey);
+      const url = String((row && row.exemptionCertUrl) || "").trim();
+      if (!url) return;
+      if (!url.startsWith("data:")) {
+        const href = url.startsWith("/__d1/") ? ("https://ceosvg-fb-cache.poovalingam1980.workers.dev" + url) : url;
+        window.open(href, "_blank", "noopener,noreferrer");
+        return;
+      }
+      const m = url.match(/^data:([^;]+);base64,(.*)$/s);
+      if (!m) { window.open(url, "_blank", "noopener,noreferrer"); return; }
+      const bin = atob(m[2]);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const blobUrl = URL.createObjectURL(new Blob([bytes], { type: m[1] }));
+      window.open(blobUrl, "_blank", "noopener,noreferrer");
+      setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (_e) {} }, 60000);
+    } catch (_err) {
+      if (typeof showToast === "function") showToast("⚠️ சான்றிதழைத் திறப்பதில் பிழை ஏற்பட்டது.", "#dc2626");
+    }
   };
 
   window.onEditEbsF3RawCellV1171 = function(el) {
@@ -14427,6 +14523,12 @@ if (typeof window !== "undefined") {
           if (k === "mainSubCode") return resolveEbsSubjectCodeStrV1193((dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "subject")) ? dRec.changes.subject : r.subject, "MAIN");
           if (k === "sub10Code") return resolveEbsSubjectCodeStrV1193((dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "sub10")) ? dRec.changes.sub10 : r.sub10, "10");
           if (k === "sub12Code") return resolveEbsSubjectCodeStrV1193((dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "sub12")) ? dRec.changes.sub12 : r.sub12, "12");
+          if (k === "exemptionCertUrl") {
+            const u = String(r.exemptionCertUrl || "").trim();
+            if (!u) return "";
+            if (u.startsWith("data:")) return "[Embedded Certificate]";
+            return u.startsWith("/__d1/") ? ("https://ceosvg-fb-cache.poovalingam1980.workers.dev" + u) : u;
+          }
           return (dRec && Object.prototype.hasOwnProperty.call(dRec.changes, k)) ? dRec.changes[k] : r[k];
         };
       let obj;
@@ -14486,6 +14588,12 @@ if (typeof window !== "undefined") {
           if (k === "mainSubCode") return resolveEbsSubjectCodeStrV1193((dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "subject")) ? dRec.changes.subject : r.subject, "MAIN");
           if (k === "sub10Code") return resolveEbsSubjectCodeStrV1193((dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "sub10")) ? dRec.changes.sub10 : r.sub10, "10");
           if (k === "sub12Code") return resolveEbsSubjectCodeStrV1193((dRec && Object.prototype.hasOwnProperty.call(dRec.changes, "sub12")) ? dRec.changes.sub12 : r.sub12, "12");
+          if (k === "exemptionCertUrl") {
+            const u = String(r.exemptionCertUrl || "").trim();
+            if (!u) return "";
+            if (u.startsWith("data:")) return "[Embedded Certificate]";
+            return u.startsWith("/__d1/") ? ("https://ceosvg-fb-cache.poovalingam1980.workers.dev" + u) : u;
+          }
           return (dRec && Object.prototype.hasOwnProperty.call(dRec.changes, k)) ? dRec.changes[k] : r[k];
         };
         let obj;
@@ -14931,7 +15039,8 @@ if (typeof window !== "undefined") {
     { key: "nature", label: "பணித் தன்மை (Nature)", excel: "Nature" },
     { key: "dojService", label: "பணியில் சேர்ந்த நாள்", excel: "DOJ_Service" },
     { key: "dojSchool", label: "பள்ளியில் சேர்ந்த நாள்", excel: "DOJ_School" },
-    { key: "exemptionGround", label: "விலக்கு காரணம்", excel: "Exemption_Ground" }
+    { key: "exemptionGround", label: "விலக்கு காரணம்", excel: "Exemption_Ground" },
+    { key: "exemptionCertUrl", label: "விலக்கு சான்றிதழ்", excel: "Exemption_Cert_Link" }
   ];
   const EBS_SEL_BOX_DEFAULT_COLS_V1215 = ["uNo", "schoolName", "block", "staffId", "name", "desig", "subject", "mobile", "resPlace"];
   const EBS_SEL_BOX_LS_KEY_V1215 = "CEOSVG_EBS_SEL_BOX_COLS_V1215";
