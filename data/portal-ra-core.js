@@ -88,6 +88,55 @@ const MIDTERM_CORE_SUBJECTS = [
 let _activeMidTermTermKey = "2026_QUARTERLY";
 let _activeSchoolMidTermSubTab = "SEC_TEACHERS";
 let _activeAdminMidTermSubView = "F1";
+
+// v12.11 Field-Level Delta Tracker for Concurrent Multi-Teacher School Portal Entry
+if (typeof window !== "undefined") {
+  window._dirtyRaFieldDeltasByUNo = window._dirtyRaFieldDeltasByUNo || {};
+  window.stuIdKeyRaV1211 = function(s, i) {
+    if (!s || typeof s !== "object") return "IDX_" + i;
+    const em = String(s.emisId || "").trim(); if (em) return "E_" + em;
+    const nm = String(s.nameEn || s.nameTa || s.name || "").trim().toUpperCase();
+    const rn = String(s.rollNo || "").trim();
+    if (nm) return "R_" + rn + "_" + nm;
+    const id = String(s.id || "").trim(); if (id) return "ID_" + id;
+    return rn ? ("RN_" + rn) : ("IDX_" + i);
+  };
+  window.recordPortalRaFieldDeltaV1211 = function(uNo, termStoreKey, stu, idx, delta) {
+    try {
+      const u = String(uNo || "").trim();
+      const tk = String(termStoreKey || "").trim();
+      if (!u || !tk || !stu || !delta) return;
+      const sec = String(stu.section || "A").trim();
+      const k = window.stuIdKeyRaV1211(stu, idx);
+      if (!window._dirtyRaFieldDeltasByUNo[u]) window._dirtyRaFieldDeltasByUNo[u] = {};
+      if (!window._dirtyRaFieldDeltasByUNo[u][tk]) window._dirtyRaFieldDeltasByUNo[u][tk] = {};
+      if (!window._dirtyRaFieldDeltasByUNo[u][tk][sec]) window._dirtyRaFieldDeltasByUNo[u][tk][sec] = {};
+      const bucket = window._dirtyRaFieldDeltasByUNo[u][tk][sec][k] || { stuKey: k };
+      bucket.fallbackStudent = stu;
+      if (delta._fullReset === true) {
+        bucket._fullReset = true;
+        delete bucket.status;
+        delete bucket.marks;
+        delete bucket.markParts;
+      } else {
+        delete bucket._fullReset;
+        if (delta.status !== undefined) bucket.status = delta.status;
+        if (delta.marks && typeof delta.marks === "object") {
+          if (!bucket.marks) bucket.marks = {};
+          Object.assign(bucket.marks, delta.marks);
+        }
+        if (delta.markParts && typeof delta.markParts === "object") {
+          if (!bucket.markParts) bucket.markParts = {};
+          Object.keys(delta.markParts).forEach(sk => {
+            if (!bucket.markParts[sk]) bucket.markParts[sk] = {};
+            Object.assign(bucket.markParts[sk], delta.markParts[sk]);
+          });
+        }
+      }
+      window._dirtyRaFieldDeltasByUNo[u][tk][sec][k] = bucket;
+    } catch (_dErr) {}
+  };
+}
 let _examResultAnalysisStoreCache = null;
 
 
@@ -2902,6 +2951,9 @@ function on12thStudentMarkInput(idx, subKey, inpEl) {
   if (!rec.students[liveIdx].marks) rec.students[liveIdx].marks = {};
   const val = String(inpEl.value || "").trim().toUpperCase();
   rec.students[liveIdx].marks[subKey] = val;
+  if (typeof window.recordPortalRaFieldDeltaV1211 === "function") {
+    window.recordPortalRaFieldDeltaV1211(uNo, get12thTermStoreKey(_activeMidTermTermKey), rec.students[liveIdx], liveIdx, { marks: { [subKey]: val } });
+  }
   saveExamResultAnalysisStore(true);
 
   const calc = computeSchool12thResultAnalysis(uNo, _activeMidTermTermKey);
@@ -2952,6 +3004,13 @@ function on12thStudentSplitMarkInput(idx, subKey, partKey, inpEl) {
   stu.markParts[subKey][partKey] = val;
 
   const evalPart = ensureStudentSubjectMarkParts(stu, subKey, "12", true);
+  if (typeof window.recordPortalRaFieldDeltaV1211 === "function") {
+    const _tot12 = (stu.marks && stu.marks[subKey] != null) ? String(stu.marks[subKey]) : "";
+    window.recordPortalRaFieldDeltaV1211(uNo, get12thTermStoreKey(_activeMidTermTermKey), stu, liveIdx, {
+      markParts: { [subKey]: { [partKey]: val } },
+      marks: { [subKey]: _tot12 }
+    });
+  }
   saveExamResultAnalysisStore(true);
 
   const subTotEl = document.getElementById(`mt12SubTot_${idx}_${subKey}`);
@@ -3481,13 +3540,17 @@ function confirmAndExecuteMarkReset() {
   const targetSec = secSel ? String(secSel.value || "ALL").trim().toUpperCase() : "ALL";
   let resetCount = 0;
 
-  (rec.students || []).forEach(st => {
+  const _tkResetStore = is12 ? get12thTermStoreKey(_activeMidTermTermKey) : _activeMidTermTermKey;
+  (rec.students || []).forEach((st, stIdx) => {
     if (!st) return;
     const stSec = String(st.section || "A").trim().toUpperCase();
     if (targetSec !== "ALL" && stSec !== targetSec) return;
     st.status = "PRESENT";
     st.marks = is12 ? {} : { TAMIL: "", ENGLISH: "", MATHS: "", SCIENCE: "", SOCIAL: "" };
     st.markParts = {};
+    if (typeof window.recordPortalRaFieldDeltaV1211 === "function") {
+      window.recordPortalRaFieldDeltaV1211(uNo, _tkResetStore, st, stIdx, { _fullReset: true });
+    }
     resetCount++;
   });
 
@@ -3538,37 +3601,52 @@ function autoFillFullInternalPracticalMarksForSchool() {
     const rec12 = getSchool12thExamRecord(uNo, _activeMidTermTermKey);
     const secMap = {};
     (rec12.sections || []).forEach(s => { secMap[s.secId] = s; });
-    (rec12.students || []).forEach(stu => {
+    const _tk12Auto = get12thTermStoreKey(_activeMidTermTermKey);
+    (rec12.students || []).forEach((stu, stuIdx) => {
       if (stu.status === "LA" || stu.status === "AB" || stu.status === "HB") return;
       if (!stu.markParts) stu.markParts = {};
       const secObj = secMap[stu.section] || rec12.sections[0] || { groupSubjects: ["PHY", "CHE", "BIO", "MAT"] };
       const stu6Subs = get12thSection6Subjects(secObj);
+      const _cParts = {}, _cMarks = {};
       stu6Subs.forEach(sk => {
         const rule = getSubjectSplitRule("12", sk, stu.markParts);
         if (!stu.markParts[sk]) stu.markParts[sk] = { th: "", pr: "", in: "" };
+        let chg = false;
         if (rule.mode === "TH_PR_INT") {
-          if (!stu.markParts[sk].pr) stu.markParts[sk].pr = "20";
-          if (!stu.markParts[sk].in) stu.markParts[sk].in = "10";
+          if (!stu.markParts[sk].pr) { stu.markParts[sk].pr = "20"; _cParts[sk] = Object.assign(_cParts[sk] || {}, { pr: "20" }); chg = true; }
+          if (!stu.markParts[sk].in) { stu.markParts[sk].in = "10"; _cParts[sk] = Object.assign(_cParts[sk] || {}, { in: "10" }); chg = true; }
         } else if (rule.mode === "PR_INT_VOC") {
-          if (!stu.markParts[sk].pr) stu.markParts[sk].pr = "75";
-          if (!stu.markParts[sk].in) stu.markParts[sk].in = "25";
+          if (!stu.markParts[sk].pr) { stu.markParts[sk].pr = "75"; _cParts[sk] = Object.assign(_cParts[sk] || {}, { pr: "75" }); chg = true; }
+          if (!stu.markParts[sk].in) { stu.markParts[sk].in = "25"; _cParts[sk] = Object.assign(_cParts[sk] || {}, { in: "25" }); chg = true; }
         } else {
-          if (!stu.markParts[sk].in) stu.markParts[sk].in = "10";
+          if (!stu.markParts[sk].in) { stu.markParts[sk].in = "10"; _cParts[sk] = Object.assign(_cParts[sk] || {}, { in: "10" }); chg = true; }
         }
         ensureStudentSubjectMarkParts(stu, sk, "12", true);
+        if (chg && stu.marks && stu.marks[sk] != null) _cMarks[sk] = String(stu.marks[sk]);
       });
+      if (Object.keys(_cParts).length > 0 && typeof window.recordPortalRaFieldDeltaV1211 === "function") {
+        window.recordPortalRaFieldDeltaV1211(uNo, _tk12Auto, stu, stuIdx, { markParts: _cParts, marks: _cMarks });
+      }
     });
     saveExamResultAnalysisStore();
     renderSchoolMidTermModule();
     showToast("⚡ அனைத்து 12-ஆம் வகுப்பு மாணவர்களுக்கும் முழு Internal (10) & Practical (20) மதிப்பெண்கள் நிரப்பப்பட்டன!", "#0f766e", true);
   } else {
     const rec10 = getSchoolMidTermRecord(uNo, _activeMidTermTermKey, "10");
-    (rec10.students || []).forEach(stu => {
+    (rec10.students || []).forEach((stu, stuIdx) => {
       if (stu.status === "LA" || stu.status === "AB" || stu.status === "HB") return;
       if (!stu.markParts) stu.markParts = {};
       if (!stu.markParts.SCIENCE) stu.markParts.SCIENCE = { th: "", pr: "", in: "" };
-      if (!stu.markParts.SCIENCE.pr) stu.markParts.SCIENCE.pr = "25";
+      const wasEmpty = !stu.markParts.SCIENCE.pr;
+      if (wasEmpty) stu.markParts.SCIENCE.pr = "25";
       ensureStudentSubjectMarkParts(stu, "SCIENCE", "10", true);
+      if (wasEmpty && typeof window.recordPortalRaFieldDeltaV1211 === "function") {
+        const _sciTot = (stu.marks && stu.marks.SCIENCE != null) ? String(stu.marks.SCIENCE) : "";
+        window.recordPortalRaFieldDeltaV1211(uNo, _activeMidTermTermKey, stu, stuIdx, {
+          markParts: { SCIENCE: { pr: "25" } },
+          marks: { SCIENCE: _sciTot }
+        });
+      }
     });
     saveExamResultAnalysisStore();
     renderSchoolMidTermModule();
@@ -6777,6 +6855,13 @@ function on10thStudentSplitMarkInput(idx, subKey, partKey, inpEl) {
   }
 
   const evalPart = ensureStudentSubjectMarkParts(stu, subKey, "10", true);
+  if (typeof window.recordPortalRaFieldDeltaV1211 === "function") {
+    const _tot10 = (stu.marks && stu.marks[subKey] != null) ? String(stu.marks[subKey]) : "";
+    window.recordPortalRaFieldDeltaV1211(uNo, _activeMidTermTermKey, stu, liveIdx, {
+      markParts: { [subKey]: { [partKey]: val } },
+      marks: { [subKey]: _tot10 }
+    });
+  }
   saveExamResultAnalysisStore(true);
 
   const subTotEl = document.getElementById(`mt10SubTot_${idx}_${subKey}`);
@@ -6817,6 +6902,10 @@ function onMidTermStudentCellInput(idx, field, val, rerenderAll) {
   const st = (rec && Array.isArray(rec.students)) ? rec.students[idx] : null;
   if (!st) return;
   st[field] = val;
+  if (field === "status" && typeof window.recordPortalRaFieldDeltaV1211 === "function") {
+    const _tkSt = is12Cell ? get12thTermStoreKey(_activeMidTermTermKey) : _activeMidTermTermKey;
+    window.recordPortalRaFieldDeltaV1211(uNo, _tkSt, st, idx, { status: val });
+  }
   if (field === "gender") {
     // v11.15: Propagate edited Male/Female gender to Class Master & all sibling exam terms for this school/std!
     try {
@@ -6924,8 +7013,13 @@ function onMidTermStudentMarkInput(idx, subKey, inpEl) {
   if (!rec.students[liveIdx].marks) rec.students[liveIdx].marks = {};
   const val = String(inpEl.value || "").trim().toUpperCase();
   rec.students[liveIdx].marks[subKey] = val;
+  const _d10 = { marks: { [subKey]: val } };
   if (subKey !== "SCIENCE" && rec.students[liveIdx].markParts && rec.students[liveIdx].markParts[subKey]) {
     rec.students[liveIdx].markParts[subKey] = { th: val, pr: "", in: "" };
+    _d10.markParts = { [subKey]: { th: val, pr: "", in: "" } };
+  }
+  if (typeof window.recordPortalRaFieldDeltaV1211 === "function") {
+    window.recordPortalRaFieldDeltaV1211(uNo, _activeMidTermTermKey, rec.students[liveIdx], liveIdx, _d10);
   }
   saveExamResultAnalysisStore(true);
 

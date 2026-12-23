@@ -10401,8 +10401,75 @@ await Promise.all([
   const _dirtySecsSnap = _dirtySecsMap[targetUNo] ? Array.from(_dirtySecsMap[targetUNo]) : [];
   if (_dirtySecsMap[targetUNo]) _dirtySecsMap[targetUNo].clear();
   const _raPath = `ceosvg_live/exam_result_analysis_by_uno/${uEnc}`;
-  // v11.15 Shield #1: School Login Mark Entry Section-Level Atomic Merge via /__d1/ra_merge_section
+  // v12.06 Shield #0: True Field-Level Delta Merge via /__d1/ra_merge_section (allows multiple teachers in SAME school & SAME section to save simultaneously without overwriting each other!)
   const _isSchoolOnlyMode = !(document.body && document.body.classList.contains("admin-mode"));
+  const _fieldDeltaRoot = (window._dirtyRaFieldDeltasByUNo && window._dirtyRaFieldDeltasByUNo[targetUNo]) ? window._dirtyRaFieldDeltasByUNo[targetUNo] : null;
+  if (_isSchoolOnlyMode && !window._raBypassCloudUnionMergeStd && _fieldDeltaRoot && Object.keys(_fieldDeltaRoot).length > 0) {
+    const _deltaSnap = _fieldDeltaRoot;
+    delete window._dirtyRaFieldDeltasByUNo[targetUNo];
+    const _wBase = (typeof getWorkerBaseV85 === "function") ? getWorkerBaseV85() : "https://ceosvg-fb-cache.poovalingam1980.workers.dev";
+    const _tok = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") ||
+                 (typeof localStorage !== "undefined" ? localStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") || "";
+    let _allDeltaOk = true;
+    let _anyDeltaSent = false;
+    const _failedRestore = {};
+    for (const _tk of Object.keys(_deltaSnap)) {
+      const _secObj = _deltaSnap[_tk];
+      const _termRecNow = schoolRaPacket.terms && schoolRaPacket.terms[_tk];
+      if (!_termRecNow || _termRecNow.isSubmitted || _termRecNow.finalSubmitted || !Array.isArray(_termRecNow.students)) {
+        _allDeltaOk = false;
+        continue;
+      }
+      const _tMeta = Object.assign({}, _termRecNow);
+      delete _tMeta.students;
+      for (const _secStr of Object.keys(_secObj || {})) {
+        const _stuMap = _secObj[_secStr];
+        const _patches = Object.values(_stuMap || {}).filter(p => p && p.stuKey);
+        if (_patches.length === 0) continue;
+        const _secStus = _termRecNow.students.filter(s => s && String(s.section || "").trim() === _secStr);
+        _anyDeltaSent = true;
+        try {
+          const _mResp = await fetch(`${_wBase}/__d1/ra_merge_section`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...(_tok ? { "Authorization": "Bearer " + _tok } : {}) },
+            body: JSON.stringify({
+              uNo: String(targetUNo).trim(),
+              termKey: _tk,
+              section: _secStr,
+              deltaMode: true,
+              patches: _patches,
+              students: _secStus,
+              termMeta: _tMeta,
+              updatedAt: new Date().toISOString(),
+              fbBackup: false
+            })
+          });
+          if (_mResp && _mResp.status === 423) {
+            if (typeof showToast === "function") showToast("🔒 இந்தத் தேர்வு Final Submit செய்யப்பட்டு பூட்டப்பட்டுள்ளது! திருத்த Admin Unlock தேவை.", "#dc2626");
+            return;
+          }
+          const _mj = (_mResp && _mResp.ok) ? await _mResp.json().catch(() => null) : null;
+          if (!(_mResp && _mResp.ok && _mj && _mj.ok)) {
+            _allDeltaOk = false;
+            if (!_failedRestore[_tk]) _failedRestore[_tk] = {};
+            _failedRestore[_tk][_secStr] = _stuMap;
+          }
+        } catch (_deltaErr) {
+          _allDeltaOk = false;
+          if (!_failedRestore[_tk]) _failedRestore[_tk] = {};
+          _failedRestore[_tk][_secStr] = _stuMap;
+        }
+      }
+    }
+    if (Object.keys(_failedRestore).length > 0) {
+      window._dirtyRaFieldDeltasByUNo[targetUNo] = Object.assign(_failedRestore, window._dirtyRaFieldDeltasByUNo[targetUNo] || {});
+    }
+    if (_anyDeltaSent && _allDeltaOk) {
+      if (window.CEOSVG_OFFLINE_RETRY_QUEUE) window.CEOSVG_OFFLINE_RETRY_QUEUE.remove(_raPath);
+      return;
+    }
+  }
+  // v11.15 Shield #1: School Login Mark Entry Section-Level Atomic Merge via /__d1/ra_merge_section
   if (_isSchoolOnlyMode && !window._raBypassCloudUnionMergeStd && _dirtyTermsSnap.length === 1 && _dirtySecsSnap.length === 1) {
     const _onlyTk = _dirtyTermsSnap[0];
     const _onlySec = _dirtySecsSnap[0];
