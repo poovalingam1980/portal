@@ -8346,8 +8346,59 @@
     const s = (typeof activeSchoolSession !== "undefined" && activeSchoolSession) ? activeSchoolSession : null;
     if (!s || !s.uNo) { box.style.display = "none"; box.innerHTML = ""; return; }
 
+    // v12.09: Self-healing D1 trigger if any of the 4 live Exam Centre stores hasn't loaded yet
+    const _anyLiveStoreMissing = !(window._ceosvgDcs10LiveDataV1119 && Array.isArray(window._ceosvgDcs10LiveDataV1119.centres) && window._ceosvgDcs10LiveDataV1119.centres.length > 0)
+      || !(window._ceosvgDcs12LiveDataV1122 && Array.isArray(window._ceosvgDcs12LiveDataV1122.centres) && window._ceosvgDcs12LiveDataV1122.centres.length > 0);
+    if (_anyLiveStoreMissing && typeof window.hydrateAllInfraD1StoresV1147 === "function") {
+      const nowTs = Date.now();
+      if (!window._lastExamCentreAutoHydrateTsV1209 || (nowTs - window._lastExamCentreAutoHydrateTsV1209) > 3500) {
+        window._lastExamCentreAutoHydrateTsV1209 = nowTs;
+        window.hydrateAllInfraD1StoresV1147(true).catch(() => {});
+      }
+    }
+
+    // v12.09: Normalized multi-key matcher (uNo + DGE Code + UDISE Code + masterSchools lookup)
+    const normU = (v) => String(v == null ? "" : v).trim().replace(/^0+(?=\d)/, "");
+    const normDge = (v) => String(v == null ? "" : v).toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const normUdise = (v) => String(v == null ? "" : v).replace(/\D/g, "");
+
     const uNo = String(s.uNo).trim();
-    const dge = String(s.dgeNo || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const uNoNorm = normU(uNo);
+    const msRec = (typeof masterSchools !== "undefined" && Array.isArray(masterSchools))
+      ? masterSchools.find(m => m && normU(m.uNo) === uNoNorm)
+      : null;
+
+    const dgeSet = new Set(
+      [s.dgeNo, s.dgeCode, s.dge10, s.dge12, msRec && msRec.dgeNo, msRec && msRec.dgeCode, msRec && msRec.dge10, msRec && msRec.dge12]
+        .map(normDge).filter(Boolean)
+    );
+    const udiseSet = new Set(
+      [s.udiseNo, s.udise, s.udiseCode, msRec && msRec.udiseNo, msRec && msRec.udise]
+        .map(normUdise).filter(v => v.length >= 8)
+    );
+    const isSameUNo = (v) => {
+      const nv = normU(v);
+      return Boolean(nv && nv === uNoNorm);
+    };
+    const isHostCentreMatch = (c) => {
+      if (!c) return false;
+      if (isSameUNo(c.hostUNo)) return true;
+      const hd = normDge(c.hostDgeCode || c.dgeCode || "");
+      if (hd && dgeSet.has(hd)) return true;
+      const hu = normUdise(c.hostUdiseCode || c.udiseCode || "");
+      if (hu && udiseSet.has(hu)) return true;
+      return false;
+    };
+    const isAttachedSchoolMatch = (x) => {
+      if (!x) return false;
+      if (isSameUNo(x.uNo)) return true;
+      const xd = normDge(x.dgeCode || x.dgeNo || "");
+      if (xd && dgeSet.has(xd)) return true;
+      const xu = normUdise(x.udiseCode || x.udiseNo || x.udise || "");
+      if (xu && udiseSet.has(xu)) return true;
+      return false;
+    };
+
     const ext = typeof getSchoolExtra === "function" ? getSchoolExtra(uNo) : ((typeof schoolExtraDataStore !== "undefined" && schoolExtraDataStore[uNo]) || {});
     const cards = [];
 
@@ -8355,9 +8406,17 @@
     let c10 = null, isHost10 = false;
     const d10 = window._ceosvgDcs10LiveDataV1119;
     if (d10 && Array.isArray(d10.centres)) {
-      c10 = d10.centres.find(c => String(c.hostUNo) === uNo);
+      c10 = d10.centres.find(isHostCentreMatch);
       if (c10) isHost10 = true;
-      else c10 = d10.centres.find(c => (c.schools || []).some(x => String(x.uNo) === uNo || (dge && String(x.dgeCode) === dge)));
+      else c10 = d10.centres.find(c => (c.schools || []).some(isAttachedSchoolMatch));
+    }
+    if (!c10 && typeof getEffectiveExamCentres10List === "function") {
+      const eff10 = getEffectiveExamCentres10List();
+      const h10 = Array.isArray(eff10) ? eff10.find(x => isSameUNo(x.uNo) || (x.udiseNo && udiseSet.has(normUdise(x.udiseNo)))) : null;
+      if (h10 && h10.centreCode) {
+        isHost10 = true;
+        c10 = { centreCode: h10.centreCode, hostNameTa: h10.nameTa || h10.centreName || s.nameTa, totalCandidates: h10.totalCandidates || 0, schools: [] };
+      }
     }
     if (!c10 && ext && ext.dcs10Link && ext.dcs10Link.attachedCentre10Code) {
       isHost10 = Boolean(ext.dcs10Link.is10thCentreHost);
@@ -8366,7 +8425,7 @@
     if (c10) {
       const schList = c10.schools || [];
       const chips = isHost10 && schList.length > 1
-        ? schList.filter(x => String(x.uNo) !== uNo).map(x => `<span style="background:rgba(255,255,255,0.12);border:1px solid rgba(134,239,172,0.4);color:#dcfce7;font-size:0.66rem;font-weight:700;padding:1px 6px;border-radius:5px;">${esc30(x.nameTa || x.schoolName)}</span>`).join("")
+        ? schList.filter(x => !isAttachedSchoolMatch(x)).map(x => `<span style="background:rgba(255,255,255,0.12);border:1px solid rgba(134,239,172,0.4);color:#dcfce7;font-size:0.66rem;font-weight:700;padding:1px 6px;border-radius:5px;">${esc30(x.nameTa || x.schoolName)}</span>`).join("")
         : "";
       cards.push(buildDarkCentreCardV1130({
         borderCol: isHost10 ? "#22c55e" : "#38bdf8",
@@ -8385,9 +8444,9 @@
     let p10 = null, isHostP10 = false;
     const dp10 = window._ceosvgPrac10LiveDataV1125;
     if (dp10 && Array.isArray(dp10.centres)) {
-      p10 = dp10.centres.find(c => String(c.hostUNo) === uNo);
+      p10 = dp10.centres.find(isHostCentreMatch);
       if (p10) isHostP10 = true;
-      else p10 = dp10.centres.find(c => (c.schools || []).some(x => String(x.uNo) === uNo));
+      else p10 = dp10.centres.find(c => (c.schools || []).some(isAttachedSchoolMatch));
     }
     if (!p10 && ext && ext.prac10Link && ext.prac10Link.centreNo) {
       isHostP10 = Boolean(ext.prac10Link.is10thPracHost);
@@ -8415,9 +8474,17 @@
     let c12 = null, isHost12 = false;
     const d12 = window._ceosvgDcs12LiveDataV1122;
     if (d12 && Array.isArray(d12.centres)) {
-      c12 = d12.centres.find(c => String(c.hostUNo) === uNo);
+      c12 = d12.centres.find(isHostCentreMatch);
       if (c12) isHost12 = true;
-      else c12 = d12.centres.find(c => (c.schools || []).some(x => String(x.uNo) === uNo || (dge && String(x.dgeCode) === dge)));
+      else c12 = d12.centres.find(c => (c.schools || []).some(isAttachedSchoolMatch));
+    }
+    if (!c12 && typeof getEffectiveExamCentres12List === "function") {
+      const eff12 = getEffectiveExamCentres12List();
+      const h12 = Array.isArray(eff12) ? eff12.find(x => isSameUNo(x.uNo) || (x.udiseNo && udiseSet.has(normUdise(x.udiseNo)))) : null;
+      if (h12 && h12.centreCode) {
+        isHost12 = true;
+        c12 = { centreCode: h12.centreCode, hostNameTa: h12.nameTa || h12.centreName || s.nameTa, totalCandidates: h12.totalCandidates || 0, schools: [] };
+      }
     }
     if (!c12 && ext && ext.dcs12Link && ext.dcs12Link.attachedCentre12Code) {
       isHost12 = Boolean(ext.dcs12Link.is12thCentreHost);
@@ -8426,7 +8493,7 @@
     if (c12) {
       const schList12 = c12.schools || [];
       const chips = isHost12 && schList12.length > 1
-        ? schList12.filter(x => String(x.uNo) !== uNo).map(x => `<span style="background:rgba(255,255,255,0.12);border:1px solid rgba(196,181,253,0.45);color:#ede9fe;font-size:0.66rem;font-weight:700;padding:1px 6px;border-radius:5px;">${esc30(x.nameTa || x.schoolName)}</span>`).join("")
+        ? schList12.filter(x => !isAttachedSchoolMatch(x)).map(x => `<span style="background:rgba(255,255,255,0.12);border:1px solid rgba(196,181,253,0.45);color:#ede9fe;font-size:0.66rem;font-weight:700;padding:1px 6px;border-radius:5px;">${esc30(x.nameTa || x.schoolName)}</span>`).join("")
         : "";
       cards.push(buildDarkCentreCardV1130({
         borderCol: isHost12 ? "#a78bfa" : "#c084fc",
@@ -8445,9 +8512,9 @@
     let p12 = null, isHostP12 = false;
     const dp12 = window._ceosvgPrac12LiveDataV1124;
     if (dp12 && Array.isArray(dp12.centres)) {
-      p12 = dp12.centres.find(c => String(c.hostUNo) === uNo);
+      p12 = dp12.centres.find(isHostCentreMatch);
       if (p12) isHostP12 = true;
-      else p12 = dp12.centres.find(c => (c.schools || []).some(x => String(x.uNo) === uNo));
+      else p12 = dp12.centres.find(c => (c.schools || []).some(isAttachedSchoolMatch));
     }
     if (!p12 && ext && ext.prac12Link && ext.prac12Link.centreNo) {
       isHostP12 = Boolean(ext.prac12Link.is12thPracHost);
@@ -8552,7 +8619,10 @@
       if (typeof window.loadAdminSchoolLocationsFromD1V1130 === "function") jobs.push(Promise.resolve().then(() => window.loadAdminSchoolLocationsFromD1V1130()));
       if (typeof window.loadAdminSchoolFacilitiesFromD1V1142 === "function") jobs.push(Promise.resolve().then(() => window.loadAdminSchoolFacilitiesFromD1V1142()));
       await Promise.allSettled(jobs);
-      _d1AuxLoadedOnce = true;
+      // v12.09: Mark loaded ONLY when core 10th & 12th Exam Centre stores actually received data (allows automatic retry if early fetch happened before auth/network ready)
+      const _has10 = Boolean(window._ceosvgDcs10LiveDataV1119 && Array.isArray(window._ceosvgDcs10LiveDataV1119.centres) && window._ceosvgDcs10LiveDataV1119.centres.length > 0);
+      const _has12 = Boolean(window._ceosvgDcs12LiveDataV1122 && Array.isArray(window._ceosvgDcs12LiveDataV1122.centres) && window._ceosvgDcs12LiveDataV1122.centres.length > 0);
+      _d1AuxLoadedOnce = (_has10 && _has12);
       refreshActiveInfraViewsV1147();
       return true;
     })().finally(() => { _d1AuxLoadingPromise = null; });

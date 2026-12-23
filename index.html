@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="ta">
 <head>
-<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v12.11)</title>
+<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v12.12)</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <script>
 // === CEOSVG v11.49: Auto-Detect Newer Live index.html & Bypass Stale Browser Cache ===
 (function(){
-  var CUR_VER = "v12.11";
+  var CUR_VER = "v12.12";
   document.addEventListener("DOMContentLoaded", function() {
     var b = document.getElementById("portalVersionLoginBadge");
     if (b) b.textContent = "பதிப்பு " + CUR_VER;
@@ -9335,7 +9335,7 @@ label[for] { cursor: pointer; }
 
   const MODULES = {
     ra: "data/portal-ra-engine.js?v=11.64",
-    infra: "data/portal-infra-modules.js?v=12.08"
+    infra: "data/portal-infra-modules.js?v=12.09"
   };
   const loaded = { ra: false, infra: false };
   const loading = { ra: null, infra: null };
@@ -9440,7 +9440,7 @@ label[for] { cursor: pointer; }
     window.switchAdminTab.__ceosvgLazyWrappedV1147 = true;
   }
 
-  // Wrap School login & tab switching to lazy-load post-login modules seamlessly
+  // Wrap School login, Admin Inspect & tab switching to lazy-load post-login modules seamlessly
   if (typeof window.loginAsSchool === "function" && !window.loginAsSchool.__ceosvgLazyWrappedV1147) {
     const _origLoginSchool = window.loginAsSchool;
     window.loginAsSchool = function() {
@@ -9451,6 +9451,20 @@ label[for] { cursor: pointer; }
       return res;
     };
     window.loginAsSchool.__ceosvgLazyWrappedV1147 = true;
+  }
+
+  // v12.12: Also wrap adminInspectSchoolPortal so Exam Centres banner always loads when Admin inspects any school!
+  if (typeof window.adminInspectSchoolPortal === "function" && !window.adminInspectSchoolPortal.__ceosvgLazyWrappedV1212) {
+    const _origInspectSch = window.adminInspectSchoolPortal;
+    window.adminInspectSchoolPortal = function() {
+      const res = _origInspectSch.apply(this, arguments);
+      loadAllPostLogin().then(() => {
+        if (typeof window.hydrateAllInfraD1StoresV1147 === "function") window.hydrateAllInfraD1StoresV1147(false);
+        else if (typeof window.renderSchoolAllExamCentresBannerV1147 === "function") window.renderSchoolAllExamCentresBannerV1147();
+      }).catch(() => {});
+      return res;
+    };
+    window.adminInspectSchoolPortal.__ceosvgLazyWrappedV1212 = true;
   }
 
   if (typeof window.switchSchoolTab === "function" && !window.switchSchoolTab.__ceosvgLazyWrappedV1147) {
