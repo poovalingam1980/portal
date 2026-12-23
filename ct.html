@@ -394,6 +394,7 @@ const HSC12_SUB_META = {
   VOC_PR: { label: "Voc. (Pr)", shortEn: "Voc Pr", mode: "PR_INT_VOC", maxPr: 75, maxInt: 25 }
 };
 
+const CT_APP_VERSION = "v2.12";
 let state = {
   session: null,
   token: "",
@@ -403,7 +404,8 @@ let state = {
   activeTab: "ENTRY",
   viewMode: localStorage.getItem(VIEW_MODE_KEY) || (window.innerWidth >= 820 ? "TABLE" : "CARD"),
   progressStuIdx: "ALL",
-  dirty: false
+  dirty: false,
+  dirtyDeltas: {}
 };
 
 function esc(s) {
@@ -1105,6 +1107,77 @@ function normVal(raw, max) {
   return String(Math.max(0, Math.min(max, Math.round(n))));
 }
 
+function stuIdKeyV212(s, i) {
+  if (!s || typeof s !== "object") return "IDX_" + i;
+  const em = String(s.emisId || "").trim(); if (em) return "E_" + em;
+  const nm = String(s.nameEn || s.nameTa || s.name || "").trim().toUpperCase();
+  const rn = String(s.rollNo || "").trim();
+  if (nm) return "R_" + rn + "_" + nm;
+  const id = String(s.id || "").trim(); if (id) return "ID_" + id;
+  return rn ? ("RN_" + rn) : ("IDX_" + i);
+}
+
+function getDeltaScopeKeyV212() {
+  const asg = getCurrentAssign();
+  if (!asg) return "";
+  return `${asg.uNo}::${getTermStoreKey(asg.std, state.termKey)}::${String(asg.secId || "").trim()}`;
+}
+
+function recordFieldDeltaV212(origIdx, stu, delta) {
+  const scope = getDeltaScopeKeyV212();
+  if (!scope || !stu) return;
+  if (!state.dirtyDeltas[scope]) state.dirtyDeltas[scope] = {};
+  const k = stuIdKeyV212(stu, origIdx);
+  const bucket = state.dirtyDeltas[scope][k] || { stuKey: k, origIdx };
+  bucket.origIdx = origIdx;
+  if (delta._fullReset === true) {
+    bucket._fullReset = true;
+    delete bucket.status;
+    delete bucket.marks;
+    delete bucket.markParts;
+  } else {
+    delete bucket._fullReset;
+    if (delta.status !== undefined) bucket.status = delta.status;
+    if (delta.marks && typeof delta.marks === "object") {
+      if (!bucket.marks) bucket.marks = {};
+      Object.assign(bucket.marks, delta.marks);
+    }
+    if (delta.markParts && typeof delta.markParts === "object") {
+      if (!bucket.markParts) bucket.markParts = {};
+      Object.keys(delta.markParts).forEach(sk => {
+        if (!bucket.markParts[sk]) bucket.markParts[sk] = {};
+        Object.assign(bucket.markParts[sk], delta.markParts[sk]);
+      });
+    }
+  }
+  state.dirtyDeltas[scope][k] = bucket;
+  state.dirty = true;
+  updateSaveButtonBadgeV212();
+}
+
+function countPendingDeltasV212() {
+  const scope = getDeltaScopeKeyV212();
+  const map = (scope && state.dirtyDeltas[scope]) ? state.dirtyDeltas[scope] : {};
+  let stuCount = 0, fieldCount = 0;
+  Object.values(map).forEach(b => {
+    stuCount++;
+    if (b._fullReset) { fieldCount++; return; }
+    if (b.status !== undefined) fieldCount++;
+    if (b.marks) fieldCount += Object.keys(b.marks).length;
+    if (b.markParts) Object.values(b.markParts).forEach(p => { fieldCount += Object.keys(p || {}).length; });
+  });
+  return { stuCount, fieldCount };
+}
+
+function updateSaveButtonBadgeV212() {
+  const btn = document.getElementById("btnSaveCloud");
+  if (!btn || btn.disabled) return;
+  const { fieldCount } = countPendingDeltasV212();
+  btn.textContent = fieldCount > 0
+    ? `💾 Cloud-இல் சேமி / Save (${fieldCount} மாற்றங்கள்)`
+    : "💾 Cloud-இல் சேமி / Save Marks";
+}
+
 function onSingleMark(origIdx, sk, inp) {
   const rec = getActiveTermRecord();
   const stu = rec && rec.students[origIdx];
@@ -1112,8 +1185,9 @@ function onSingleMark(origIdx, sk, inp) {
   const v = normVal(inp.value, 100);
   if (inp.value !== v && v !== "AB" && v !== "EX" && v !== "") inp.value = v;
   if (!stu.marks) stu.marks = {};
+  const prev = String(stu.marks[sk] != null ? stu.marks[sk] : "");
   stu.marks[sk] = v;
-  state.dirty = true;
+  if (prev !== v) recordFieldDeltaV212(origIdx, stu, { marks: { [sk]: v } });
   refreshRowOrCard(origIdx);
 }
 
@@ -1125,9 +1199,13 @@ function onSplitMark(origIdx, sk, part, max, inp) {
   if (inp.value !== v && v !== "AB" && v !== "EX" && v !== "") inp.value = v;
   if (!stu.markParts) stu.markParts = {};
   if (!stu.markParts[sk]) stu.markParts[sk] = { th: "", pr: "", in: "" };
+  const prev = String(stu.markParts[sk][part] != null ? stu.markParts[sk][part] : "");
   stu.markParts[sk][part] = v;
-  state.dirty = true;
   refreshRowOrCard(origIdx, sk);
+  if (prev !== v) {
+    const compTot = (stu.marks && stu.marks[sk] != null) ? String(stu.marks[sk]) : "";
+    recordFieldDeltaV212(origIdx, stu, { markParts: { [sk]: { [part]: v } }, marks: { [sk]: compTot } });
+  }
 }
 
 function refreshRowOrCard(origIdx, sk) {
@@ -1161,9 +1239,10 @@ function refreshRowOrCard(origIdx, sk) {
 
 function onStatusChange(origIdx, val) {
   const rec = getActiveTermRecord();
-  if (!rec || !rec.students[origIdx]) return;
-  rec.students[origIdx].status = val;
-  state.dirty = true;
+  const stu = rec && rec.students[origIdx];
+  if (!stu) return;
+  stu.status = val;
+  recordFieldDeltaV212(origIdx, stu, { status: val });
   renderMarkEntryView();
 }
 
@@ -1173,34 +1252,63 @@ function autoFillIntPr() {
   if (!asg || !rec || !isSplitExam(state.termKey)) return;
   const subs = getActiveSubjects(rec, asg);
   let cnt = 0;
-  getSectionStudents().forEach(({ stu }) => {
+  getSectionStudents().forEach(({ stu, origIdx }) => {
     if (stu.status && stu.status !== "PRESENT") return;
     if (!stu.markParts) stu.markParts = {};
+    const changedParts = {};
+    const changedMarks = {};
     subs.forEach(sub => {
       if (sub.mode === "SINGLE") return;
       if (!stu.markParts[sub.key]) stu.markParts[sub.key] = { th: "", pr: "", in: "" };
-      if (sub.mode === "SCI_75_25" && !stu.markParts[sub.key].pr) { stu.markParts[sub.key].pr = "25"; cnt++; }
-      if (sub.mode === "TH_PR_INT") {
-        if (!stu.markParts[sub.key].pr) { stu.markParts[sub.key].pr = "20"; cnt++; }
-        if (!stu.markParts[sub.key].in) { stu.markParts[sub.key].in = "10"; cnt++; }
+      let subChanged = false;
+      if (sub.mode === "SCI_75_25" && !stu.markParts[sub.key].pr) {
+        stu.markParts[sub.key].pr = "25";
+        changedParts[sub.key] = Object.assign(changedParts[sub.key] || {}, { pr: "25" });
+        cnt++; subChanged = true;
       }
-      if (sub.mode === "TH_INT" && !stu.markParts[sub.key].in) { stu.markParts[sub.key].in = "10"; cnt++; }
-      if (sub.mode === "PR_INT_VOC" && !stu.markParts[sub.key].in) { stu.markParts[sub.key].in = "25"; cnt++; }
+      if (sub.mode === "TH_PR_INT") {
+        if (!stu.markParts[sub.key].pr) {
+          stu.markParts[sub.key].pr = "20";
+          changedParts[sub.key] = Object.assign(changedParts[sub.key] || {}, { pr: "20" });
+          cnt++; subChanged = true;
+        }
+        if (!stu.markParts[sub.key].in) {
+          stu.markParts[sub.key].in = "10";
+          changedParts[sub.key] = Object.assign(changedParts[sub.key] || {}, { in: "10" });
+          cnt++; subChanged = true;
+        }
+      }
+      if (sub.mode === "TH_INT" && !stu.markParts[sub.key].in) {
+        stu.markParts[sub.key].in = "10";
+        changedParts[sub.key] = Object.assign(changedParts[sub.key] || {}, { in: "10" });
+        cnt++; subChanged = true;
+      }
+      if (sub.mode === "PR_INT_VOC" && !stu.markParts[sub.key].in) {
+        stu.markParts[sub.key].in = "25";
+        changedParts[sub.key] = Object.assign(changedParts[sub.key] || {}, { in: "25" });
+        cnt++; subChanged = true;
+      }
+      if (subChanged) {
+        evalSubject(stu, sub, asg.std, true);
+        if (stu.marks && stu.marks[sub.key] != null) changedMarks[sub.key] = String(stu.marks[sub.key]);
+      }
     });
+    if (Object.keys(changedParts).length > 0) {
+      recordFieldDeltaV212(origIdx, stu, { markParts: changedParts, marks: changedMarks });
+    }
   });
-  state.dirty = true;
   renderMarkEntryView();
   showToast(`⚡ ${cnt} Internal / Practical மதிப்பெண்கள் நிரப்பப்பட்டன!`);
 }
 
 function resetSectionMarks() {
   if (!confirm("⚠️ இப்பிரிவின் இத்தேர்வு மதிப்பெண்கள் அனைத்தையும் அழிக்கவா? / Clear all marks for this section & exam?")) return;
-  getSectionStudents().forEach(({ stu }) => {
+  getSectionStudents().forEach(({ stu, origIdx }) => {
     stu.marks = {};
     stu.markParts = {};
     stu.status = "PRESENT";
+    recordFieldDeltaV212(origIdx, stu, { _fullReset: true });
   });
-  state.dirty = true;
   renderMarkEntryView();
   showToast("🔄 மதிப்பெண்கள் நீக்கப்பட்டன — சேமி அழுத்தவும் / Marks cleared — Tap Save", "#d97706");
 }
@@ -1209,22 +1317,76 @@ async function saveToCloud(notify) {
   const asg = getCurrentAssign();
   const rec = getActiveTermRecord();
   if (!asg || !rec || !state.raPkt) return;
+  const scope = getDeltaScopeKeyV212();
+  const deltaMap = (scope && state.dirtyDeltas[scope]) ? state.dirtyDeltas[scope] : {};
+  const deltaEntries = Object.values(deltaMap);
+  if (deltaEntries.length === 0) {
+    state.dirty = false;
+    updateSaveButtonBadgeV212();
+    if (notify) showToast("ℹ️ சேமிக்கப் புதிய மாற்றங்கள் எதுவும் இல்லை / No new changes to save.", "#0284c7");
+    return;
+  }
   const btn = document.getElementById("btnSaveCloud");
-  btn.disabled = true; btn.textContent = "⏳ சேமிக்கப்படுகிறது / Saving...";
+  btn.disabled = true; btn.textContent = "⏳ மாற்றங்கள் மட்டும் சேமிக்கப்படுகிறது...";
   try {
-    rec.updatedAt = new Date().toISOString();
-    state.raPkt.updatedAt = rec.updatedAt;
-    const ok = await d1UpsertNode(`ceosvg_live/exam_result_analysis_by_uno/${asg.uNo}`, state.raPkt);
-    if (ok) {
-      state.dirty = false;
-      if (notify) showToast("✅ Cloud D1-இல் சேமிக்கப்பட்டது / Saved Successfully!", "#15803d");
+    const nowIso = new Date().toISOString();
+    rec.updatedAt = nowIso;
+    state.raPkt.updatedAt = nowIso;
+    const tk = getTermStoreKey(asg.std, state.termKey);
+    const secStr = String(asg.secId || "").trim();
+    const mySecStus = getSectionStudents().map(x => x.stu);
+    const patches = deltaEntries.map(b => {
+      const p = { stuKey: b.stuKey };
+      if (b._fullReset) p._fullReset = true;
+      if (b.status !== undefined) p.status = b.status;
+      if (b.marks) p.marks = b.marks;
+      if (b.markParts) p.markParts = b.markParts;
+      const curStu = rec.students && rec.students[b.origIdx];
+      if (curStu) p.fallbackStudent = curStu;
+      return p;
+    });
+    const termMeta = Object.assign({}, rec);
+    delete termMeta.students;
+
+    const tok = state.token || await getWorkerToken(asg.uNo);
+    const r = await fetch(`${WORKER_BASE}/__d1/ra_merge_section`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(tok ? { "Authorization": "Bearer " + tok } : {}) },
+      body: JSON.stringify({
+        uNo: String(asg.uNo).trim(),
+        termKey: tk,
+        section: secStr,
+        deltaMode: true,
+        patches: patches,
+        students: mySecStus,
+        termMeta: termMeta,
+        updatedAt: nowIso,
+        fbBackup: false
+      })
+    });
+    if (r && r.status === 423) {
+      showToast("🔒 இத்தேர்வு இறுதிச் சமர்ப்பிப்பு (Final Submitted) செய்யப்பட்டுவிட்டது — மாற்ற முடியாது!", "#dc2626");
+      return;
+    }
+    const respJson = (r && r.ok) ? await r.json().catch(() => null) : null;
+    if (r && r.ok && respJson && respJson.ok) {
+      delete state.dirtyDeltas[scope];
+      state.dirty = Object.keys(state.dirtyDeltas).some(k => Object.keys(state.dirtyDeltas[k] || {}).length > 0);
+      if (notify) {
+        if (respJson.deltaMode) {
+          showToast(`✅ ${respJson.updatedStudents || patches.length} மாணவர் (${respJson.updatedFields || 0} மாற்றங்கள்) மட்டும் Cloud D1-இல் பாதுகாப்பாகச் சேமிக்கப்பட்டன!`, "#15803d");
+        } else {
+          showToast(`✅ பிரிவு ${secStr} மட்டும் Cloud D1-இல் பாதுகாப்பாகச் சேமிக்கப்பட்டது!`, "#15803d");
+        }
+      }
     } else {
-      showToast("⚠️ சேமிப்பில் பிழை / Save Failed!", "#dc2626");
+      showToast("⚠️ சேமிப்பில் பிழை / Save Failed! இணைய இணைப்பைச் சரிபார்க்கவும்.", "#dc2626");
     }
   } catch (e) {
     showToast("❌ இணைப்புப் பிழை / Network Error!", "#dc2626");
   } finally {
-    btn.disabled = false; btn.textContent = "💾 Cloud-இல் சேமி / Save Marks";
+    btn.disabled = false;
+    updateSaveButtonBadgeV212();
   }
 }
 
@@ -1493,6 +1655,7 @@ function switchTab(t) {
 async function onExamChange(tk) {
   if (state.dirty) await saveToCloud(false);
   state.termKey = tk;
+  updateSaveButtonBadgeV212();
   switchTab(state.activeTab);
 }
 
@@ -1510,6 +1673,7 @@ async function loadSchoolResultData() {
   await getWorkerToken(asg.uNo);
   const pkt = await d1ReadNode(`ceosvg_live/exam_result_analysis_by_uno/${asg.uNo}`);
   state.raPkt = (pkt && typeof pkt === "object") ? pkt : { terms: {} };
+  updateSaveButtonBadgeV212();
   switchTab(state.activeTab);
 }
 
