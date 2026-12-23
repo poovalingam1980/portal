@@ -1957,14 +1957,46 @@ try {
   }
 } catch (_kpiErr) {}
 }
-function cycleFlashNews() {
-if (districtCirculars.length === 0) return;
-flashIndex = (flashIndex + 1) % districtCirculars.length;
-const c = districtCirculars[flashIndex];
-const el = document.getElementById("flashTickerText");
-if (el) {
-el.textContent = `[${c.category} - ${c.headline}] ${c.desc}`;
+function getActiveAdminLedCircularsV1213() {
+  const list = Array.isArray(districtCirculars) ? districtCirculars.filter(c => c && (c.headline || c.title || c.desc)) : [];
+  if (typeof activeSchoolSession !== "undefined" && activeSchoolSession && activeSchoolSession.uNo && typeof doesCircularMatchSchool === "function") {
+    return list.filter(c => doesCircularMatchSchool(c, activeSchoolSession));
+  }
+  return list;
 }
+function syncLedCircularTickerV1213() {
+  const el = document.getElementById("flashTickerText");
+  const nextBtn = document.getElementById("ledTickerNextBtnV1213");
+  if (!el) return;
+  const list = getActiveAdminLedCircularsV1213();
+  if (list.length === 0) {
+    el.innerHTML = `<span class="led-marquee-track led-idle">✦ முதன்மைக் கல்வி அலுவலகம், சிவகங்கை — நிர்வாகி முகப்பிலிருந்து புதிய அறிவிப்புகள் ஏதுமில்லை ✦</span>`;
+    if (nextBtn) nextBtn.style.display = "none";
+    return;
+  }
+  const combined = list.map((c, idx) => {
+    const cat = escapeHtmlAttr(c.category || "அறிவிப்பு");
+    const hd = escapeHtmlAttr(c.headline || c.title || "");
+    const ds = escapeHtmlAttr(c.desc || "").replace(/\s+/g, " ").trim();
+    return `<span class="led-item"><span class="led-tag">[${cat}]</span> <strong>${hd}</strong>${ds ? " — " + ds : ""}</span>`;
+  }).join(`<span class="led-sep"> ◆ </span>`);
+  el.innerHTML = `<div class="led-marquee-track" title="அறிவிப்புகளைப் பார்க்க கிளிக் செய்க">${combined}</div>`;
+  if (nextBtn) nextBtn.style.display = list.length > 1 ? "inline-flex" : "none";
+}
+if (typeof window !== "undefined") window.syncLedCircularTickerV1213 = syncLedCircularTickerV1213;
+
+function cycleFlashNews() {
+  const list = getActiveAdminLedCircularsV1213();
+  if (list.length === 0) { syncLedCircularTickerV1213(); return; }
+  flashIndex = (flashIndex + 1) % list.length;
+  const c = list[flashIndex];
+  const el = document.getElementById("flashTickerText");
+  if (el) {
+    const cat = escapeHtmlAttr(c.category || "அறிவிப்பு");
+    const hd = escapeHtmlAttr(c.headline || c.title || "");
+    const ds = escapeHtmlAttr(c.desc || "").replace(/\s+/g, " ").trim();
+    el.innerHTML = `<div class="led-marquee-track"><span class="led-item"><span class="led-tag">[${cat}]</span> <strong>${hd}</strong>${ds ? " — " + ds : ""}</span></div>`;
+  }
 }
 function switchMainView(viewName) {
   setTimeout(() => { if (typeof sendLiveUserHeartbeat === "function") sendLiveUserHeartbeat(); }, 50);
@@ -6279,10 +6311,13 @@ try {
   if (typeof window.syncDynamicPortalHeaderV1092 === "function") window.syncDynamicPortalHeaderV1092(s);
 } catch (e) {}
 const _isAdmInspV1083 = Boolean(activeSchoolSession && activeSchoolSession.isAdminInspection);
+const admOnlyBarV1213 = document.getElementById("schAdminInspectOnlyBarV1213");
+if (admOnlyBarV1213) admOnlyBarV1213.style.display = _isAdmInspV1083 ? "flex" : "none";
 const backToAdmBtn = document.getElementById("schBackToAdminBtn");
 if (backToAdmBtn) backToAdmBtn.style.display = _isAdmInspV1083 ? "inline-flex" : "none";
 const admSwitchWrap = document.getElementById("schAdminSwitchWrap");
 if (admSwitchWrap) admSwitchWrap.style.display = _isAdmInspV1083 ? "flex" : "none";
+if (typeof syncLedCircularTickerV1213 === "function") syncLedCircularTickerV1213();
 document.getElementById("schFormSn").textContent = s.sn || "-";
 document.getElementById("schFormUNo").value = s.uNo;
 document.getElementById("schFormUdise").value = s.udiseNo;
@@ -9503,13 +9538,11 @@ districtCirculars = [];
 safeSetStorage("CEOSVG_CIRCULARS", []);
 renderAdminCircularsList();
 if (activeSchoolSession) renderSchoolDashboard();
-const el = document.getElementById("flashTickerText");
-if (el) {
-el.textContent = "📢 [முக்கிய அறிவிப்பு] சிவகங்கை மாவட்ட 282 பள்ளிகளின் ஆசிரியர்கள் மற்றும் மாணவர்கள் விவரங்கள் TN EMIS பதிவேட்டிலிருந்து இணைக்கப்பட்டு நேரடி ஒத்திசைவு செய்யப்பட்டுள்ளது.";
-}
+if (typeof syncLedCircularTickerV1213 === "function") syncLedCircularTickerV1213();
 showToast("🗑️ பள்ளிகளுக்கு அனுப்பப்பட்ட அனைத்துச் சுற்றறிக்கைகளும் நீக்கப்பட்டன!", "#ef4444");
 }
 function renderAdminCircularsList() {
+if (typeof syncLedCircularTickerV1213 === "function") try { syncLedCircularTickerV1213(); } catch (_ledErr) {}
 const countBadge1 = document.getElementById("admChooserCircularCount");
 if (countBadge1) countBadge1.textContent = `📢 ${districtCirculars.length} சுற்றறிக்கைகள்`;
 const countBadge2 = document.getElementById("admDirectBoxCirBadge");
