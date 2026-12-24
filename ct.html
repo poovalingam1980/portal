@@ -243,7 +243,8 @@
     .reg-table { font-size: 8.5pt; }
   }
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
 </head>
 <body>
 
@@ -541,79 +542,114 @@ async function deliverFileSmartV210(blob, filename, mimeType) {
   return false;
 }
 
-async function downloadElementAsPdf(elId, filename, orientation = "portrait", btnEl = null) {
-  const el = document.getElementById(elId);
-  if (!el) return;
-  if (typeof html2pdf === "undefined") {
-    showToast("ℹ️ PDF நூலகம் ஏற்றப்படுகிறது — Print வழியாக Save as PDF செய்யலாம்.", "#0284c7");
-    window.print();
+async function renderHtmlPagesToPdfV216(pageHtmlList, filename, orientation = "portrait", btnEl = null) {
+  const jsPDFCtor = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : (typeof window.jsPDF === "function" ? window.jsPDF : null);
+  if (!jsPDFCtor || typeof window.html2canvas !== "function") {
+    showToast("ℹ️ PDF நூலகம் ஏற்றப்படுகிறது — சில நொடிகள் கழித்து மீண்டும் அழுத்தவும்.", "#0284c7");
     return;
   }
   const origTxt = btnEl ? btnEl.textContent : "";
-  if (btnEl) { btnEl.disabled = true; btnEl.textContent = "⏳ PDF உருவாகிறது..."; }
-  let tempWrap = null;
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = "⏳ A4 PDF உருவாகிறது..."; }
+  let host = null;
   try {
     const isLand = String(orientation || "portrait").toLowerCase() === "landscape";
-    const targetW = isLand ? 1040 : 760;
-    const capId = "ctPdfCapIso_" + Date.now();
-    tempWrap = document.createElement("div");
-    tempWrap.id = capId;
-    tempWrap.style.cssText = `position:fixed; left:0; top:0; width:${targetW}px; min-width:${targetW}px; max-width:${targetW}px; margin:0; padding:6px 8px; background:#ffffff; z-index:-9999; opacity:0.01; pointer-events:none; box-sizing:border-box; overflow:visible;`;
-    const cloneEl = el.cloneNode(true);
-    cloneEl.removeAttribute("id");
-    cloneEl.style.cssText = `width:100%; min-width:100%; max-width:100%; margin:0; padding:0; border:none; border-radius:0; box-shadow:none; overflow:visible; background:#ffffff; box-sizing:border-box;`;
-    cloneEl.querySelectorAll(".no-print").forEach(n => n.remove());
-    cloneEl.querySelectorAll("td, th, div, span, strong, b").forEach(node => {
-      node.style.letterSpacing = "normal";
-      node.style.wordSpacing = "normal";
-      node.style.fontVariantLigatures = "normal";
-      if (/[\u0B80-\u0BFF]/.test(node.textContent || "")) {
-        node.style.fontFamily = "'Noto Sans Tamil', 'Nirmala UI', 'Latha', 'Segoe UI', Arial, sans-serif";
-      }
-    });
-    tempWrap.appendChild(cloneEl);
-    document.body.appendChild(tempWrap);
-    await new Promise(r => setTimeout(r, 40));
+    const targetW = isLand ? 1080 : 760;
+    const pdf = new jsPDFCtor({ orientation: isLand ? "landscape" : "portrait", unit: "mm", format: "a4", compress: true });
+    const pageW = pdf.internal.pageSize.getWidth();
+    const pageH = pdf.internal.pageSize.getHeight();
+    const margin = 6;
+    const availW = pageW - margin * 2;
+    const availH = pageH - margin * 2;
+    const renderScale = isAndroidApkWebViewV210() ? 1.75 : 2;
 
-    const worker = html2pdf().set({
-      margin: [5, 5, 6, 5],
-      filename: filename,
-      image: { type: "jpeg", quality: 0.95 },
-      html2canvas: {
-        scale: 2,
+    const hostId = "ctPdfHostV216_" + Date.now();
+    host = document.createElement("div");
+    host.id = hostId;
+    host.style.cssText = `position:absolute; left:0; top:0; margin:0; padding:0; width:${targetW}px; min-width:${targetW}px; max-width:${targetW}px; background:#ffffff; z-index:-9999; opacity:0.01; pointer-events:none; overflow:visible; box-sizing:border-box;`;
+    document.body.appendChild(host);
+
+    for (let i = 0; i < pageHtmlList.length; i++) {
+      host.innerHTML = `<div style="width:${targetW}px; background:#ffffff; margin:0; padding:0; box-sizing:border-box;">${pageHtmlList[i]}</div>`;
+      const pgEl = host.firstElementChild;
+      if (pgEl) {
+        pgEl.querySelectorAll("td, th, div, span, strong, b").forEach(node => {
+          node.style.letterSpacing = "normal";
+          node.style.wordSpacing = "normal";
+          node.style.fontVariantLigatures = "normal";
+          if (/[\u0B80-\u0BFF]/.test(node.textContent || "")) {
+            node.style.fontFamily = "'Noto Sans Tamil', 'Nirmala UI', 'Latha', 'Segoe UI', Arial, sans-serif";
+          }
+        });
+      }
+      await new Promise(r => setTimeout(r, 40));
+      const fullW = Math.max(targetW, (pgEl && pgEl.scrollWidth) || targetW);
+      const fullH = Math.max(120, (pgEl && pgEl.scrollHeight) || 900);
+      const canvas = await window.html2canvas(pgEl, {
+        scale: renderScale,
         useCORS: true,
         backgroundColor: "#ffffff",
-        x: 0,
-        y: 0,
-        width: targetW,
-        windowWidth: targetW,
+        logging: false,
+        width: fullW,
+        height: fullH,
+        windowWidth: fullW,
+        windowHeight: fullH,
         scrollX: 0,
         scrollY: 0,
         onclone: function(clonedDoc) {
           try {
             clonedDoc.documentElement.style.cssText = "margin:0 !important;padding:0 !important;overflow:visible !important;background:#ffffff !important;";
-            clonedDoc.body.style.cssText = `margin:0 !important;padding:0 !important;overflow:visible !important;background:#ffffff !important;width:${targetW}px !important;`;
-            const cWrap = clonedDoc.getElementById(capId);
-            if (cWrap) {
-              cWrap.style.cssText = `position:static !important;left:0 !important;top:0 !important;margin:0 !important;padding:6px 8px !important;width:${targetW}px !important;min-width:${targetW}px !important;max-width:${targetW}px !important;opacity:1 !important;background:#ffffff !important;box-sizing:border-box !important;overflow:visible !important;`;
+            clonedDoc.body.style.cssText = `margin:0 !important;padding:0 !important;overflow:visible !important;background:#ffffff !important;width:${fullW}px !important;`;
+            const cHost = clonedDoc.getElementById(hostId);
+            if (cHost) {
+              cHost.style.cssText = `position:static !important;left:0 !important;top:0 !important;margin:0 !important;padding:0 !important;width:${fullW}px !important;opacity:1 !important;background:#ffffff !important;overflow:visible !important;`;
               clonedDoc.body.innerHTML = "";
-              clonedDoc.body.appendChild(cWrap);
+              clonedDoc.body.appendChild(cHost);
             }
-          } catch (_e) {}
+          } catch (_ce) {}
         }
-      },
-      jsPDF: { unit: "mm", format: "a4", orientation: orientation || "portrait", compress: true },
-      pagebreak: { mode: ["avoid-all", "css", "legacy"] }
-    }).from(tempWrap);
-    const pdfBlob = await worker.outputPdf("blob");
+      });
+      const imgData = canvas.toDataURL("image/jpeg", 0.93);
+      let renderW = availW;
+      let renderH = (canvas.height * renderW) / canvas.width;
+      if (renderH > availH) {
+        renderH = availH;
+        renderW = (canvas.width * renderH) / canvas.height;
+      }
+      if (i > 0) pdf.addPage("a4", isLand ? "landscape" : "portrait");
+      pdf.addImage(imgData, "JPEG", (pageW - renderW) / 2, margin, renderW, renderH);
+    }
+
+    const pdfBlob = pdf.output("blob");
     await deliverFileSmartV210(pdfBlob, filename, "application/pdf");
   } catch (e) {
-    showToast("⚠️ PDF உருவாக்கத்தில் பிழை — Print திறக்கிறது.", "#d97706");
-    window.print();
+    console.error("[CT PDF v216 Error]", e);
+    const detail = (e && e.message) ? (" (" + String(e.message).slice(0, 48) + ")") : "";
+    showToast("⚠️ PDF பிழை" + detail, "#d97706");
   } finally {
-    if (tempWrap && tempWrap.parentNode) tempWrap.parentNode.removeChild(tempWrap);
+    if (host && host.parentNode) host.parentNode.removeChild(host);
     if (btnEl) { btnEl.disabled = false; btnEl.textContent = origTxt; }
   }
+}
+
+async function downloadElementAsPdf(elId, filename, orientation = "portrait", btnEl = null) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  const cloneEl = el.cloneNode(true);
+  cloneEl.removeAttribute("id");
+  cloneEl.querySelectorAll(".no-print").forEach(n => n.remove());
+  // If Progress Report has multiple .prog-card items, group 2 cards cleanly per A4 page!
+  const progCards = Array.from(cloneEl.querySelectorAll(".prog-card"));
+  if (progCards.length > 1) {
+    const pages = [];
+    for (let i = 0; i < progCards.length; i += 2) {
+      const pair = progCards.slice(i, i + 2).map(c => c.outerHTML).join("");
+      pages.push(`<div style="padding:8px 10px; background:#ffffff;">${pair}</div>`);
+    }
+    await renderHtmlPagesToPdfV216(pages, filename, orientation, btnEl);
+    return;
+  }
+  const singleHtml = `<div style="padding:8px 10px; background:#ffffff;">${cloneEl.innerHTML}</div>`;
+  await renderHtmlPagesToPdfV216([singleHtml], filename, orientation, btnEl);
 }
 
 function sha256HexSyncFallback(asciiStr) {
@@ -1693,7 +1729,7 @@ function buildCtMarkRegisterPageHtmlV215(m, pageRows, isLastPage) {
     </div>` : "";
 
   return `
-    <div style="width:760px; background:#ffffff; color:#000000; padding:10px 12px; font-family:'Noto Sans Tamil','Segoe UI',Arial,sans-serif; box-sizing:border-box;">
+    <div style="width:100%; max-width:756px; margin:0; background:#ffffff; color:#000000; padding:8px 10px; font-family:'Noto Sans Tamil','Segoe UI',Arial,sans-serif; box-sizing:border-box;">
       <div style="margin-bottom:8px;">
         <div style="text-align:center; font-family:'Noto Serif Tamil','Noto Sans Tamil',serif; font-weight:800; font-size:16.5px; color:#0f294a; line-height:1.35; margin-bottom:5px;">
           ${esc(schoolTitleDisp)}
@@ -1702,7 +1738,7 @@ function buildCtMarkRegisterPageHtmlV215(m, pageRows, isLastPage) {
           <span style="font-family:'Noto Sans Tamil',sans-serif; font-weight:800; font-size:12px; color:#1e3a8a;">${isEm ? "CLASS MARK REGISTER" : "வகுப்பு மதிப்பெண் பதிவேடு"}</span>
           <span style="font-family:'Noto Sans Tamil',sans-serif; font-weight:800; font-size:12px; color:#0f294a;">${esc(m.termName)}</span>
         </div>
-        <div style="display:grid; grid-template-columns:1fr auto 1fr; align-items:center; font-family:'Noto Sans Tamil','Segoe UI',sans-serif; font-weight:800; font-size:11px; color:#0f294a;">
+        <div style="display:flex; justify-content:space-between; align-items:center; font-family:'Noto Sans Tamil','Segoe UI',sans-serif; font-weight:800; font-size:11px; color:#0f294a;">
           <span style="text-align:left;">${isEm ? `Class: ${esc(stdNumLbl)} &nbsp;&nbsp; Section: ${esc(m.asg.secId)}` : `வகுப்பு: ${esc(stdNumLbl)} &nbsp;&nbsp; பிரிவு: ${esc(m.asg.secId)}`}</span>
           <span style="text-align:center; color:#0f766e;">${esc(medLbl)}</span>
           <span style="text-align:right;">2026-2027</span>
@@ -1756,74 +1792,9 @@ async function downloadCtMarkRegisterPdfV215(btnEl) {
   const m = buildCtMarkRegisterModelV215();
   if (!m || !m.rows) return;
   const fname = `[${m.asg.uNo}]_${m.asg.std}th_Sec_${m.asg.secId}_${state.termKey}_MarkRegister_A4.pdf`;
-  if (typeof html2pdf === "undefined") {
-    showToast("ℹ️ PDF நூலகம் ஏற்றப்படுகிறது — Print வழியாக Save as PDF செய்யலாம்.", "#0284c7");
-    window.print();
-    return;
-  }
-  const origTxt = btnEl ? btnEl.textContent : "";
-  if (btnEl) { btnEl.disabled = true; btnEl.textContent = "⏳ A4 PDF உருவாகிறது..."; }
-  let hostWrap = null;
-  try {
-    const chunks = paginateCtMrRowsV215(m.rows);
-    const pagesHtml = chunks.map((ch, idx) =>
-      `<div style="${idx < chunks.length - 1 ? 'page-break-after:always; break-after:page;' : ''} width:760px; background:#ffffff;">${buildCtMarkRegisterPageHtmlV215(m, ch.rows, ch.isLast)}</div>`
-    ).join("");
-    const capId = "ctMrPdfIso_" + Date.now();
-    hostWrap = document.createElement("div");
-    hostWrap.id = capId;
-    hostWrap.style.cssText = "position:fixed; left:0; top:0; width:760px; min-width:760px; max-width:760px; margin:0; padding:0; background:#ffffff; z-index:-9999; opacity:0.01; pointer-events:none; overflow:visible;";
-    hostWrap.innerHTML = pagesHtml;
-    hostWrap.querySelectorAll("td, th, div, span, strong, b").forEach(node => {
-      node.style.letterSpacing = "normal";
-      node.style.wordSpacing = "normal";
-      node.style.fontVariantLigatures = "normal";
-      if (/[\u0B80-\u0BFF]/.test(node.textContent || "")) {
-        node.style.fontFamily = "'Noto Sans Tamil', 'Nirmala UI', 'Latha', 'Segoe UI', Arial, sans-serif";
-      }
-    });
-    document.body.appendChild(hostWrap);
-    await new Promise(r => setTimeout(r, 50));
-
-    const worker = html2pdf().set({
-      margin: [5, 5, 5, 5],
-      filename: fname,
-      image: { type: "jpeg", quality: 0.95 },
-      html2canvas: {
-        scale: 2,
-        useCORS: true,
-        backgroundColor: "#ffffff",
-        x: 0,
-        y: 0,
-        width: 760,
-        windowWidth: 760,
-        scrollX: 0,
-        scrollY: 0,
-        onclone: function(clonedDoc) {
-          try {
-            clonedDoc.documentElement.style.cssText = "margin:0 !important;padding:0 !important;overflow:visible !important;background:#ffffff !important;";
-            clonedDoc.body.style.cssText = "margin:0 !important;padding:0 !important;overflow:visible !important;background:#ffffff !important;width:760px !important;";
-            const cWrap = clonedDoc.getElementById(capId);
-            if (cWrap) {
-              cWrap.style.cssText = "position:static !important;left:0 !important;top:0 !important;margin:0 !important;padding:0 !important;width:760px !important;opacity:1 !important;background:#ffffff !important;overflow:visible !important;";
-              clonedDoc.body.innerHTML = "";
-              clonedDoc.body.appendChild(cWrap);
-            }
-          } catch (_e) {}
-        }
-      },
-      jsPDF: { unit: "mm", format: "a4", orientation: "portrait", compress: true },
-      pagebreak: { mode: ["css", "legacy"] }
-    }).from(hostWrap);
-    const pdfBlob = await worker.outputPdf("blob");
-    await deliverFileSmartV210(pdfBlob, fname, "application/pdf");
-  } catch (e) {
-    showToast("⚠️ PDF உருவாக்கத்தில் பிழை — Print திறக்கிறது.", "#d97706");
-    window.print();
-  } finally {
-    if (hostWrap && hostWrap.parentNode) hostWrap.parentNode.removeChild(hostWrap);
-    if (btnEl) { btnEl.disabled = false; btnEl.textContent = origTxt; }
-  }
+  const chunks = paginateCtMrRowsV215(m.rows);
+  const pageHtmlList = chunks.map(ch => buildCtMarkRegisterPageHtmlV215(m, ch.rows, ch.isLast));
+  await renderHtmlPagesToPdfV216(pageHtmlList, fname, "portrait", btnEl);
 }
 
 function renderRegisterTab() {
