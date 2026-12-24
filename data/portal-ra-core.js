@@ -9476,16 +9476,26 @@ function renderAdminMidTermDashboard() {
   if (!tblContainer) return;
   if (window._isAdminRaLoadingV1030) {
     if (kpiRow) {
-      kpiRow.innerHTML = `
-        <div style="grid-column:1 / -1; display:flex; align-items:center; justify-content:center; gap:14px; padding:22px 20px; background:linear-gradient(135deg,#f0f9ff,#eff6ff); border:2px solid #7dd3fc; border-radius:12px;">
-          <span style="display:inline-block; width:28px; height:28px; border:4px solid #bae6fd; border-top-color:#0284c7; border-radius:50%; animation:spin 0.8s linear infinite;"></span>
-          <div style="text-align:left;">
-            <div style="font-size:0.96rem; font-weight:900; color:#0c4a6e;">⏳ Cloudflare D1-இலிருந்து அனைத்துப் பள்ளிகளின் தேர்ச்சிப் பகுப்பாய்வுத் தரவு ஏற்றப்படுகிறது...</div>
-            <div style="font-size:0.78rem; font-weight:700; color:#0369a1; margin-top:2px;">தரவு முழுமையாக ஏற்றப்படும் வரை சில விநாடிகள் காத்திருக்கவும் (0 எனக் காட்டப்படாது).</div>
-          </div>
-        </div>
-      `;
-    }
+    kpiRow.innerHTML = `
+      <span style="display:inline-flex; align-items:center; gap:5px; background:#f0fdfa; border:1px solid #5eead4; border-left:3px solid #0f766e; border-radius:7px; padding:3px 9px; font-size:0.75rem; font-weight:800; color:#115e59; white-space:nowrap;" title="பதிவு செய்த பள்ளிகள் / நிலுவை">
+        🏫 <strong style="font-size:0.86rem; color:#0f766e;">${submittedCount}/${schools.length}</strong>
+        <span style="font-size:0.69rem; color:#0d9488;">(நிலுவை: ${pendingCount})</span>
+      </span>
+      <span style="display:inline-flex; align-items:center; gap:5px; background:#eff6ff; border:1px solid #93c5fd; border-left:3px solid #1d4ed8; border-radius:7px; padding:3px 9px; font-size:0.75rem; font-weight:800; color:#1e40af; white-space:nowrap;" title="தேர்வெழுதியோர் / EMIS மொத்தம்">
+        👨‍🎓 <strong style="font-size:0.86rem; color:#1e3a8a;">${distApp.toLocaleString("en-IN")}</strong>
+        <span style="font-size:0.69rem; color:#2563eb;">/ ${distEmis.toLocaleString("en-IN")}</span>
+      </span>
+      <span style="display:inline-flex; align-items:center; gap:5px; background:#f0fdf4; border:1px solid #86efac; border-left:3px solid #16a34a; border-radius:7px; padding:3px 9px; font-size:0.75rem; font-weight:800; color:#166534; white-space:nowrap;" title="தேர்ச்சி &amp; தேர்ச்சி % | தேர்ச்சி பெறாதோர்">
+        ✅ <strong style="font-size:0.86rem; color:#15803d;">${distPass.toLocaleString("en-IN")} (${distPassPct})</strong>
+        <span style="font-size:0.69rem; color:#dc2626;">• தோல்வி: ${distFail.toLocaleString("en-IN")}</span>
+      </span>
+      <span style="display:inline-flex; align-items:center; gap:5px; background:#fff7ed; border:1px solid #fdba74; border-left:3px solid #ea580c; border-radius:7px; padding:3px 9px; font-size:0.75rem; font-weight:800; color:#9a3412; white-space:nowrap;" title="1-பாடம் தேர்ச்சி பெறாதவர்கள் &amp; சதம்">
+        🎯 <strong style="font-size:0.84rem; color:#c2410c;">1S: ${dist1S}</strong>
+        <span style="color:#cbd5e1;">|</span>
+        <strong style="font-size:0.84rem; color:#c2410c;">💯 ${distCentums}</strong>
+      </span>
+    `;
+  }
     tblContainer.innerHTML = `
       <div style="text-align:center; padding:42px 20px; color:#0369a1; font-weight:800; font-size:0.92rem;">
         <div style="display:inline-block; width:36px; height:36px; border:4px solid #cbd5e1; border-top-color:#0f766e; border-radius:50%; animation:spin 0.8s linear infinite; margin-bottom:10px;"></div>

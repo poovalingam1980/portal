@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="ta">
 <head>
-<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v12.25)</title>
+<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v12.29)</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <script>
 // === CEOSVG v11.49: Auto-Detect Newer Live index.html & Bypass Stale Browser Cache ===
 (function(){
-  var CUR_VER = "v12.25";
+  var CUR_VER = "v12.29";
   document.addEventListener("DOMContentLoaded", function() {
     var b = document.getElementById("portalVersionLoginBadge");
     if (b) b.textContent = "பதிப்பு " + CUR_VER;
@@ -517,6 +517,13 @@ body.non-state-board-school #schoolContactIntegrityBanner {
         /* v12.28: Show Top Header Banner Logout immediately when logged in (independent of lazy RA engine) */
         body:not(.auth-mode):not(.reg-page-mode) #headerBannerLogoutBtnV1226 { display: inline-flex !important; }
         body.auth-mode #headerBannerLogoutBtnV1226, body.reg-page-mode #headerBannerLogoutBtnV1226 { display: none !important; }
+
+        /* v12.29: Clean distraction-free Admin Result Analysis mode */
+        body.adm-ra-clean-mode #admMaintenanceMasterBoxV1032,
+        body.adm-ra-clean-mode #admActiveOfficerRoleBanner,
+        body.adm-ra-clean-mode #admModuleBreadcrumbBar,
+        body.adm-ra-clean-mode #admContextualSubNavBar { display: none !important; }
+        #admOtherMenuDropV1229 button:hover { background: #f1f5f9 !important; }
 </style>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -1449,7 +1456,7 @@ document.addEventListener("click", function(ev) {
 </div>
 <div class="header-right-box" style="flex-direction:row; align-items:center; gap:10px;">
 <span id="headerActiveUserBadge" style="display:none !important;">உள்நுழைவு தயார் நிலை</span>
-<button type="button" id="headerBannerLogoutBtnV1226" onclick="if(typeof window.ceosvgGlobalLogoutClickV997==='function') window.ceosvgGlobalLogoutClickV997(); else if(typeof logoutSchool==='function') logoutSchool();" style="display:none; cursor:pointer; background:#dc2626; color:#ffffff; border:1.5px solid rgba(255,255,255,0.45); padding:6px 13px; border-radius:8px; font-size:0.80rem; font-weight:900; white-space:nowrap; align-items:center; gap:5px; box-shadow:0 3px 10px rgba(220,38,38,0.32);" title="வெளியேறு (Logout)">🚪 Logout</button>
+<button type="button" id="headerBannerLogoutBtnV1226" onclick="window.ceosvgSmartHeaderLogoutV1229()" style="display:none; cursor:pointer; background:#dc2626; color:#ffffff; border:1.5px solid rgba(255,255,255,0.45); padding:6px 13px; border-radius:8px; font-size:0.80rem; font-weight:900; white-space:nowrap; align-items:center; gap:5px; box-shadow:0 3px 10px rgba(220,38,38,0.32);" title="வெளியேறு (Logout)">🚪 Logout</button>
 <div onclick="openSvgMapModal()" title="சிவகங்கை மாவட்ட வரைபடம் பெரிதாக்கிப் பார்க்க" style="cursor:pointer; background:transparent; padding:0; border:none; box-shadow:none; display:flex; align-items:center; justify-content:center;">
 <img src="" class="svg-district-map-img" alt="Sivagangai District Map" style="width:70px; height:70px; object-fit:contain; display:block; filter:drop-shadow(0 4px 12px rgba(0,0,0,0.45));">
 </div>
@@ -1519,7 +1526,7 @@ document.addEventListener("click", function(ev) {
 </div>
 <!-- 1A. UNIFIED SIGN-IN FORM (BOTH SCHOOL & ADMIN IN ONE WINDOW) -->
 <div id="authPaneSchoolLogin">
-<h2 class="signin-right-title" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>Sign in</span><span id="portalVersionLoginBadge" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; font-size:0.72rem; font-weight:900; padding:2px 9px; border-radius:999px;">பதிப்பு v12.03</span></h2>
+<h2 class="signin-right-title" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>Sign in</span><span id="portalVersionLoginBadge" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; font-size:0.72rem; font-weight:900; padding:2px 9px; border-radius:999px;">பதிப்பு v12.29</span></h2>
 <form action="javascript:void(0);" onsubmit="handleSchoolLoginSubmit(event); return false;">
 <!-- User Name Input (School U.NO / UDISE / Admin ID) -->
 <div class="modern-input-box">
@@ -1601,7 +1608,7 @@ document.addEventListener("click", function(ev) {
 </div>
 <!-- Login Box Footer Developer Credit -->
 <div class="login-dev-credit">
-Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="login-dev-phone">9626471035</a> &bull; <span id="loginPortalVersionBadge" style="display:inline-block; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; padding:1px 7px; border-radius:999px; font-weight:900; font-size:0.72rem; vertical-align:middle;">v12.28</span>
+Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="login-dev-phone">9626471035</a>
 </div>
 </div>
 <!-- 1B. SCHOOL REGISTRATION / FIRST TIME PASSWORD SETUP WITH EMAIL OTP -->
@@ -3319,30 +3326,32 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 </div>
 
 <!-- Admin Header Banner (Super Admin Only) -->
-<div id="admSuperAdminMasterHeaderBox" style="background:linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #312e81 100%); color:#fff; border-radius:12px; padding:18px 22px; margin-bottom:18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; border:2px solid #f59e0b;">
-<div>
-<div style="font-size:0.8rem; font-weight:800; color:#fde047; letter-spacing:1px; text-transform:uppercase;">CHIEF EDUCATIONAL OFFICE, SIVAGANGAI – MASTER CONTROL PANEL</div>
-<h2 style="font-size:1.35rem; font-weight:900; margin-top:2px;">🛡️ மாவட்ட நிர்வாகி கட்டுப்பாட்டு முகப்பு (portal.ceosvg.in Admin)</h2>
-<div style="font-size:0.84rem; color:#cbd5e1; margin-top:2px;">பள்ளிகள், நிர்வாகப் பிரிவுகள் (MANAGEMENT 1/2/3), உள்நுழைவு கடவுச்சொற்கள், தேர்வு மையங்கள் மற்றும் அறிக்கைகள் மேலாண்மை</div>
-</div>
-<div style="display:flex; gap:8px; flex-wrap:wrap;">
-<button type="button" class="btn btn-outline btn-sm" onclick="goToMainHome()" style="background:#fff; color:#0f294a; font-weight:800; font-size:0.84rem;">🏠 முதன்மை முகப்பு (Home)</button>
-<button type="button" class="btn btn-outline btn-sm" onclick="openAdminModule('infraNeeds')" style="background:#fff7ed; color:#9a3412; border-color:#fb923c; font-weight:900; font-size:0.84rem;">🏗️ Basic Needs Report (அடிப்படைத் தேவைகள்)</button>
-<button type="button" class="btn btn-outline btn-sm" onclick="openAdminModule('midTermMaster')" style="background:#f0fdfa; color:#0f766e; border-color:#2dd4bf; font-weight:900; font-size:0.84rem;">📈 தேர்ச்சிப் பகுப்பாய்வு அறிக்கை (Result Analysis)</button>
-<button type="button" class="btn btn-outline btn-sm" onclick="openAdminModule('ebsMaster')" style="background:#f5f3ff; color:#4c1d95; border-color:#a78bfa; font-weight:900; font-size:0.84rem;">📋 EBS 2026-27 (F1–F4)</button>
-<button type="button" class="btn btn-outline btn-sm" onclick="openAdminModule('examCentres')" style="background:#ecfeff; color:#155e75; border-color:#06b6d4; font-weight:900; font-size:0.84rem;">🏫 தேர்வு மையங்கள் (10 &amp; 12 பொது &amp; செய்முறை)</button>
-<button type="button" class="btn btn-outline btn-sm" onclick="openAdminModule('officeUsers')" style="background:#fdf4ff; color:#701a75; border-color:#e879f9; font-weight:900; font-size:0.84rem;">👥 அலுவலகப் பணியாளர்கள் &amp; DEO அதிகாரங்கள்</button>
-<button type="button" class="btn btn-outline btn-sm" onclick="openAdminModule('auditTrail')" style="background:#fef2f2; color:#991b1b; border-color:#f87171; font-weight:900; font-size:0.84rem;">📜 தணிக்கைப் பதிவேடு (Audit Trail)</button>
-<button type="button" class="btn btn-outline btn-sm" onclick="openAdminSecurityVaultModal()" style="background:#f0fdf4; color:#14532d; border-color:#4ade80; font-weight:900; font-size:0.84rem;">🔐 பாதுகாப்பு &amp; SHA-256 Vault</button>
-<button type="button" id="admWaOtpTestBtnV1130" class="btn btn-sm" onclick="window.openAdminWhatsappOtpTestModalV1130()" style="background:linear-gradient(135deg,#16a34a,#15803d); color:#fff; border:1px solid #86efac; font-weight:900;">🧪 WhatsApp OTP Test</button>
-<button type="button" class="btn btn-secondary btn-sm" onclick="syncMasterFromGoogleSheet(true)">🔄 Google Sheet ஒத்திசைவு</button>
-<button type="button" class="btn btn-success btn-sm" onclick="exportFilteredSchoolsCsv()">📥 பள்ளிகள் பட்டியல் CSV பதிவிறக்கம்</button>
-<button type="button" class="btn btn-outline btn-sm" id="admHeaderLiveUsersBtn" onclick="openAdminLiveUsersModal()" style="background:#064e3b; color:#ecfdf5; border:1.5px solid #34d399; font-weight:900; font-size:0.84rem; display:inline-flex; align-items:center; gap:6px; box-shadow:0 0 12px rgba(16,185,129,0.35);">
-  <span style="display:inline-block; width:9px; height:9px; border-radius:50%; background:#4ade80; box-shadow:0 0 8px #4ade80;"></span>
-  <span>நேரலைப் பயனர்கள் (Live): <strong id="admHeaderLiveUsersCount" style="color:#fde047; font-size:0.95rem;">1</strong></span>
-</button>
-<button type="button" class="btn btn-danger btn-sm" onclick="logoutAdmin()">🚪 வெளியேறு (Admin Logout)</button>
-</div>
+<div id="admSuperAdminMasterHeaderBox" style="background:linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #312e81 100%); color:#fff; border-radius:10px; padding:10px 16px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border:1.5px solid #f59e0b;">
+  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+    <span style="font-size:1.02rem; font-weight:900; color:#ffffff;">🛡️ மாவட்ட நிர்வாகி கட்டுப்பாட்டு முகப்பு</span>
+    <span style="font-size:0.74rem; font-weight:800; color:#fde047; background:rgba(255,255,255,0.12); padding:2px 8px; border-radius:999px;">portal.ceosvg.in Admin</span>
+  </div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; position:relative;">
+    <button type="button" class="btn btn-outline btn-sm" onclick="returnToAdminDashboard()" style="background:#ffffff; color:#0f294a; font-weight:900; font-size:0.80rem; padding:5px 12px; border-radius:8px;">🏠 முதன்மை முகப்பு (Home)</button>
+    <button type="button" class="btn btn-outline btn-sm" onclick="openAdminModule('ebsMaster')" style="background:#f5f3ff; color:#4c1d95; border-color:#a78bfa; font-weight:900; font-size:0.80rem; padding:5px 12px; border-radius:8px;">📋 EBS 2026-27 (F1–F4)</button>
+    <div id="admOtherMenuWrapV1229" style="position:relative; display:inline-block;">
+      <button type="button" id="admOtherMenuBtnV1229" onclick="var m=document.getElementById('admOtherMenuDropV1229'); if(m) m.style.display=(m.style.display==='block'?'none':'block'); event.stopPropagation();" style="cursor:pointer; background:#fde047; color:#0f294a; border:1.5px solid #f59e0b; font-weight:900; font-size:0.80rem; padding:5px 13px; border-radius:8px; display:inline-flex; align-items:center; gap:5px;">
+        ⋯ Other ▾
+      </button>
+      <div id="admOtherMenuDropV1229" onclick="this.style.display='none'" style="display:none; position:absolute; right:0; top:calc(100% + 6px); min-width:270px; background:#ffffff; color:#0f172a; border:1.5px solid #cbd5e1; border-radius:10px; box-shadow:0 12px 32px rgba(15,23,42,0.28); z-index:9990; padding:6px; text-align:left;">
+        <button type="button" onclick="openAdminModule('midTermMaster')" style="width:100%; text-align:left; background:transparent; border:none; padding:7px 10px; border-radius:6px; cursor:pointer; font-size:0.80rem; font-weight:800; color:#0f766e;">📈 தேர்ச்சிப் பகுப்பாய்வு அறிக்கை (Result Analysis)</button>
+        <button type="button" onclick="openAdminModule('infraNeeds')" style="width:100%; text-align:left; background:transparent; border:none; padding:7px 10px; border-radius:6px; cursor:pointer; font-size:0.80rem; font-weight:800; color:#9a3412;">🏗️ Basic Needs Report (அடிப்படைத் தேவைகள்)</button>
+        <button type="button" onclick="openAdminModule('examCentres')" style="width:100%; text-align:left; background:transparent; border:none; padding:7px 10px; border-radius:6px; cursor:pointer; font-size:0.80rem; font-weight:800; color:#155e75;">🏫 தேர்வு மையங்கள் (10 &amp; 12 பொது &amp; செய்முறை)</button>
+        <button type="button" onclick="openAdminModule('officeUsers')" style="width:100%; text-align:left; background:transparent; border:none; padding:7px 10px; border-radius:6px; cursor:pointer; font-size:0.80rem; font-weight:800; color:#701a75;">👥 அலுவலகப் பணியாளர்கள் &amp; DEO அதிகாரங்கள்</button>
+        <button type="button" onclick="openAdminModule('auditTrail')" style="width:100%; text-align:left; background:transparent; border:none; padding:7px 10px; border-radius:6px; cursor:pointer; font-size:0.80rem; font-weight:800; color:#991b1b;">📜 தணிக்கைப் பதிவேடு (Audit Trail)</button>
+        <button type="button" onclick="openAdminSecurityVaultModal()" style="width:100%; text-align:left; background:transparent; border:none; padding:7px 10px; border-radius:6px; cursor:pointer; font-size:0.80rem; font-weight:800; color:#14532d;">🔐 பாதுகாப்பு &amp; SHA-256 Vault</button>
+        <button type="button" id="admWaOtpTestBtnV1130" onclick="window.openAdminWhatsappOtpTestModalV1130()" style="width:100%; text-align:left; background:transparent; border:none; padding:7px 10px; border-radius:6px; cursor:pointer; font-size:0.80rem; font-weight:800; color:#15803d;">🧪 WhatsApp OTP Test</button>
+        <button type="button" onclick="syncMasterFromGoogleSheet(true)" style="width:100%; text-align:left; background:transparent; border:none; padding:7px 10px; border-radius:6px; cursor:pointer; font-size:0.80rem; font-weight:800; color:#b45309;">🔄 Google Sheet ஒத்திசைவு</button>
+        <button type="button" onclick="exportFilteredSchoolsCsv()" style="width:100%; text-align:left; background:transparent; border:none; padding:7px 10px; border-radius:6px; cursor:pointer; font-size:0.80rem; font-weight:800; color:#047857;">📥 பள்ளிகள் பட்டியல் CSV பதிவிறக்கம்</button>
+        <button type="button" id="admHeaderLiveUsersBtn" onclick="openAdminLiveUsersModal()" style="width:100%; text-align:left; background:#ecfdf5; border:1px solid #a7f3d0; padding:7px 10px; border-radius:6px; cursor:pointer; font-size:0.80rem; font-weight:900; color:#065f46; margin-top:4px;">🟢 நேரலைப் பயனர்கள் (Live): <strong id="admHeaderLiveUsersCount">1</strong></button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- v11.49 COLLAPSIBLE MAINTENANCE BOX (Live Online Users + Site Maintenance + Admin Backup) -->
@@ -7157,17 +7166,8 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
 <!-- ========================================================================= -->
 <!-- 16. ADMIN SECOND MID-TERM EXAM RESULT ANALYSIS PANE (#admPaneMidTermMaster) -->
 <!-- ========================================================================= -->
-<div id="admPaneMidTermMaster" class="panel-box" style="display:none; border-top:4px solid #0f766e;">
-  <div class="panel-title" style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; border-bottom:2px solid #cbd5e1; padding-bottom:12px; margin-bottom:14px;">
-    <div>
-      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <span style="font-size:1.22rem; font-weight:900; color:#134e4a;">📈 சிவகங்கை மாவட்டம் – தேர்ச்சிப் பகுப்பாய்வு அறிக்கை கட்டுப்பாட்டகம் (Class Master &amp; 8 Exams Result Analysis)</span>
-        <span style="background:#ccfbf1; color:#0f766e; border:1px solid #5eead4; padding:3px 10px; border-radius:999px; font-size:0.75rem; font-weight:900;">FORM-I(1) &amp; FORM-I(2) • F1 &amp; F2 Master</span>
-      </div>
-      <div style="font-size:0.81rem; color:#475569; margin-top:4px; font-weight:700;">
-        பள்ளிகள் பதிவு செய்யும் 10-ஆம் வகுப்பு பிரிவு வாரியான பாட ஆசிரியர்கள் மற்றும் மாணவர் மதிப்பெண்களிலிருந்து தொகுக்கப்பட்ட <strong>பள்ளி வாரியான (F1_School Performance - 109 Cols)</strong> மற்றும் <strong>பாட ஆசிரியர் வாரியான (F2_Subject Performance - 49 Cols)</strong> தேர்ச்சிப் பகுப்பாய்வு அறிக்கை.
-      </div>
-    </div>
+<div id="admPaneMidTermMaster" class="panel-box" style="display:none; border-top:3px solid #0f766e; padding-top:10px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1.5px solid #cbd5e1; padding-bottom:8px; margin-bottom:8px;">
     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
       <div style="display:inline-flex; background:#f1f5f9; padding:3px; border-radius:9px; border:1.5px solid #cbd5e1;">
         <button type="button" id="admRaStdBtn10" onclick="switchResultAnalysisStd('10')" style="cursor:pointer; padding:5px 12px; border-radius:7px; font-size:0.78rem; font-weight:900; border:none; background:#0f766e; color:#fff;">
@@ -7202,48 +7202,32 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
     </div>
   </div>
 
-  <!-- District KPI Summary Row -->
-  <div id="admMidTermKpiRow" style="margin-bottom:14px;"></div>
-
-  <!-- Sub-View Switcher: F1_School Performance vs F2_Subject Performance vs Single Subject Failures -->
-  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:10px; padding:10px 14px; margin-bottom:14px;">
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button type="button" class="btn btn-primary btn-sm" id="admMtTabBtnF1" onclick="switchAdminMidTermView('F1')" style="background:#0f766e; border-color:#0f766e; font-weight:900;">
-        🏫 1. F1_School Performance (பள்ளி வாரியான தேர்ச்சி - 309 பள்ளிகள்)
-      </button>
-      <button type="button" class="btn btn-outline btn-sm" id="admMtTabBtnF2" onclick="switchAdminMidTermView('F2')" style="font-weight:900; color:#1e3a8a; border-color:#93c5fd; background:#fff;">
-        👨‍🏫 2. View Subject Performance (F2_Subject Performance)
-      </button>
-      <button type="button" class="btn btn-outline btn-sm" id="admMtTabBtnRemedial" onclick="switchAdminMidTermView('REMEDIAL')" style="font-weight:900; color:#9a3412; border-color:#fdba74; background:#fff7ed;">
-        🎯 3. ஒரு பாடம் தேர்ச்சி பெறாதவர்கள் &amp; மெல்லக் கற்கும் மாணவர்கள் பெயர்ப் பட்டியல்
-      </button>
-      <button type="button" class="btn btn-outline btn-sm" id="admMtTabBtnPub3Yr" onclick="switchAdminMidTermView('PUB3YR')" style="font-weight:900; color:#5b21b6; border-color:#7c3aed; background:#f5f3ff;">
-        🏆 4. Public Exam Pass % (2023–26)
-      </button>
-    </div>
-    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-      <select id="admMtFilterBlock" class="form-control" style="width:auto; padding:5px 8px; font-size:0.78rem; font-weight:800;" onchange="renderAdminMidTermDashboard()">
+  <!-- v12.29 Unified Compact KPI Pills + Filter Controls Strip -->
+  <div id="admMidTermKpiFilterStripV1229" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:9px; padding:7px 10px; margin-bottom:8px;">
+    <div id="admMidTermKpiRow" style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;"></div>
+    <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+      <select id="admMtFilterBlock" class="form-control" style="width:auto; padding:4px 7px; font-size:0.74rem; font-weight:800; height:auto;" onchange="renderAdminMidTermDashboard()">
         <option value="">அனைத்து 12 ஒன்றியங்கள்</option>
       </select>
-      <select id="admMtFilterMgmt" class="form-control" style="width:auto; padding:5px 8px; font-size:0.78rem; font-weight:800;" onchange="renderAdminMidTermDashboard()">
-        <option value="">அனைத்து நிர்வாகம் (1G/2A/3P)</option>
+      <select id="admMtFilterMgmt" class="form-control" style="width:auto; padding:4px 7px; font-size:0.74rem; font-weight:800; height:auto;" onchange="renderAdminMidTermDashboard()">
+        <option value="">நிர்வாகம் (1G/2A/3P)</option>
         <option value="1G">1G - அரசுப் பள்ளி</option>
         <option value="2A">2A - அரசு உதவிபெறும்</option>
         <option value="3P">3P - தனியார்</option>
       </select>
-      <select id="admMtFilterLevel" class="form-control" style="width:auto; padding:5px 8px; font-size:0.78rem; font-weight:800;" onchange="renderAdminMidTermDashboard()">
-        <option value="">அனைத்துப் பள்ளி வகை (HS / HSS)</option>
-        <option value="HS">HS - உயர்நிலைப்பள்ளி</option>
-        <option value="HSS">HSS - மேல்நிலைப்பள்ளி</option>
+      <select id="admMtFilterLevel" class="form-control" style="width:auto; padding:4px 7px; font-size:0.74rem; font-weight:800; height:auto;" onchange="renderAdminMidTermDashboard()">
+        <option value="">HS / HSS</option>
+        <option value="HS">HS - உயர்நிலை</option>
+        <option value="HSS">HSS - மேல்நிலை</option>
       </select>
-      <select id="admMtFilterStatus" class="form-control" style="width:auto; padding:5px 8px; font-size:0.78rem; font-weight:800;" onchange="renderAdminMidTermDashboard()">
-        <option value="ALL">அனைத்துப் பள்ளிகள் (All)</option>
-        <option value="COMPLETED">✅ சமர்ப்பித்த பள்ளிகள் (Completed)</option>
-        <option value="PENDING">⏳ நிலுவைப் பள்ளிகள் (Pending)</option>
-        <option value="PASS_100">🏆 100% தேர்ச்சிப் பள்ளிகள்</option>
-        <option value="BELOW_80">⚠️ 80%-க்குக் குறைவான தேர்ச்சி</option>
+      <select id="admMtFilterStatus" class="form-control" style="width:auto; padding:4px 7px; font-size:0.74rem; font-weight:800; height:auto;" onchange="renderAdminMidTermDashboard()">
+        <option value="ALL">நிலை (All)</option>
+        <option value="COMPLETED">✅ சமர்ப்பித்தவை</option>
+        <option value="PENDING">⏳ நிலுவை</option>
+        <option value="PASS_100">🏆 100% தேர்ச்சி</option>
+        <option value="BELOW_80">⚠️ &lt; 80%</option>
       </select>
-      <select id="admMtFilterSubject" class="form-control" style="width:auto; padding:5px 8px; font-size:0.78rem; font-weight:800; display:none;" onchange="renderAdminMidTermDashboard()">
+      <select id="admMtFilterSubject" class="form-control" style="width:auto; padding:4px 7px; font-size:0.74rem; font-weight:800; height:auto; display:none;" onchange="renderAdminMidTermDashboard()">
         <option value="">அனைத்து 5 பாடங்கள்</option>
         <option value="TAMIL">தமிழ் (LANGUAGE)</option>
         <option value="ENGLISH">ஆங்கிலம் (ENGLISH)</option>
@@ -7251,11 +7235,26 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
         <option value="SCIENCE">அறிவியல் (SCIENCE)</option>
         <option value="SOCIAL">சமூக அறிவியல் (SOCIAL SCIENCE)</option>
       </select>
-      <input type="text" id="admMtFilterSearch" class="form-control" style="width:210px; padding:5px 10px; font-size:0.78rem; font-weight:800;" placeholder="🔍 U.No, பள்ளி, ஆசிரியர் தேடுக..." oninput="ceosvgDebounceV1162('admMtSearch', function(){ renderAdminMidTermDashboard(); }, 200)">
+      <input type="text" id="admMtFilterSearch" class="form-control" style="width:175px; padding:4px 8px; font-size:0.74rem; font-weight:800; height:auto;" placeholder="🔍 U.No / பள்ளி தேடுக..." oninput="ceosvgDebounceV1162('admMtSearch', function(){ renderAdminMidTermDashboard(); }, 200)">
     </div>
   </div>
 
-  <!-- v8.3 Filtered / Bulk Reports Download Bar (Block / Management / HS-HSS / All) -->
+  <!-- Compact Sub-View Tabs -->
+  <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+    <button type="button" class="btn btn-primary btn-sm" id="admMtTabBtnF1" onclick="switchAdminMidTermView('F1')" style="background:#0f766e; border-color:#0f766e; font-weight:900; font-size:0.75rem; padding:4px 10px;">
+      🏫 1. F1_School Performance
+    </button>
+    <button type="button" class="btn btn-outline btn-sm" id="admMtTabBtnF2" onclick="switchAdminMidTermView('F2')" style="font-weight:900; color:#1e3a8a; border-color:#93c5fd; background:#fff; font-size:0.75rem; padding:4px 10px;">
+      👨‍🏫 2. F2_Subject Performance
+    </button>
+    <button type="button" class="btn btn-outline btn-sm" id="admMtTabBtnRemedial" onclick="switchAdminMidTermView('REMEDIAL')" style="font-weight:900; color:#9a3412; border-color:#fdba74; background:#fff7ed; font-size:0.75rem; padding:4px 10px;">
+      🎯 3. 1-பாடம் தேர்ச்சி பெறாதோர் &amp; மெல்லக் கற்போர்
+    </button>
+    <button type="button" class="btn btn-outline btn-sm" id="admMtTabBtnPub3Yr" onclick="switchAdminMidTermView('PUB3YR')" style="font-weight:900; color:#5b21b6; border-color:#7c3aed; background:#f5f3ff; font-size:0.75rem; padding:4px 10px;">
+      🏆 4. Public Exam Pass % (2023–26)
+    </button>
+  </div>
+
   <div id="admMtFilteredBulkBar" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:linear-gradient(90deg,#f0fdfa 0%,#eff6ff 100%); border:1.5px solid #99f6e4; border-left:5px solid #0f766e; border-radius:10px; padding:9px 12px; margin-bottom:12px;">
     <div style="font-size:0.79rem; font-weight:900; color:#134e4a;">
       📊 Reports — மாவட்ட அளவிலான அறிக்கைகள் பதிவிறக்கம் (R1 • R3 • R5 • R6):
@@ -7358,7 +7357,7 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
 தமிழ்நாடு பள்ளிக் கல்வித்துறை | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை மாவட்டம் - 630562 | <a href="tel:04575240408" style="color:#0284c7; text-decoration:none;">☎️ 04575-240408</a>
 </p>
 <p style="font-size:0.8rem; color:#64748b;">
-© 2026 Chief Educational Office, Sivagangai (<strong>portal.ceosvg.in</strong>) &bull; பதிப்பு (Version): <strong>v12.28</strong>
+© 2026 Chief Educational Office, Sivagangai (<strong>portal.ceosvg.in</strong>) &bull; பதிப்பு (Version): <strong>v12.29</strong>
 </p>
 </footer>
 </div>
@@ -8407,7 +8406,7 @@ if (typeof window.showPortalAlertToastV1131 !== "function") {
 }
 </script>
 <script src="data/portal-core.js?v=12.15"></script>
-<script src="data/portal-ra-core.js?v=12.13"></script>
+<script src="data/portal-ra-core.js?v=12.14"></script>
 <script src="data/portal-ebs.js?v=12.11"></script>
 
 <!-- LED CIRCULAR FULL DETAIL MODAL (v12.14) -->
@@ -9847,5 +9846,68 @@ label[for] { cursor: pointer; }
   }
 })();
 </script>
+
+<script>
+// === v12.29: Smart Header Logout (Admin + School) & Clean Admin Result Analysis Mode ===
+window.ceosvgSmartHeaderLogoutV1229 = function() {
+  try {
+    var viewAdm = document.getElementById("viewAdmin");
+    var viewSch = document.getElementById("viewSchool");
+    var isAdmActive = Boolean(viewAdm && viewAdm.classList.contains("active"));
+    var isSchActive = Boolean(viewSch && viewSch.classList.contains("active"));
+    if (isAdmActive && typeof window.logoutAdmin === "function") {
+      window.logoutAdmin();
+      return;
+    }
+    if ((isSchActive || (typeof activeSchoolSession !== "undefined" && activeSchoolSession)) && typeof window.logoutSchool === "function") {
+      window.logoutSchool();
+      return;
+    }
+    if (typeof window.ceosvgGlobalLogoutClickV997 === "function") {
+      window.ceosvgGlobalLogoutClickV997();
+      return;
+    }
+    if (typeof window.logoutAdmin === "function") { window.logoutAdmin(); return; }
+    if (typeof window.logoutSchool === "function") { window.logoutSchool(); return; }
+  } catch (_e) {}
+};
+
+(function initAdmRaCleanModeSyncV1229() {
+  function syncCleanMode() {
+    try {
+      var pane = document.getElementById("admPaneMidTermMaster");
+      var sec = document.getElementById("admSectionSchoolMaster");
+      var viewAdm = document.getElementById("viewAdmin");
+      var isRaOpen = Boolean(
+        viewAdm && viewAdm.classList.contains("active") &&
+        sec && sec.style.display !== "none" &&
+        pane && pane.style.display !== "none"
+      );
+      if (document.body) document.body.classList.toggle("adm-ra-clean-mode", isRaOpen);
+    } catch (_e) {}
+  }
+  document.addEventListener("click", function(e) {
+    var drop = document.getElementById("admOtherMenuDropV1229");
+    var wrap = document.getElementById("admOtherMenuWrapV1229");
+    if (drop && drop.style.display === "block" && wrap && !wrap.contains(e.target)) {
+      drop.style.display = "none";
+    }
+    setTimeout(syncCleanMode, 40);
+  });
+  window.addEventListener("hashchange", function() { setTimeout(syncCleanMode, 60); });
+  if (typeof MutationObserver !== "undefined") {
+    var obs = new MutationObserver(syncCleanMode);
+    window.addEventListener("DOMContentLoaded", function() {
+      var pane = document.getElementById("admPaneMidTermMaster");
+      var sec = document.getElementById("admSectionSchoolMaster");
+      if (pane) obs.observe(pane, { attributes: true, attributeFilter: ["style", "class"] });
+      if (sec) obs.observe(sec, { attributes: true, attributeFilter: ["style", "class"] });
+      syncCleanMode();
+    });
+  }
+  setInterval(syncCleanMode, 800);
+})();
+</script>
+
 </body>
 </html>
