@@ -3265,18 +3265,13 @@ window.copyEbsLockServiceCodeGsPatchV994 = function() {
   }
   function syncGlobalTopLeftNavV997() {
     const bar = document.getElementById("ceosvgGlobalTopLeftNavV997");
-    const homeBtn = document.getElementById("ceosvgGlobalHomeBtnV997");
-    if (!bar) return;
+    if (bar) bar.style.display = "none";
+    const hdrLogout = document.getElementById("headerBannerLogoutBtnV1226");
+    if (!hdrLogout) return;
     const isCt = Boolean(window.activeClassTeacherSession);
     const isSch = Boolean(typeof activeSchoolSession !== "undefined" && activeSchoolSession);
     const isAdm = isAdminViewActiveV997();
-    if (isCt || isSch || isAdm) {
-      bar.style.display = "inline-flex";
-      // Respect strict Class Teacher section lock (hide HOME button for Class Teacher)
-      if (homeBtn) homeBtn.style.display = isCt ? "none" : "inline-flex";
-    } else {
-      bar.style.display = "none";
-    }
+    hdrLogout.style.display = (isCt || isSch || isAdm) ? "inline-flex" : "none";
   }
   window.ceosvgGlobalHomeClickV997 = function() {
     if (window.activeClassTeacherSession) {
@@ -8314,9 +8309,10 @@ window.portalHardRefreshAppV1097 = async function() {
   // Inject the Unified Roll No Sync button into both Class Master & Result Analysis header bars
   function ensureUnifiedRollNoSyncBtnV1143() {
     try {
+      const oldHdrBtn = document.getElementById("v1143UnifiedRollSyncBtn_1");
+      if (oldHdrBtn) oldHdrBtn.remove();
       const targets = [
-        document.getElementById("mtMainSectionClassMaster"),
-        document.getElementById("raDedicatedClassHeaderBar")
+        document.getElementById("mtMainSectionClassMaster")
       ].filter(Boolean);
 
       targets.forEach((container, idx) => {

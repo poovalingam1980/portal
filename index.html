@@ -513,6 +513,10 @@ body.non-state-board-school #schoolContactIntegrityBanner {
 }
 
 @keyframes spin{to{transform:rotate(360deg)}}
+
+        /* v12.26: Show Top Header Banner Logout immediately when logged in (independent of lazy RA engine) */
+        body:not(.auth-mode):not(.reg-page-mode) #headerBannerLogoutBtnV1226 { display: inline-flex !important; }
+        body.auth-mode #headerBannerLogoutBtnV1226, body.reg-page-mode #headerBannerLogoutBtnV1226 { display: none !important; }
 </style>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -1445,6 +1449,7 @@ document.addEventListener("click", function(ev) {
 </div>
 <div class="header-right-box" style="flex-direction:row; align-items:center; gap:10px;">
 <span id="headerActiveUserBadge" style="display:none !important;">உள்நுழைவு தயார் நிலை</span>
+<button type="button" id="headerBannerLogoutBtnV1226" onclick="if(typeof window.ceosvgGlobalLogoutClickV997==='function') window.ceosvgGlobalLogoutClickV997(); else if(typeof logoutSchool==='function') logoutSchool();" style="display:none; cursor:pointer; background:#dc2626; color:#ffffff; border:1.5px solid rgba(255,255,255,0.45); padding:6px 13px; border-radius:8px; font-size:0.80rem; font-weight:900; white-space:nowrap; align-items:center; gap:5px; box-shadow:0 3px 10px rgba(220,38,38,0.32);" title="வெளியேறு (Logout)">🚪 Logout</button>
 <div onclick="openSvgMapModal()" title="சிவகங்கை மாவட்ட வரைபடம் பெரிதாக்கிப் பார்க்க" style="cursor:pointer; background:transparent; padding:0; border:none; box-shadow:none; display:flex; align-items:center; justify-content:center;">
 <img src="" class="svg-district-map-img" alt="Sivagangai District Map" style="width:70px; height:70px; object-fit:contain; display:block; filter:drop-shadow(0 4px 12px rgba(0,0,0,0.45));">
 </div>
@@ -2794,7 +2799,7 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
 <div id="ebsStickyTopBarV1085" class="no-print" style="position:sticky; top:6px; z-index:95; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:linear-gradient(135deg, #3b0764 0%, #5b21b6 60%, #1e3a8a 100%); color:#ffffff; padding:8px 14px; border-radius:10px; margin-bottom:12px; box-shadow:0 4px 14px rgba(59,7,100,0.22);">
   <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0;">
     <span style="font-size:0.98rem; font-weight:900; color:#ffffff; letter-spacing:0.2px;">📋 EBS 2026–2027 (FORM I – IV)</span>
-    <span style="background:#fef08a; color:#0f294a; border:1px solid #facc15; padding:2px 10px; border-radius:999px; font-size:0.76rem; font-weight:900;" id="schEbsHeaderBadge">U.NO: -</span>
+    <span style="background:#fef08a; color:#0f294a; border:1px solid #facc15; padding:2px 11px; border-radius:999px; font-size:0.77rem; font-weight:900; max-width:360px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:inline-block;" id="schEbsHeaderBadge" title="">U.NO: -</span>
   </div>
   <div style="display:inline-flex; align-items:center; gap:7px; flex-wrap:wrap; flex-shrink:0; margin-left:auto;">
     <button type="button" class="btn btn-outline btn-sm" onclick="openEbsA4PreviewModal('ALL')" style="background:rgba(255,255,255,0.16); color:#ffffff; border:1.5px solid rgba(255,255,255,0.45); padding:5px 11px; border-radius:7px; font-size:0.77rem; font-weight:900; white-space:nowrap;">
@@ -2970,9 +2975,9 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
         </button>
         <select id="schMidTermExamSelect" class="form-control" title="தேர்வைத் தேர்ந்தெடுக்கவும்" style="width:auto; min-width:190px; max-width:240px; height:30px; font-size:0.76rem; font-weight:900; padding:2px 8px; border:1.5px solid #93c5fd; border-radius:7px; background:#ffffff; color:#0f294a; cursor:pointer;" onchange="onSchoolMidTermExamTermChange(this.value)">
           <option value="2026_MIDTERM_1">1. முதல் இடைப்பருவத்தேர்வு (Mid-Term 1)</option>
-          <option value="2026_QUARTERLY" selected>2. காலாண்டுத்தேர்வு (Quarterly Exam)</option>
+          <option value="2026_QUARTERLY">2. காலாண்டுத்தேர்வு (Quarterly Exam)</option>
           <option value="2026_MIDTERM_2">3. இரண்டாம் இடைப்பருவத்தேர்வு (Mid-Term 2)</option>
-          <option value="2026_HALF_YEARLY">4. அரையாண்டுத்தேர்வு (Half-Yearly Exam)</option>
+          <option value="2026_HALF_YEARLY" selected>4. அரையாண்டுத்தேர்வு (Half-Yearly Exam)</option>
           <option value="2027_REVISION_1">5. முதல் திருப்புதல் தேர்வு (Revision 1)</option>
           <option value="2027_REVISION_2">6. இரண்டாம் திருப்புதல் தேர்வு (Revision 2)</option>
           <option value="2027_REVISION_3">7. மூன்றாம் திருப்புதல் தேர்வு (Revision 3)</option>
@@ -2986,9 +2991,6 @@ Website Developed by Poovalingam K, DI 📞 <a href="tel:9626471035" class="logi
         </button>
         <button type="button" id="mtMainCardProgress" onclick="onRaSelectMainMode('PROGRESS_REPORT')" style="cursor:pointer; padding:5px 11px; border-radius:7px; font-size:0.78rem; font-weight:900; border:1.5px solid #2563eb; background:#ffffff; color:#0f294a; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; transition:all 0.15s;" title="மாணவர் தனிப்பட்ட முன்னேற்ற அறிக்கை">
           <span>🎓</span><span>Progress Report</span>
-        </button>
-        <button type="button" id="schDirectMarkRegPdfBtnV1209" onclick="if(typeof window.downloadSchoolMarkRegisterPdfPortrait==='function') window.downloadSchoolMarkRegisterPdfPortrait(this);" style="cursor:pointer; padding:5px 11px; border-radius:7px; font-size:0.78rem; font-weight:900; border:1.5px solid #60a5fa; background:#1d4ed8; color:#ffffff; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; transition:all 0.15s;" title="வகுப்பு மதிப்பெண் பதிவேட்டை நேரடியாக A4 PDF-ஆகப் பதிவிறக்க">
-          <span>📄</span><span>Mark Register PDF</span>
         </button>
         <button type="button" id="raExamWiseBackupBtnV1214" onclick="if(typeof window.downloadSchoolExamRaBackupJsonV1214==='function') window.downloadSchoolExamRaBackupJsonV1214();" style="cursor:pointer; padding:5px 11px; border-radius:7px; font-size:0.78rem; font-weight:900; border:1.5px solid #93c5fd; background:#ffffff; color:#1e3a8a; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; transition:all 0.15s;" title="தற்போது தேர்ந்தெடுக்கப்பட்ட தேர்வு மதிப்பெண் பதிவுகளை மட்டும் Backup எடுக்க">
           <span>💾</span><span>தேர்வு Backup</span>
@@ -7193,9 +7195,9 @@ School Master Excel / CSV கோப்பினைத் தேர்வு ச�
       <input type="file" id="admRaStreamingJsonInputV1025" accept=".json,application/json" style="display:none;" onchange="handleStreamingJsonBackupFileV1025(this)">
       <select id="admMidTermExamSelect" class="form-control" style="width:auto; font-size:0.78rem; font-weight:900; padding:6px 10px; border-color:#0f766e; background:#f0fdfa; color:#0f766e;" onchange="onAdminMidTermExamTermChange(this.value)">
         <option value="2026_MIDTERM_1">1. முதல் இடைப்பருவத்தேர்வு (நேரடி மதிப்பெண்)</option>
-        <option value="2026_QUARTERLY" selected>2. காலாண்டுத்தேர்வு (Th + Pr + Int)</option>
+        <option value="2026_QUARTERLY">2. காலாண்டுத்தேர்வு (Th + Pr + Int)</option>
         <option value="2026_MIDTERM_2">3. இரண்டாம் இடைப்பருவத்தேர்வு (நேரடி மதிப்பெண்)</option>
-        <option value="2026_HALF_YEARLY">4. அரையாண்டுத்தேர்வு (Th + Pr + Int)</option>
+        <option value="2026_HALF_YEARLY" selected>4. அரையாண்டுத்தேர்வு (Th + Pr + Int)</option>
         <option value="2027_REVISION_1">5. முதல் திருப்புதல் தேர்வு (Th + Pr + Int)</option>
         <option value="2027_REVISION_2">6. இரண்டாம் திருப்புதல் தேர்வு (Th + Pr + Int)</option>
         <option value="2027_REVISION_3">7. மூன்றாம் திருப்புதல் தேர்வு (Th + Pr + Int)</option>
@@ -8440,8 +8442,8 @@ if (typeof window.showPortalAlertToastV1131 !== "function") {
 }
 </script>
 <script src="data/portal-core.js?v=12.15"></script>
-<script src="data/portal-ra-core.js?v=12.11"></script>
-<script src="data/portal-ebs.js?v=12.10"></script>
+<script src="data/portal-ra-core.js?v=12.12"></script>
+<script src="data/portal-ebs.js?v=12.11"></script>
 
 <!-- LED CIRCULAR FULL DETAIL MODAL (v12.14) -->
 <div id="ledCircularDetailModalV1214" class="modal-backdrop" style="display:none;" onclick="if(event.target===this) this.style.display='none';">
@@ -9445,10 +9447,7 @@ label[for] { cursor: pointer; }
   #ceosvgGlobalTopLeftNavV997 button { padding: 3px 8px; font-size: 0.70rem; }
 }
 </style>
-<div id="ceosvgGlobalTopLeftNavV997" aria-label="விரைவு வழிசெலுத்தல்">
-  <button type="button" id="ceosvgGlobalHomeBtnV997" onclick="window.ceosvgGlobalHomeClickV997()" title="முகப்புப் பக்கம் (Home)">🏠 HOME</button>
-  <button type="button" id="ceosvgGlobalLogoutBtnV997" onclick="window.ceosvgGlobalLogoutClickV997()" title="வெளியேறு (Logout)">🚪 LOGOUT</button>
-</div>
+<!-- v12.26: Floating Home/Logout bar removed (Logout placed in Top Header Banner) -->
 
 
 
@@ -9652,7 +9651,7 @@ label[for] { cursor: pointer; }
   if (window.CEOSVG_LAZY_LOADER) return;
 
   const MODULES = {
-    ra: "data/portal-ra-engine.js?v=11.64",
+    ra: "data/portal-ra-engine.js?v=11.65",
     infra: "data/portal-infra-modules.js?v=12.09"
   };
   const loaded = { ra: false, infra: false };

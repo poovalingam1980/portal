@@ -85,7 +85,7 @@ const MIDTERM_CORE_SUBJECTS = [
   { key: "SOCIAL", labelEn: "SOCIAL SCIENCE", labelTa: "சமூக அறிவியல் (Social)", code: "105", matchRe: /SOC|HIST|GEO|சமூக/i }
 ];
 
-let _activeMidTermTermKey = "2026_QUARTERLY";
+let _activeMidTermTermKey = "2026_HALF_YEARLY";
 let _activeSchoolMidTermSubTab = "SEC_TEACHERS";
 let _activeAdminMidTermSubView = "F1";
 
@@ -155,7 +155,7 @@ const ULAGAMPATTI_206_TML_70_STUDENTS = []; // v8.5: Removed hardcoded school 20
 // முதல் இடைப்பருவத்தேர்வு (2026_MIDTERM_1) மற்றும் இரண்டாம் இடைப்பருவத்தேர்வு (2026_MIDTERM_2) தவிர்த்து
 // மற்ற 6 தேர்வுகளுக்கும் Internal Mark மற்றும் Practical Mark கலங்கள் இடம்பெறும்!
 function isSplitMarkExamTerm(termKey) {
-  const tk = String(termKey || _activeMidTermTermKey || "2026_QUARTERLY");
+  const tk = String(termKey || _activeMidTermTermKey || "2026_HALF_YEARLY");
   return tk !== "2026_MIDTERM_1" && tk !== "2026_MIDTERM_2";
 }
 
@@ -3740,7 +3740,7 @@ function handleModifiedTmlExcelUpload(fileInput, isDistrictMode) {
 
       _activeResultAnalysisStd = "12";
       if (!isSplitMarkExamTerm(_activeMidTermTermKey)) {
-        _activeMidTermTermKey = "2026_QUARTERLY";
+        _activeMidTermTermKey = "2026_HALF_YEARLY";
       }
 
       const targetUNo = (!isDistrictMode && activeSchoolSession) ? String(activeSchoolSession.uNo) : null;
@@ -5827,7 +5827,7 @@ function switchSchoolMidTermSubTab(legacyKey) {
 }
 
 function onSchoolMidTermExamTermChange(termKey) {
-  _activeMidTermTermKey = termKey || "2026_QUARTERLY";
+  _activeMidTermTermKey = termKey || "2026_HALF_YEARLY";
   const sel = document.getElementById("schMidTermExamSelect");
   if (sel) sel.value = _activeMidTermTermKey;
   const cmSel = document.getElementById("raCmInlineExamSelect");

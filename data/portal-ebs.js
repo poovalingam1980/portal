@@ -1271,7 +1271,19 @@ const uNo = String(activeSchoolSession.uNo);
 const ctx = getOrInitSchoolEbs2026Data(uNo, false);
 const { sch, ebs, staffList, isHSS } = ctx;
 const badge = document.getElementById("schEbsHeaderBadge");
-if (badge) badge.textContent = `U.NO: ${sch.uNo} | ${isHSS ? "HSS (F1–F4)" : "HS (F1, F3, F4)"}`;
+if (badge) {
+  const rawEnEbs = String(sch.nameEn || sch.nameTa || "").trim();
+  const shortEnEbs = rawEnEbs
+    .replace(/GOVERNMENT HIGHER SECONDARY SCHOOL/gi, "GHSS")
+    .replace(/GOVT\.?\s*HIGHER SECONDARY SCHOOL/gi, "GHSS")
+    .replace(/GOVERNMENT HIGH SCHOOL/gi, "GHS")
+    .replace(/GOVT\.?\s*HIGH SCHOOL/gi, "GHS")
+    .replace(/HIGHER SECONDARY SCHOOL/gi, "HSS")
+    .replace(/MATRICULATION/gi, "MATRIC")
+    .replace(/\s+/g, " ").trim();
+  badge.textContent = shortEnEbs ? `${sch.uNo} • ${shortEnEbs}` : `U.NO: ${sch.uNo}`;
+  badge.title = `${sch.uNo} - ${rawEnEbs} (${isHSS ? "HSS F1–F4" : "HS F1, F3, F4"})`;
+}
 const f2Btn = document.getElementById("ebsSubBtnF2");
 if (f2Btn) f2Btn.style.display = isHSS ? "inline-flex" : "none";
 const teachList = staffList.filter(s => s.isTeaching);
