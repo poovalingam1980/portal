@@ -1,5 +1,5 @@
 // ============================================================================
-// CEOSVG v1.03: SIVAGANGAI DISTRICT EDUCATIONAL ADMINISTRATIVE GIS MAP
+// CEOSVG v1.04: SIVAGANGAI DISTRICT EDUCATIONAL ADMINISTRATIVE GIS MAP
 // Zero-API-Key Leaflet.js + OpenStreetMap / Esri Satellite / CartoDB Voyager
 // Features: 309 Schools, 12 Blocks, 10th/12th Pass % Heatmap, Exam Centres,
 //           5/10/15 km Haversine Radius Tool, Multi-Stop Inspection Route, GPS Audit
@@ -12,6 +12,9 @@
   let _markersLayer = null;
   let _radiusLayer = null;
   let _routeLayer = null;
+  let _maskLayer = null;
+  let _districtOnly = true; // Sivagangai-only spotlight mask ON by default
+  let _pickModeUNo = ""; // When set, clicking map picks GPS for this school
   let _activeMode = "MGMT"; // MGMT | PASS10 | PASS12 | CENTRES
   let _radiusKm = 10;
   let _selectedRadiusUNo = "";
@@ -19,8 +22,89 @@
   let _schoolPointsCache = [];
   let _markerByUNo = {};
 
-  const SVG_CENTER = [9.8477, 78.4809]; // Sivagangai HQ
+  const SVG_CENTER = [9.8650, 78.5600]; // Sivagangai District Center
   const BOUNDS_CHECK = { minLat: 9.50, maxLat: 10.45, minLng: 78.00, maxLng: 79.15 };
+  const STATE_BOARD_MGMTS = new Set(["1G", "2A", "3P"]);
+
+  // Sivagangai District Outer Boundary Polygon (covers all 12 blocks cleanly)
+  const SIVAGANGAI_BOUNDARY_LATLNG = [
+    [10.335, 78.340], [10.365, 78.430], [10.345, 78.540], [10.295, 78.630],
+    [10.255, 78.735], [10.215, 78.835], [10.165, 78.935], [10.095, 78.995],
+    [10.015, 79.020], [9.935, 78.995],  [9.865, 78.955],  [9.790, 78.890],
+    [9.715, 78.820],  [9.645, 78.730],  [9.590, 78.620],  [9.615, 78.500],
+    [9.660, 78.395],  [9.715, 78.295],  [9.775, 78.220],  [9.845, 78.180],
+    [9.920, 78.205],  [9.995, 78.245],  [10.080, 78.265], [10.165, 78.270],
+    [10.255, 78.295], [10.335, 78.340]
+  ];
+  const WORLD_OUTER_RING = [
+    [85, -180], [85, 180], [-85, 180], [-85, -180], [85, -180]
+  ];
+
+  function _isStateBoardMgmt(m) {
+    return STATE_BOARD_MGMTS.has(String(m || "").toUpperCase());
+  }
+
+  // Expand boundary slightly if any valid Sivagangai school lies near/outside edge
+  function _getEffectiveDistrictPolygon() {
+    const pts = SIVAGANGAI_BOUNDARY_LATLNG.map(p => [p[0], p[1]]);
+    const valid = _schoolPointsCache.filter(p => p.inDistrict);
+    if (!valid.length) return pts;
+    // Build smooth buffered convex hull of (base boundary + all valid schools) so zero valid schools get masked
+    const all = pts.concat(valid.map(p => [p.lat, p.lng]));
+    // Add 0.025 deg (~2.7 km) padding around each school
+    const padded = [];
+    all.forEach(p => {
+      padded.push([p[0] + 0.022, p[1]], [p[0] - 0.022, p[1]], [p[0], p[1] + 0.022], [p[0], p[1] - 0.022]);
+    });
+    // Andrew's monotone chain convex hull (lat = y, lng = x)
+    padded.sort((a, b) => (a[1] === b[1] ? a[0] - b[0] : a[1] - b[1]));
+    const cross = (o, a, b) => (a[1] - o[1]) * (b[0] - o[0]) - (a[0] - o[0]) * (b[1] - o[1]);
+    const lower = [];
+    for (const p of padded) {
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+      lower.push(p);
+    }
+    const upper = [];
+    for (let i = padded.length - 1; i >= 0; i--) {
+      const p = padded[i];
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+      upper.push(p);
+    }
+    upper.pop();
+    lower.pop();
+    const hull = lower.concat(upper);
+    if (hull.length >= 3) { hull.push(hull[0]); return hull; }
+    return pts;
+  }
+
+  function _renderDistrictMask() {
+    if (!_map || !_maskLayer) return;
+    _maskLayer.clearLayers();
+    const btn = document.getElementById("gisMaskToggleBtnV104");
+    if (btn) {
+      btn.style.background = _districtOnly ? "#0d9488" : "rgba(255,255,255,0.12)";
+      btn.style.borderColor = _districtOnly ? "#5eead4" : "rgba(255,255,255,0.28)";
+      btn.style.color = _districtOnly ? "#ffffff" : "#e2e8f0";
+      btn.innerHTML = _districtOnly ? "🔒 சிவகங்கை மட்டும்" : "🌐 முழு வரைபடம்";
+    }
+    const poly = _getEffectiveDistrictPolygon();
+    if (_districtOnly) {
+      window.L.polygon([WORLD_OUTER_RING, poly], {
+        color: "transparent",
+        weight: 0,
+        fillColor: "#f8fafc",
+        fillOpacity: 0.94,
+        interactive: false
+      }).addTo(_maskLayer);
+    }
+    window.L.polygon(poly, {
+      color: "#0f766e",
+      weight: _districtOnly ? 2.5 : 1.8,
+      dashArray: _districtOnly ? "" : "6,4",
+      fill: false,
+      interactive: false
+    }).addTo(_maskLayer);
+  }
 
   function _esc(s) {
     return String(s == null ? "" : s)
@@ -206,6 +290,7 @@
         inDistrict,
         c10: c10Map[uNo] || "",
         c12: c12Map[uNo] || "",
+        isStateBoard: _isStateBoardMgmt(s.mgmt1),
         p10,
         p12,
         staffCount
@@ -235,10 +320,11 @@
   }
 
   function _buildPopupHtml(pt) {
-    const mgmtLabel = pt.mgmt === "1G" ? "1G அரசு" : (pt.mgmt === "2A" ? "2A உதவிபெறும்" : (pt.mgmt === "3P" ? "3P தனியார்" : pt.mgmt));
+    const mgmtLabel = pt.mgmt === "1G" ? "1G அரசு" : (pt.mgmt === "2A" ? "2A உதவிபெறும்" : (pt.mgmt === "3P" ? "3P தனியார்" : (pt.mgmt === "6CB" ? "6CB CBSE" : (pt.mgmt === "5IC" ? "5IC ICSE" : (pt.mgmt === "4CG" ? "4CG KV" : pt.mgmt)))));
     const badges = [
       `<span style="background:#0f172a;color:#fff;padding:1px 6px;border-radius:4px;font-weight:900;">U.No ${ _esc(pt.uNo) }</span>`,
-      `<span style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:1px 6px;border-radius:4px;font-weight:800;">${ _esc(pt.level || "-") } • ${ _esc(mgmtLabel) }</span>`
+      `<span style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:1px 6px;border-radius:4px;font-weight:800;">${ _esc(pt.level || "-") } • ${ _esc(mgmtLabel) }</span>`,
+      `<span style="background:${pt.isStateBoard ? '#ecfdf5' : '#fef3c7'};color:${pt.isStateBoard ? '#047857' : '#92400e'};border:1px solid ${pt.isStateBoard ? '#a7f3d0' : '#fcd34d'};padding:1px 6px;border-radius:4px;font-weight:900;">${pt.isStateBoard ? 'மாநிலப் பாடத்திட்டம்' : 'மத்திய/பிற பாடத்திட்டம்'}</span>`
     ];
     if (pt.c10) badges.push(`<span style="background:#f0fdfa;color:#0f766e;border:1px solid #99f6e4;padding:1px 6px;border-radius:4px;font-weight:900;">10th மையம்: ${_esc(pt.c10)}</span>`);
     if (pt.c12) badges.push(`<span style="background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;padding:1px 6px;border-radius:4px;font-weight:900;">12th மையம்: ${_esc(pt.c12)}</span>`);
@@ -267,6 +353,7 @@
           <button type="button" onclick="window.addCeosvgGisRouteStopV100('${_esc(pt.uNo)}')" style="cursor:pointer;border:1px solid #2563eb;background:#eff6ff;color:#1d4ed8;border-radius:6px;padding:3px 7px;font-size:11px;font-weight:900;">➕ பயணத்தில் சேர்</button>
           <a href="${gmapUrl}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;border:1px solid #16a34a;background:#ecfdf5;color:#15803d;border-radius:6px;padding:3px 7px;font-size:11px;font-weight:900;text-decoration:none;">🧭 Maps</a>
           <button type="button" onclick="document.getElementById('admGisMapModalV1242').style.display='none'; if(typeof openAdminSchoolEbsDirect==='function') openAdminSchoolEbsDirect('${_esc(pt.uNo)}','F1');" style="cursor:pointer;border:1px solid #7c3aed;background:#f5f3ff;color:#6d28d9;border-radius:6px;padding:3px 7px;font-size:11px;font-weight:900;">📋 EBS</button>
+          <button type="button" onclick="window.openCeosvgGisQuickFixModalV104('${_esc(pt.uNo)}')" style="cursor:pointer;border:1px solid #d97706;background:#fffbeb;color:#b45309;border-radius:6px;padding:3px 7px;font-size:11px;font-weight:900;">📍 GPS திருத்து</button>
         </div>
       </div>
     `;
@@ -274,11 +361,14 @@
 
   function _getFilteredPoints() {
     const q = (document.getElementById("gisSearchInpV100")?.value || "").trim().toLowerCase();
+    const brd = document.getElementById("gisBoardSelV104")?.value || "";
     const blk = document.getElementById("gisBlockSelV100")?.value || "";
     const mgmt = document.getElementById("gisMgmtSelV100")?.value || "";
     const lvl = document.getElementById("gisLvlSelV100")?.value || "";
     const ctr = document.getElementById("gisCentreSelV100")?.value || "";
     return _schoolPointsCache.filter(pt => {
+      if (brd === "STATE" && !pt.isStateBoard) return false;
+      if (brd === "NON_STATE" && pt.isStateBoard) return false;
       if (blk && pt.block !== blk) return false;
       if (mgmt && pt.mgmt !== mgmt) return false;
       if (lvl && pt.level !== lvl) return false;
@@ -300,7 +390,7 @@
     } else if (_activeMode === "CENTRES") {
       el.innerHTML = `<span style="color:#7c3aed;">● 10th &amp; 12th மையம்</span> &nbsp; <span style="color:#0d9488;">● 10th மையம்</span> &nbsp; <span style="color:#2563eb;">● 12th மையம்</span>`;
     } else {
-      el.innerHTML = `<span style="color:#16a34a;">● 1G அரசு</span> &nbsp; <span style="color:#2563eb;">● 2A உதவிபெறும்</span> &nbsp; <span style="color:#9333ea;">● 3P தனியார்</span>`;
+      el.innerHTML = `<span style="color:#16a34a;">● 1G அரசு</span> &nbsp; <span style="color:#2563eb;">● 2A உதவி</span> &nbsp; <span style="color:#9333ea;">● 3P தனியார்</span> &nbsp; <span style="color:#475569;">● CBSE/ICSE</span>`;
     }
   }
 
@@ -425,15 +515,16 @@
     const listEl = document.getElementById("gisSchoolListV100");
     if (listEl) {
       listEl.innerHTML = filtered.slice(0, 120).map(pt => `
-        <div onclick="window.focusCeosvgGisSchoolV100('${_esc(pt.uNo)}')" style="cursor:pointer;padding:6px 8px;background:#ffffff;border:1px solid ${pt.inDistrict ? '#e2e8f0' : '#fecaca'};border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;transition:background 0.12s;" onmouseover="this.style.background='#f0f9ff'" onmouseout="this.style.background='#ffffff'">
+        <div onclick="${pt.inDistrict ? `window.focusCeosvgGisSchoolV100('${_esc(pt.uNo)}')` : `window.openCeosvgGisQuickFixModalV104('${_esc(pt.uNo)}')`}" style="cursor:pointer;padding:6px 8px;background:#ffffff;border:1px solid ${pt.inDistrict ? '#e2e8f0' : '#fca5a5'};border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;transition:background 0.12s;" onmouseover="this.style.background='#f0f9ff'" onmouseout="this.style.background='#ffffff'">
           <div style="min-width:0;">
             <div style="font-size:0.75rem;font-weight:900;color:#0f294a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${_esc(pt.uNo)} • ${_esc(pt.nameTa)}</div>
-            <div style="font-size:0.68rem;color:#64748b;font-weight:700;">${_esc(pt.block)} • ${_esc(pt.mgmt)} • ${_esc(pt.level)} ${pt.c10 ? '• 10th C' : ''}${pt.c12 ? ' • 12th C' : ''}</div>
+            <div style="font-size:0.68rem;color:#64748b;font-weight:700;">${_esc(pt.block)} • ${_esc(pt.mgmt)} • ${_esc(pt.level)} ${pt.isStateBoard ? '• மாநிலம்' : '• CBSE/பிற'} ${pt.c10 ? '• 10C' : ''}${pt.c12 ? '• 12C' : ''}</div>
           </div>
-          <span style="font-size:0.68rem;font-weight:900;padding:1px 6px;border-radius:999px;background:${pt.inDistrict ? '#dcfce7' : '#fee2e2'};color:${pt.inDistrict ? '#15803d' : '#b91c1c'};white-space:nowrap;">${pt.inDistrict ? '📍 GPS' : '⚠️ இல்லை'}</span>
+          <span style="font-size:0.68rem;font-weight:900;padding:2px 6px;border-radius:999px;background:${pt.inDistrict ? '#dcfce7' : '#fef2f2'};color:${pt.inDistrict ? '#15803d' : '#b91c1c'};border:1px solid ${pt.inDistrict ? '#86efac' : '#f87171'};white-space:nowrap;">${pt.inDistrict ? '📍 GPS' : '✏️ GPS சேர்'}</span>
         </div>
       `).join("") + (filtered.length > 120 ? `<div style="text-align:center;font-size:0.70rem;color:#64748b;padding:6px;">மேலும் ${filtered.length - 120} பள்ளிகள் — தேடல்/ஒன்றிய வடிகட்டியைப் பயன்படுத்தவும்</div>` : "");
     }
+    _renderDistrictMask();
     _renderLegend();
     _renderRadiusOverlay();
     _renderRouteOverlay();
@@ -474,7 +565,10 @@
             <option value="15" style="color:#0f172a;">📏 வட்டம்: 15 km</option>
             <option value="20" style="color:#0f172a;">📏 வட்டம்: 20 km</option>
           </select>
-          <button type="button" onclick="window.exportCeosvgGisAuditCsvV100()" style="cursor:pointer;border:1px solid #fcd34d;background:rgba(251,191,36,0.16);color:#fde68a;border-radius:7px;padding:4px 9px;font-size:0.73rem;font-weight:900;">⚠️ GPS பிழை: <span id="gisAuditCountBadgeV100">0</span> (CSV)</button>
+          <button type="button" id="gisMaskToggleBtnV104" onclick="window.toggleCeosvgGisDistrictMaskV104()" style="cursor:pointer;border:1px solid #5eead4;background:#0d9488;color:#fff;border-radius:7px;padding:4px 9px;font-size:0.73rem;font-weight:900;">🔒 சிவகங்கை மட்டும்</button>
+          <button type="button" onclick="window.downloadCeosvgGisMapV104('PNG')" style="cursor:pointer;border:1px solid #60a5fa;background:#1d4ed8;color:#fff;border-radius:7px;padding:4px 9px;font-size:0.73rem;font-weight:900;">📥 PNG</button>
+          <button type="button" onclick="window.downloadCeosvgGisMapV104('PDF')" style="cursor:pointer;border:1px solid #a78bfa;background:#6d28d9;color:#fff;border-radius:7px;padding:4px 9px;font-size:0.73rem;font-weight:900;">🖨️ A4 PDF</button>
+          <button type="button" onclick="window.openCeosvgGisAuditPanelV104()" style="cursor:pointer;border:1px solid #fcd34d;background:rgba(251,191,36,0.18);color:#fde68a;border-radius:7px;padding:4px 9px;font-size:0.73rem;font-weight:900;">⚠️ GPS பிழை: <span id="gisAuditCountBadgeV100">0</span></button>
           <button type="button" onclick="document.getElementById('admGisMapModalV1242').style.display='none'" style="cursor:pointer;border:1px solid #f87171;background:#dc2626;color:#fff;border-radius:7px;padding:5px 12px;font-size:0.75rem;font-weight:900;">✕ மூடு</button>
         </div>
       </div>
@@ -483,6 +577,11 @@
       <div style="flex:1; display:flex; min-height:0; background:#f8fafc;">
         <div style="width:310px; max-width:38vw; background:#f8fafc; border-right:1.5px solid #cbd5e1; display:flex; flex-direction:column; padding:10px; gap:8px; overflow:hidden;">
           <input type="text" id="gisSearchInpV100" oninput="window.refreshCeosvgGisMapV100()" placeholder="🔍 U.No / பள்ளி / UDISE / HM தேடு..." style="width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.78rem;font-weight:800;background:#fff;">
+          <select id="gisBoardSelV104" onchange="window.refreshCeosvgGisMapV100()" style="width:100%;box-sizing:border-box;padding:5px 8px;border:1.5px solid #0d9488;border-radius:8px;font-size:0.75rem;font-weight:900;background:#f0fdfa;color:#0f3d3e;">
+            <option value="">🎓 அனைத்துப் பாடத்திட்டம் (All Boards)</option>
+            <option value="STATE">🏛️ மாநில அரசுப் பாடத்திட்டம் மட்டும் (1G + 2A + 3P)</option>
+            <option value="NON_STATE">📘 மத்திய / பிற பாடத்திட்டம் (CBSE / ICSE / KV)</option>
+          </select>
           <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;">
             <select id="gisBlockSelV100" onchange="window.refreshCeosvgGisMapV100()" style="width:100%;min-width:0;box-sizing:border-box;padding:5px 6px;border-radius:7px;border:1px solid #cbd5e1;font-size:0.72rem;font-weight:800;background:#fff;">
               <option value="">அனைத்து ஒன்றியம்</option>
@@ -492,6 +591,9 @@
               <option value="1G">1G அரசு</option>
               <option value="2A">2A உதவிபெறும்</option>
               <option value="3P">3P தனியார்</option>
+              <option value="6CB">6CB CBSE</option>
+              <option value="5IC">5IC ICSE</option>
+              <option value="4CG">4CG KV</option>
             </select>
             <select id="gisLvlSelV100" onchange="window.refreshCeosvgGisMapV100()" style="width:100%;min-width:0;box-sizing:border-box;padding:5px 6px;border-radius:7px;border:1px solid #cbd5e1;font-size:0.72rem;font-weight:800;background:#fff;">
               <option value="">HS &amp; HSS</option>
@@ -515,7 +617,14 @@
           <div id="gisSchoolListV100" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding-right:2px;"></div>
         </div>
         <div style="flex:1; position:relative; min-width:0;">
+          <div id="gisPickBannerV104" style="display:none; position:absolute; top:10px; left:50%; transform:translateX(-50%); z-index:1200; background:#0f172a; color:#fde047; border:2px solid #f59e0b; border-radius:999px; padding:6px 14px; font-size:0.78rem; font-weight:900; box-shadow:0 6px 20px rgba(0,0,0,0.35); align-items:center; gap:10px;">
+            <span id="gisPickBannerTextV104">📍 வரைபடத்தில் பள்ளியின் இடத்தைக் கிளிக் செய்யவும்...</span>
+            <button type="button" onclick="window.cancelCeosvgGisPickModeV104()" style="cursor:pointer;border:none;background:#dc2626;color:#fff;border-radius:999px;padding:2px 8px;font-size:0.70rem;font-weight:900;">ரத்து</button>
+          </div>
           <div id="ceosvgGisMapCanvasV100" style="width:100%; height:100%;"></div>
+          <div id="gisQuickFixOverlayV104" style="display:none; position:absolute; inset:0; z-index:1300; background:rgba(15,23,42,0.58); align-items:center; justify-content:center; padding:16px;">
+            <div id="gisQuickFixCardV104" style="background:#ffffff; border-radius:14px; width:100%; max-width:460px; max-height:85vh; overflow-y:auto; box-shadow:0 20px 50px rgba(15,23,42,0.38); border:1.5px solid #cbd5e1; padding:16px;"></div>
+          </div>
         </div>
       </div>
     `;
@@ -548,15 +657,24 @@
         if (canvasEl) canvasEl.innerHTML = "";
         _map = L.map("ceosvgGisMapCanvasV100", { zoomControl: true, preferCanvas: true }).setView(SVG_CENTER, 10);
         _tileLayers = {
-          OSM: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap contributors", maxZoom: 19 }),
-          STREET: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { attribution: "© Esri World Street Map", maxZoom: 19 }),
-          SAT: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { attribution: "© Esri World Imagery", maxZoom: 19 }),
-          TOPO: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", { attribution: "© Esri Topographic", maxZoom: 19 })
+          OSM: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap contributors", maxZoom: 19, crossOrigin: "anonymous" }),
+          STREET: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { attribution: "© Esri World Street Map", maxZoom: 19, crossOrigin: "anonymous" }),
+          SAT: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { attribution: "© Esri World Imagery", maxZoom: 19, crossOrigin: "anonymous" }),
+          TOPO: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", { attribution: "© Esri Topographic", maxZoom: 19, crossOrigin: "anonymous" })
         };
         _tileLayers[_activeTileKey].addTo(_map);
+        _maskLayer = L.layerGroup().addTo(_map);
         _markersLayer = L.layerGroup().addTo(_map);
         _radiusLayer = L.layerGroup().addTo(_map);
         _routeLayer = L.layerGroup().addTo(_map);
+        _map.on("click", function(ev) {
+          if (!_pickModeUNo || !ev || !ev.latlng) return;
+          const uNo = _pickModeUNo;
+          const latVal = ev.latlng.lat.toFixed(6);
+          const lngVal = ev.latlng.lng.toFixed(6);
+          window.cancelCeosvgGisPickModeV104();
+          window.openCeosvgGisQuickFixModalV104(uNo, latVal, lngVal);
+        });
       }
       setTimeout(() => { try { _map.invalidateSize(); } catch (_e) {} _renderMarkersAndList(); }, 120);
       setTimeout(() => { try { _map.invalidateSize(); } catch (_e) {} }, 420);
@@ -651,4 +769,212 @@
     setTimeout(() => { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 400);
     if (typeof showToast === "function") showToast(`✅ GPS பிழை அறிக்கை (${bad.length} பள்ளிகள்) CSV பதிவிறக்கம் செய்யப்பட்டது!`, "#15803d");
   };
+
+  window.toggleCeosvgGisDistrictMaskV104 = function() {
+    _districtOnly = !_districtOnly;
+    _renderDistrictMask();
+    if (_districtOnly && _map) {
+      try { _map.fitBounds(_getEffectiveDistrictPolygon(), { padding: [20, 20], maxZoom: 11 }); } catch (_e) {}
+    }
+  };
+
+  window.downloadCeosvgGisMapV104 = async function(fmt) {
+    const mapEl = document.getElementById("ceosvgGisMapCanvasV100");
+    if (!mapEl) return;
+    if (typeof html2canvas !== "function") {
+      if (typeof showToast === "function") showToast("⚠️ html2canvas நூலகம் தயாராக இல்லை — மீண்டும் முயற்சிக்கவும்.", "#dc2626");
+      return;
+    }
+    if (typeof showToast === "function") showToast("📸 சிவகங்கை GIS வரைபடம் உருவாக்கப்படுகிறது...", "#0f766e");
+    try {
+      const shot = await html2canvas(mapEl, { useCORS: true, allowTaint: false, backgroundColor: "#f8fafc", scale: 2, logging: false });
+      const pad = 24;
+      const hdrH = 74;
+      const ftrH = 42;
+      const out = document.createElement("canvas");
+      out.width = shot.width + pad * 2;
+      out.height = shot.height + hdrH + ftrH + pad;
+      const ctx = out.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, out.width, out.height);
+
+      // Executive Header Bar
+      ctx.fillStyle = "#0f294a";
+      ctx.fillRect(0, 0, out.width, hdrH);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 28px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText("முதன்மைக் கல்வி அலுவலகம், சிவகங்கை — கல்வி நிர்வாக GIS வரைபடம்", pad, 36);
+
+      const brdVal = document.getElementById("gisBoardSelV104")?.value || "";
+      const blkVal = document.getElementById("gisBlockSelV100")?.value || "அனைத்து 12 ஒன்றியம்";
+      const visTxt = document.getElementById("gisKpiVisibleV100")?.textContent || "";
+      const brdTxt = brdVal === "STATE" ? "மாநில அரசுப் பாடத்திட்டம் (1G+2A+3P)" : (brdVal === "NON_STATE" ? "CBSE/ICSE/KV" : "அனைத்துப் பாடத்திட்டம்");
+      const modeLbl = _activeMode === "PASS10" ? "10th தேர்ச்சி %" : (_activeMode === "PASS12" ? "12th தேர்ச்சி %" : (_activeMode === "CENTRES" ? "தேர்வு மையங்கள்" : "நிர்வாக வகை"));
+      ctx.fillStyle = "#99f6e4";
+      ctx.font = "bold 17px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText(`பார்வை: ${modeLbl}  |  பாடத்திட்டம்: ${brdTxt}  |  ஒன்றியம்: ${blkVal}  |  பள்ளிகள்: ${visTxt}`, pad, 62);
+
+      // Draw Map Snapshot
+      ctx.drawImage(shot, pad, hdrH + 10);
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(pad, hdrH + 10, shot.width, shot.height);
+
+      // Executive Footer Bar
+      const fy = hdrH + 10 + shot.height + 28;
+      ctx.fillStyle = "#334155";
+      ctx.font = "bold 15px 'Segoe UI', Arial, sans-serif";
+      const dateStr = new Date().toLocaleString("en-IN");
+      ctx.fillText(`portal.ceosvg.in  •  ${_districtOnly ? "சிவகங்கை மாவட்டம் மட்டும்" : "முழு வரைபடம்"}  •  உருவாக்கப்பட்ட நேரம்: ${dateStr}`, pad, fy);
+
+      const dataUrl = out.toDataURL("image/png");
+      if (fmt === "PDF") {
+        const win = window.open("", "_blank");
+        if (!win) {
+          if (typeof showToast === "function") showToast("⚠️ Pop-up தடுக்கப்பட்டுள்ளது — உலாவியில் Pop-up அனுமதித்து மீண்டும் அழுத்தவும்.", "#d97706");
+          return;
+        }
+        win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Sivagangai GIS Map — portal.ceosvg.in</title><style>@page{size:A4 landscape;margin:6mm;}body{margin:0;display:flex;align-items:center;justify-content:center;background:#fff;}img{max-width:100%;max-height:98vh;object-fit:contain;}</style></head><body><img src="${dataUrl}" onload="setTimeout(function(){window.print();},250)"></body></html>`);
+        win.document.close();
+      } else {
+        const a = document.createElement("a");
+        a.href = dataUrl;
+        a.download = `CEOSVG_Sivagangai_GIS_Map_${new Date().toISOString().slice(0, 10)}.png`;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { if (a.parentNode) a.parentNode.removeChild(a); }, 300);
+        if (typeof showToast === "function") showToast("✅ சிவகங்கை GIS வரைபடம் (HD PNG) பதிவிறக்கம் செய்யப்பட்டது!", "#15803d");
+      }
+    } catch (err) {
+      if (typeof showToast === "function") showToast("⚠️ வரைபடம் Download பிழை: " + (err && err.message ? err.message : err), "#dc2626");
+    }
+  };
+
+  window.openCeosvgGisAuditPanelV104 = function() {
+    const ov = document.getElementById("gisQuickFixOverlayV104");
+    const card = document.getElementById("gisQuickFixCardV104");
+    if (!ov || !card) return;
+    const bad = _schoolPointsCache.filter(p => !p.inDistrict);
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;">
+        <div>
+          <div style="font-size:0.92rem;font-weight:900;color:#991b1b;">⚠️ GPS இல்லாத / தவறான பள்ளிகள் (${bad.length})</div>
+          <div style="font-size:0.72rem;color:#64748b;font-weight:700;">இங்கிருந்தே நேரடியாக GPS சேர்க்கலாம் அல்லது CSV பதிவிறக்கம் செய்யலாம்</div>
+        </div>
+        <button type="button" onclick="document.getElementById('gisQuickFixOverlayV104').style.display='none'" style="cursor:pointer;border:none;background:#f1f5f9;color:#334155;border-radius:7px;padding:4px 9px;font-weight:900;">✕</button>
+      </div>
+      ${bad.length ? bad.map(p => `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:#fef2f2;border:1px solid #fecaca;border-radius:9px;margin-bottom:7px;">
+          <div style="min-width:0;">
+            <div style="font-size:0.80rem;font-weight:900;color:#0f294a;">${_esc(p.uNo)} • ${_esc(p.nameTa)}</div>
+            <div style="font-size:0.70rem;color:#64748b;font-weight:700;">${_esc(p.block)} • UDISE: ${_esc(p.udise || "-")} • ${p.hasCoords ? `தவறான GPS: ${p.lat}, ${p.lng}` : "GPS இல்லை"}</div>
+          </div>
+          <button type="button" onclick="window.openCeosvgGisQuickFixModalV104('${_esc(p.uNo)}')" style="cursor:pointer;border:none;background:#0d9488;color:#fff;border-radius:7px;padding:6px 10px;font-size:0.73rem;font-weight:900;white-space:nowrap;">📍 GPS சேர்</button>
+        </div>
+      `).join("") : `<div style="padding:14px;text-align:center;color:#15803d;font-weight:900;">✅ அனைத்து 309 பள்ளிகளுக்கும் சரியான GPS உள்ளது!</div>`}
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid #e2e8f0;">
+        <button type="button" onclick="window.exportCeosvgGisAuditCsvV100()" style="cursor:pointer;border:1px solid #d97706;background:#fffbeb;color:#b45309;border-radius:7px;padding:6px 12px;font-size:0.75rem;font-weight:900;">📥 பிழை அறிக்கை CSV</button>
+      </div>
+    `;
+    ov.style.display = "flex";
+  };
+
+  window.openCeosvgGisQuickFixModalV104 = function(uNo, preLat, preLng) {
+    const ov = document.getElementById("gisQuickFixOverlayV104");
+    const card = document.getElementById("gisQuickFixCardV104");
+    if (!ov || !card) return;
+    const pt = _schoolPointsCache.find(p => p.uNo === String(uNo));
+    if (!pt) return;
+    const curLat = preLat !== undefined ? preLat : (pt.lat || "");
+    const curLng = preLng !== undefined ? preLng : (pt.lng || "");
+    const qUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((pt.nameEn || pt.nameTa) + " " + pt.block + " Sivagangai Tamil Nadu")}`;
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;">
+        <div>
+          <div style="font-size:0.90rem;font-weight:900;color:#0f294a;">📍 GPS முகவரி சேர் / திருத்து</div>
+          <div style="font-size:0.74rem;color:#0f766e;font-weight:800;">U.No ${_esc(pt.uNo)} • ${_esc(pt.nameTa)}</div>
+        </div>
+        <button type="button" onclick="document.getElementById('gisQuickFixOverlayV104').style.display='none'" style="cursor:pointer;border:none;background:#f1f5f9;color:#334155;border-radius:7px;padding:4px 9px;font-weight:900;">✕</button>
+      </div>
+      <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:8px 10px;font-size:0.73rem;color:#134e4a;font-weight:700;margin-bottom:10px;">
+        💡 <a href="${qUrl}" target="_blank" rel="noopener" style="color:#0369a1;font-weight:900;">Google Maps-இல் இப்பள்ளியைத் தேடு ↗</a> — அங்கு பள்ளியின் மேல் <strong>Right-Click</strong> செய்து வரும் <code>Lat, Lng</code> எண்ணை கீழே Paste செய்யவும் (அல்லது வரைபடத்தில் நேரடியாக கிளிக் செய்யவும்).
+      </div>
+      <div style="margin-bottom:8px;">
+        <label style="display:block;font-size:0.72rem;font-weight:800;color:#475569;margin-bottom:3px;">Google Maps Lat, Lng ஒட்டுக (எ.கா: 9.8477, 78.4809):</label>
+        <input type="text" id="gisQuickPasteV104" oninput="window.parseCeosvgGisPasteV104(this.value)" placeholder="9.84770, 78.48090" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1.5px solid #94a3b8;border-radius:8px;font-size:0.80rem;font-weight:800;">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
+        <div>
+          <label style="display:block;font-size:0.72rem;font-weight:800;color:#475569;margin-bottom:3px;">Latitude (அட்சரேகை):</label>
+          <input type="text" id="gisQuickLatV104" value="${_esc(curLat)}" placeholder="9.50 - 10.45" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.82rem;font-weight:900;">
+        </div>
+        <div>
+          <label style="display:block;font-size:0.72rem;font-weight:800;color:#475569;margin-bottom:3px;">Longitude (தீர்க்கரேகை):</label>
+          <input type="text" id="gisQuickLngV104" value="${_esc(curLng)}" placeholder="78.00 - 79.15" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:0.82rem;font-weight:900;">
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button type="button" onclick="window.startCeosvgGisPickModeV104('${_esc(pt.uNo)}')" style="cursor:pointer;border:1.5px solid #2563eb;background:#eff6ff;color:#1d4ed8;border-radius:8px;padding:7px 11px;font-size:0.76rem;font-weight:900;">🗺️ வரைபடத்தில் கிளிக் செய்து தேர்ந்தெடு</button>
+        <button type="button" onclick="window.saveCeosvgGisQuickFixV104('${_esc(pt.uNo)}')" style="cursor:pointer;border:none;background:#16a34a;color:#fff;border-radius:8px;padding:8px 14px;font-size:0.78rem;font-weight:900;">✅ D1-இல் சேமி (Save GPS)</button>
+      </div>
+    `;
+    ov.style.display = "flex";
+  };
+
+  window.parseCeosvgGisPasteV104 = function(val) {
+    const m = String(val || "").match(/(-?\d+\.\d+)\s*[,\s]\s*(-?\d+\.\d+)/);
+    if (!m) return;
+    const latEl = document.getElementById("gisQuickLatV104");
+    const lngEl = document.getElementById("gisQuickLngV104");
+    if (latEl) latEl.value = m[1];
+    if (lngEl) lngEl.value = m[2];
+  };
+
+  window.startCeosvgGisPickModeV104 = function(uNo) {
+    _pickModeUNo = String(uNo || "").trim();
+    const ov = document.getElementById("gisQuickFixOverlayV104");
+    if (ov) ov.style.display = "none";
+    const bn = document.getElementById("gisPickBannerV104");
+    const bt = document.getElementById("gisPickBannerTextV104");
+    if (bt) bt.textContent = `📍 U.No ${_pickModeUNo} பள்ளியின் இடத்தை வரைபடத்தில் கிளிக் செய்யவும்...`;
+    if (bn) bn.style.display = "inline-flex";
+  };
+
+  window.cancelCeosvgGisPickModeV104 = function() {
+    _pickModeUNo = "";
+    const bn = document.getElementById("gisPickBannerV104");
+    if (bn) bn.style.display = "none";
+  };
+
+  window.saveCeosvgGisQuickFixV104 = function(uNo) {
+    const lat = parseFloat((document.getElementById("gisQuickLatV104")?.value || "").trim());
+    const lng = parseFloat((document.getElementById("gisQuickLngV104")?.value || "").trim());
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < BOUNDS_CHECK.minLat || lat > BOUNDS_CHECK.maxLat || lng < BOUNDS_CHECK.minLng || lng > BOUNDS_CHECK.maxLng) {
+      if (typeof showToast === "function") showToast("⚠️ சிவகங்கை மாவட்ட எல்லைக்குள் உள்ள சரியான Latitude (9.50–10.45) & Longitude (78.00–79.15) உள்ளிடவும்.", "#dc2626");
+      return;
+    }
+    const latStr = lat.toFixed(6);
+    const lngStr = lng.toFixed(6);
+    if (typeof propagateSchoolAndHmDetailsEverywhere === "function") {
+      propagateSchoolAndHmDetailsEverywhere(uNo, { latitude: latStr, longitude: lngStr, adminEditedV1: true, editedBy: "ADMIN_GIS", updatedAt: Date.now() });
+    } else if (typeof masterSchools !== "undefined" && Array.isArray(masterSchools)) {
+      const s = masterSchools.find(m => m && String(m.uNo) === String(uNo));
+      if (s) { s.latitude = latStr; s.longitude = lngStr; }
+    }
+    if (typeof safeSetStorage === "function" && typeof masterSchools !== "undefined") {
+      window._activeSyncTargetUNo = String(uNo);
+      safeSetStorage("CEOSVG_MASTER_SCHOOLS", masterSchools);
+    }
+    if (typeof saveSchoolExtra === "function" && typeof getSchoolExtra === "function") {
+      const ex = getSchoolExtra(uNo);
+      if (ex) { ex.latitude = latStr; ex.longitude = lngStr; saveSchoolExtra(uNo, ex); }
+    }
+    const ov = document.getElementById("gisQuickFixOverlayV104");
+    if (ov) ov.style.display = "none";
+    _schoolPointsCache = _buildSchoolPoints();
+    _renderMarkersAndList();
+    setTimeout(() => window.focusCeosvgGisSchoolV100(uNo), 200);
+    if (typeof showToast === "function") showToast(`✅ U.No ${uNo} பள்ளியின் GPS (${latStr}, ${lngStr}) D1-இல் சேமிக்கப்பட்டது!`, "#15803d", true);
+  };
+
 })();
