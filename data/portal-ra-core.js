@@ -1388,7 +1388,7 @@ async function refreshAdminResultAnalysisFromD1V1022() {
   } catch (e) {
     if (typeof showToast === "function") showToast("⚠️ D1 தரவு புதுப்பிப்பதில் பிழை: " + (e && e.message ? e.message : e), "#dc2626");
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "🔄 D1 தரவு புதுப்பி"; }
+    if (btn) { btn.disabled = false; btn.textContent = "🔄 Refresh D1"; }
   }
 }
 
@@ -9615,9 +9615,9 @@ function renderAdminMidTermDashboard() {
           <td style="text-align:center; white-space:nowrap;">${stBadge}</td>
           <td style="text-align:center; white-space:nowrap;">
             <div style="display:inline-flex; gap:4px; flex-wrap:wrap; justify-content:center; align-items:center; max-width:210px;">
-              <button type="button" class="btn btn-primary btn-sm" onclick="downloadSchoolMidTermFormsPdfLandscape('F1_1', '${escapeHtmlAttr(c.uNo)}', this)" style="background:#0f766e; border-color:#0f766e; font-size:0.72rem; padding:3px 7px; font-weight:900;" title="School Performance PDF பதிவிறக்கு">📊 School Perf</button>
-              <button type="button" class="btn btn-primary btn-sm" onclick="downloadSchoolMidTermFormsPdfLandscape('F1_2', '${escapeHtmlAttr(c.uNo)}', this)" style="background:#1d4ed8; border-color:#1e40af; font-size:0.72rem; padding:3px 7px; font-weight:900;" title="Subject Performance PDF பதிவிறக்கு">📚 Subject Perf</button>
-              <button type="button" class="btn btn-primary btn-sm" onclick="downloadSchoolMidTermFormsPdfLandscape('REVIEW', '${escapeHtmlAttr(c.uNo)}', this)" style="background:#7c3aed; border-color:#6d28d9; font-size:0.72rem; padding:3px 7px; font-weight:900;" title="Review Report PDF பதிவிறக்கு">📋 Review</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="downloadSchoolMidTermFormsPdfLandscape('F1_1', '${escapeHtmlAttr(c.uNo)}', this)" style="background:#0f766e; border-color:#0f766e; font-size:0.72rem; padding:3px 7px; font-weight:900;" title="R5_School Performance PDF பதிவிறக்கு">📄 R5_School</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="downloadSchoolMidTermFormsPdfLandscape('F1_2', '${escapeHtmlAttr(c.uNo)}', this)" style="background:#1d4ed8; border-color:#1e40af; font-size:0.72rem; padding:3px 7px; font-weight:900;" title="R6_Subject Performance PDF பதிவிறக்கு">📘 R6_Subject</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="downloadSchoolMidTermFormsPdfLandscape('REVIEW', '${escapeHtmlAttr(c.uNo)}', this)" style="background:#7c3aed; border-color:#6d28d9; font-size:0.72rem; padding:3px 7px; font-weight:900;" title="R3_School Review PDF பதிவிறக்கு">📋 R3_Review</button>
               <button type="button" class="btn btn-outline btn-sm" onclick="openAdminSchoolMidTermDirect('${escapeHtmlAttr(c.uNo)}')" style="background:#fff; color:#0f766e; border-color:#0f766e; font-size:0.72rem; padding:3px 7px; font-weight:900;" title="Super Admin: பள்ளி முகப்பில் திற">👁️ Open</button>
               ${(c.rec && c.rec.isSubmitted) ? `<button type="button" class="btn btn-outline btn-sm" onclick="window.adminUnlockSchoolMidTermFinalSubmit('${escapeHtmlAttr(c.uNo)}', '${escapeHtmlAttr(String(c.std || (is12Adm ? '12' : '10')))}', '${escapeHtmlAttr(String(c.termKey || _activeMidTermTermKey))}')" style="background:${c.rec.unlockRequested ? '#dc2626' : '#fef3c7'}; color:${c.rec.unlockRequested ? '#ffffff' : '#92400e'}; border-color:${c.rec.unlockRequested ? '#b91c1c' : '#f59e0b'}; font-size:0.72rem; padding:3px 7px; font-weight:900;" title="${escapeHtmlAttr(c.rec.unlockRequested ? ('🔔 பள்ளி Unlock கோரிக்கை: ' + (c.rec.unlockRequestReason || 'திருத்தம் செய்ய அனுமதி')) : 'Final Submit திறந்து (Unlock) பள்ளி திருத்தம் செய்ய அனுமதிக்க')}">${c.rec.unlockRequested ? '🔔 Unlock கோரிக்கை ✓' : '🔓 Unlock'}</button>` : ""}
             </div>

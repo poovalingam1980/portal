@@ -8451,12 +8451,15 @@ window.portalHardRefreshAppV1097 = async function() {
       const isFinalSubmitted = Boolean(c.rec && (c.rec.isSubmitted || c.rec.finalSubmitted));
 
       let include = false;
-      if (filterMode === "FINAL_SUBMITTED_ONLY") {
+      if (filterMode === "COMPLETED_NO_FINAL") {
+        // 100% students entered (0 pending), Final Submit not yet clicked
+        include = isFullyEntered && !isFinalSubmitted;
+      } else if (filterMode === "FINAL_SUBMITTED_ONLY") {
         include = isFinalSubmitted && isFullyEntered;
       } else if (filterMode === "ALL_ENTERED") {
         include = (Number(c.appeared && c.appeared.t || 0) + Number(c.la && c.la.t || 0) + Number(c.ab && c.ab.t || 0) + Number(c.hb && c.hb.t || 0)) > 0;
       } else {
-        // Default: COMPLETED_ONLY (100% students entered, 0 pending)
+        // Default: COMPLETED_ONLY (All students entered, 0 pending — both Final Submitted & Not-Yet Final Submitted)
         include = isFullyEntered;
       }
       if (!include) return;
@@ -8598,9 +8601,13 @@ window.portalHardRefreshAppV1097 = async function() {
     const examTitleEn = EXAM_TITLE_EN_MAP[termKey] || termKey;
     const d10 = _computeStdAbstract("10", termKey, filterMode);
     const d12 = _computeStdAbstract("12", termKey, filterMode);
-    const filterLabel = filterMode === "FINAL_SUBMITTED_ONLY"
-      ? "Final Submitted Schools Only"
-      : (filterMode === "ALL_ENTERED" ? "All Entered Schools (Partial + Completed)" : "Fully Completed Schools (100% Marks Entered)");
+    const filterLabel = filterMode === "COMPLETED_NO_FINAL"
+      ? "100% Marks Entered (Final Submit Pending Only)"
+      : (filterMode === "FINAL_SUBMITTED_ONLY"
+        ? "Final Submitted Schools Only"
+        : (filterMode === "ALL_ENTERED"
+          ? "All Entered Schools (Partial + Completed)"
+          : "Fully Completed Schools (100% Marks Entered — incl. Final Submit Pending)"));
 
     return {
       stamp,
@@ -8613,7 +8620,7 @@ window.portalHardRefreshAppV1097 = async function() {
               CHIEF EDUCATIONAL OFFICE, SIVAGANGAI DISTRICT
             </div>
             <div style="font-size:11.5px; font-weight:700; color:#334155; margin-top:2px;">
-              Daily Result Analysis Abstract &bull; ${filterLabel} &bull; As on ${stamp.dateStr}
+              R1_Abstract &bull; Daily Result Analysis Abstract &bull; ${filterLabel} &bull; As on ${stamp.dateStr}
               &nbsp;|&nbsp; 10th Completed: <strong>${d10.total.schools} / ${d10.totalDistrictSchools}</strong> Schools
               &nbsp;|&nbsp; 12th Completed: <strong>${d12.total.schools} / ${d12.totalDistrictSchools}</strong> Schools
             </div>
@@ -8642,7 +8649,7 @@ window.portalHardRefreshAppV1097 = async function() {
       <div style="max-width:1280px; margin:8px auto; background:#ffffff; border-radius:14px; box-shadow:0 20px 55px rgba(15,23,42,0.4); overflow:hidden; border:2px solid #0f766e;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 16px; background:linear-gradient(135deg,#0f294a,#0f766e); color:#ffffff;">
           <div>
-            <div style="font-size:1.05rem; font-weight:900;">📊 தினசரி தேர்ச்சிப் பகுப்பாய்வு சுருக்க அறிக்கை (10th &amp; 12th Daily Abstract Report)</div>
+            <div style="font-size:1.05rem; font-weight:900;">📊 R1_Abstract — தினசரி தேர்ச்சிப் பகுப்பாய்வு சுருக்க அறிக்கை (10th &amp; 12th)</div>
             <div style="font-size:0.76rem; color:#ccfbf1; font-weight:700; margin-top:2px;">முழுமையாக மதிப்பெண் பதிவு செய்த பள்ளிகளின் நிர்வாகம் வாரியான (Government / Aided / Private) சுருக்க அறிக்கை &amp; நேரடி PDF பதிவிறக்கம்</div>
           </div>
           <button type="button" onclick="document.getElementById('admDailyAbstractReportModalV1227').style.display='none'" style="cursor:pointer; background:rgba(255,255,255,0.18); color:#fff; border:1px solid rgba(255,255,255,0.4); border-radius:8px; padding:5px 12px; font-weight:900; font-size:0.85rem;">✕ மூடு</button>
@@ -8663,9 +8670,10 @@ window.portalHardRefreshAppV1097 = async function() {
             </select>
             <label style="font-size:0.78rem; font-weight:800; color:#0f294a;">பள்ளிகள் வடிகட்டி:</label>
             <select id="admAbstractFilterSelectV1227" onchange="window.renderAdminDailyAbstractReportV1227()" style="padding:5px 10px; border-radius:7px; border:1.5px solid #cbd5e1; font-size:0.78rem; font-weight:800; color:#0f294a; background:#ffffff;">
-              <option value="COMPLETED_ONLY" selected>✅ முழுமையாகப் பதிவு செய்த பள்ளிகள் (0 Pending)</option>
+              <option value="COMPLETED_ONLY" selected>✅ முழுமையாக நிறைவு செய்த பள்ளிகள் (100% பதிவு — Final Submit உட்பட / செய்யாதவையும்)</option>
+              <option value="COMPLETED_NO_FINAL">📝 100% பதிவு முடிந்து Final Submit மட்டும் செய்யாத பள்ளிகள்</option>
               <option value="FINAL_SUBMITTED_ONLY">🔒 Final Submit செய்த பள்ளிகள் மட்டும்</option>
-              <option value="ALL_ENTERED">📋 பதிவு தொடங்கிய அனைத்துப் பள்ளிகள்</option>
+              <option value="ALL_ENTERED">📋 பதிவு தொடங்கிய அனைத்துப் பள்ளிகள் (பகுதி + முழு)</option>
             </select>
             <button type="button" id="admAbstractRefreshBtnV1227" onclick="window.refreshAdminDailyAbstractD1V1227()" style="cursor:pointer; padding:5px 11px; border-radius:7px; border:1.5px solid #0284c7; background:#e0f2fe; color:#0369a1; font-size:0.76rem; font-weight:900;">
               🔄 Refresh D1
@@ -8785,10 +8793,10 @@ window.portalHardRefreshAppV1097 = async function() {
         pdfDoc.setFillColor(255, 255, 255);
         pdfDoc.rect(0, 0, pageW, pageH, "F");
         pdfDoc.addImage(imgData, "JPEG", drawX, drawY, drawW, drawH, undefined, "FAST");
-        const fname = `CEOSVG_Result_Analysis_Abstract_${termKey}_${built.stamp.fileDate}.pdf`;
+        const fname = `R1_Abstract_CEOSVG_${termKey}_${built.stamp.fileDate}.pdf`;
         pdfDoc.save(fname);
       } else if (typeof window.html2pdf === "function") {
-        const fname = `CEOSVG_Result_Analysis_Abstract_${termKey}_${built.stamp.fileDate}.pdf`;
+        const fname = `R1_Abstract_CEOSVG_${termKey}_${built.stamp.fileDate}.pdf`;
         await window.html2pdf().set({
           margin: [6, 6, 6, 6],
           filename: fname,
