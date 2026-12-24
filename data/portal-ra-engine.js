@@ -8831,3 +8831,520 @@ window.portalHardRefreshAppV1097 = async function() {
     w.document.close();
   };
 })();
+
+
+// ============================================================================
+// CEOSVG v11.68: R2_SCHOOL WISE REPORT (PREVIEW MODAL + MULTI-PAGE A4 LANDSCAPE PDF + CSV)
+// Exact layout matching R2_School wise Report.pdf (10th & 12th)
+// ============================================================================
+(function initAdminR2SchoolWiseReportV1234() {
+  const EXAM_EN_LABELS = {
+    "2026_MIDTERM_1": "First Mid-Term",
+    "2026_QUARTERLY": "Quarterly",
+    "2026_MIDTERM_2": "Second Mid-Term",
+    "2026_HALF_YEARLY": "Half Yearly",
+    "2027_REVISION_1": "First Revision",
+    "2027_REVISION_2": "Second Revision",
+    "2027_REVISION_3": "Third Revision",
+    "2027_SPECIAL_MODEL": "Special Model"
+  };
+
+  function _esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function _formatStamp(nowObj) {
+    const d = nowObj instanceof Date ? nowObj : new Date();
+    const pad = n => String(n).padStart(2, "0");
+    const dd = pad(d.getDate()), mm = pad(d.getMonth() + 1), yyyy = d.getFullYear();
+    let hr = d.getHours();
+    const ampm = hr >= 12 ? "PM" : "AM";
+    hr = hr % 12; if (hr === 0) hr = 12;
+    return {
+      dateStr: `${dd}-${mm}-${yyyy}`,
+      dateTimeStr: `${dd}-${mm}-${yyyy} ${pad(hr)}:${pad(d.getMinutes())}:${pad(d.getSeconds())} ${ampm}`,
+      fileDate: `${yyyy}-${mm}-${dd}`
+    };
+  }
+
+  function _isFullyMarksEntered(c) {
+    if (!c) return false;
+    if (c.rec && c.rec.isSubmitted) return true;
+    const emisT = Number((c.emis && c.emis.t) || 0);
+    if (emisT <= 0) return false;
+    const acc = Number((c.appeared && c.appeared.t) || 0) + Number((c.la && c.la.t) || 0) + Number((c.ab && c.ab.t) || 0) + Number((c.hb && c.hb.t) || 0);
+    return acc >= emisT;
+  }
+
+  function _collectR2Data(stdStr, termKey, filterMode, blkFilter, mgmtFilter, sortBy) {
+    const is12 = String(stdStr) === "12";
+    const schools = is12
+      ? (typeof getHssSchoolsListFor12th === "function" ? getHssSchoolsListFor12th() : [])
+      : (typeof getHighAndHigherSecSchoolsList === "function" ? getHighAndHigherSecSchoolsList() : []);
+
+    const rows = [];
+    schools.forEach(s => {
+      if (blkFilter && String(s.block || "") !== blkFilter) return;
+      if (mgmtFilter && String(s.mgmt1 || "") !== mgmtFilter) return;
+      const c = typeof computeSchoolExamResultAnalysis === "function"
+        ? computeSchoolExamResultAnalysis(s.uNo, termKey, is12 ? "12" : "10")
+        : null;
+      if (!c) return;
+      const isDone = Boolean(c.hasStudentEntries || (c.rec && c.rec.isSubmitted));
+      const isFull = _isFullyMarksEntered(c);
+      if (filterMode === "COMPLETED_ONLY" && !isFull) return;
+      if (filterMode === "FINAL_ONLY" && !(c.rec && c.rec.isSubmitted)) return;
+      if (filterMode === "ALL_ENTERED" && !isDone) return;
+
+      const pub = (typeof window.getAdminPub3YrPassPctForSchoolV1002 === "function")
+        ? (window.getAdminPub3YrPassPctForSchoolV1002(s.uNo, is12 ? "12" : "10") || {})
+        : {};
+      const subs = c.subStats || {};
+      const failSubArr = is12
+        ? [
+            Number((subs.LANG && subs.LANG.failed) || 0),
+            Number((subs.ENG && subs.ENG.failed) || 0),
+            Number((subs.PHY && subs.PHY.failed) || 0),
+            Number((subs.CHE && subs.CHE.failed) || 0),
+            Number((subs.MAT && subs.MAT.failed) || 0),
+            Number((subs.ECO && subs.ECO.failed) || 0),
+            Number((subs.ACC && subs.ACC.failed) || 0)
+          ]
+        : [
+            Number((subs.TAMIL && subs.TAMIL.failed) || 0),
+            Number((subs.ENGLISH && subs.ENGLISH.failed) || 0),
+            Number((subs.MATHS && subs.MATHS.failed) || 0),
+            Number((subs.SCIENCE && subs.SCIENCE.failed) || 0),
+            Number((subs.SOCIAL && subs.SOCIAL.failed) || 0)
+          ];
+
+      const fc = c.failedSubCounts || {};
+      rows.push({
+        uNo: String(s.uNo || ""),
+        uNum: parseInt(s.uNo, 10) || 0,
+        name: String(s.nameEn || s.nameTa || ""),
+        nameTa: String(s.nameTa || s.nameEn || ""),
+        block: String(s.block || ""),
+        mgmt: String(s.mgmt1 || ""),
+        isDone,
+        emis: Number((c.emis && c.emis.t) || 0),
+        la: isDone ? Number((c.la && c.la.t) || 0) : 0,
+        ab: isDone ? Number((c.ab && c.ab.t) || 0) : 0,
+        hb: isDone ? Number((c.hb && c.hb.t) || 0) : 0,
+        appear: isDone ? Number((c.appeared && c.appeared.t) || 0) : 0,
+        pass: isDone ? Number((c.passed && c.passed.t) || 0) : 0,
+        fail: isDone ? Number((c.failed && c.failed.t) || 0) : 0,
+        passPctNum: isDone ? Number(c.passPctNum || 0) : -1,
+        passPctStr: isDone ? String(c.passPctStr || "0%") : "-",
+        y2526: pub.y2526 || "-",
+        y2425: pub.y2425 || "-",
+        y2324: pub.y2324 || "-",
+        firstMark: isDone ? Number(c.schoolFirstMark || 0) : 0,
+        avgMark: isDone ? Number(c.schoolAvgMark100 || 0) : 0,
+        s1: isDone ? Number(fc.s1 || 0) : 0,
+        s2: isDone ? Number(fc.s2 || 0) : 0,
+        s3: isDone ? Number(fc.s3 || 0) : 0,
+        s4: isDone ? Number(fc.s4 || 0) : 0,
+        sAll: isDone ? (is12 ? (Number(fc.s5 || 0) + Number(fc.s6 || 0)) : Number(fc.s5 || 0)) : 0,
+        subFails: isDone ? failSubArr : failSubArr.map(() => 0)
+      });
+    });
+
+    // Sort
+    if (sortBy === "PASS_DESC") {
+      rows.sort((a, b) => (b.passPctNum - a.passPctNum) || (b.appear - a.appear) || (a.uNum - b.uNum));
+    } else if (sortBy === "PASS_ASC") {
+      rows.sort((a, b) => (a.passPctNum - b.passPctNum) || (a.uNum - b.uNum));
+    } else if (sortBy === "AVG_DESC") {
+      rows.sort((a, b) => (b.avgMark - a.avgMark) || (b.passPctNum - a.passPctNum) || (a.uNum - b.uNum));
+    } else if (sortBy === "BLOCK_UNO") {
+      rows.sort((a, b) => a.block.localeCompare(b.block) || (a.uNum - b.uNum));
+    } else {
+      rows.sort((a, b) => a.uNum - b.uNum);
+    }
+
+    // Totals
+    const tot = {
+      emis: 0, la: 0, ab: 0, hb: 0, appear: 0, pass: 0, fail: 0,
+      firstMark: 0, avgSum: 0, avgCount: 0,
+      s1: 0, s2: 0, s3: 0, s4: 0, sAll: 0,
+      subFails: is12 ? [0,0,0,0,0,0,0] : [0,0,0,0,0]
+    };
+    rows.forEach(r => {
+      tot.emis += r.emis; tot.la += r.la; tot.ab += r.ab; tot.hb += r.hb;
+      tot.appear += r.appear; tot.pass += r.pass; tot.fail += r.fail;
+      if (r.firstMark > tot.firstMark) tot.firstMark = r.firstMark;
+      if (r.isDone && r.avgMark > 0) { tot.avgSum += r.avgMark; tot.avgCount++; }
+      tot.s1 += r.s1; tot.s2 += r.s2; tot.s3 += r.s3; tot.s4 += r.s4; tot.sAll += r.sAll;
+      r.subFails.forEach((v, i) => { tot.subFails[i] += v; });
+    });
+    tot.passPctStr = tot.appear > 0 ? ((tot.pass / tot.appear) * 100).toFixed(2) + "%" : "0.00%";
+    tot.avgMarkStr = tot.avgCount > 0 ? (tot.avgSum / tot.avgCount).toFixed(1) : "-";
+
+    return { is12, rows, tot, totalDistrictSchools: schools.length };
+  }
+
+  function _buildR2TableChunkHtml(data, sliceRows, startSn, includeTotal, stdStr, termKey, filterLabel, stamp, pageNum, totalPages) {
+    const is12 = data.is12;
+    const examEn = EXAM_EN_LABELS[termKey] || "Half Yearly";
+    const subHeaders = is12
+      ? ["LANG", "ENG", "PHY", "CHE", "MAT", "ECO", "ACC"]
+      : ["TAMIL", "ENGLISH", "MATHS", "SCIENCE", "SOCIAL SCI."];
+    const totalCols = 3 + 13 + 5 + subHeaders.length;
+    const bdr = "border:1px solid #0f172a;";
+    const vTh = `${bdr} padding:4px 2px; text-align:center; vertical-align:bottom; font-size:9.5px; font-weight:800; line-height:1.1; height:86px;`;
+    const vDiv = "writing-mode:vertical-rl; transform:rotate(180deg); white-space:nowrap; margin:0 auto;";
+
+    const rowsHtml = sliceRows.map((r, i) => {
+      const bg = (i % 2 === 1) ? "#eff6ff" : "#ffffff";
+      const cell = `${bdr} padding:3px 3px; text-align:center; font-size:9.5px; font-weight:700; font-variant-numeric:tabular-nums; background:${bg};`;
+      const yCell = `${bdr} padding:3px 3px; text-align:center; font-size:9.5px; font-weight:900; font-variant-numeric:tabular-nums; background:#fef08a; color:#0f172a;`;
+      const cCell = `${bdr} padding:3px 2px; text-align:center; font-size:9px; font-weight:700; font-variant-numeric:tabular-nums; background:#fef9e7; color:#334155;`;
+      return `
+        <tr>
+          <td style="${cell} font-weight:800;">${startSn + i}</td>
+          <td style="${cell} font-weight:900; color:#9a3412;">${_esc(r.uNo)}</td>
+          <td style="${bdr} padding:3px 5px; text-align:left; font-size:9.3px; font-weight:800; color:#0f172a; background:${bg}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:215px;">${_esc(r.name)}</td>
+          <td style="${cell}">${r.emis}</td>
+          <td style="${cell}">${r.isDone ? r.la : "-"}</td>
+          <td style="${cell}">${r.isDone ? r.ab : "-"}</td>
+          <td style="${cell}">${r.isDone ? r.hb : "-"}</td>
+          <td style="${cell} color:#1d4ed8; font-weight:900;">${r.isDone ? r.appear : "-"}</td>
+          <td style="${cell} color:#15803d; font-weight:900;">${r.isDone ? r.pass : "-"}</td>
+          <td style="${cell} color:#dc2626; font-weight:900;">${r.isDone ? r.fail : "-"}</td>
+          <td style="${yCell}">${_esc(r.passPctStr)}</td>
+          <td style="${cCell}">${_esc(r.y2526)}</td>
+          <td style="${cCell}">${_esc(r.y2425)}</td>
+          <td style="${cCell}">${_esc(r.y2324)}</td>
+          <td style="${cell} font-weight:900; color:#4c1d95;">${r.isDone ? r.firstMark : "-"}</td>
+          <td style="${yCell}">${r.isDone ? r.avgMark : "-"}</td>
+          <td style="${cell}">${r.isDone ? r.s1 : "-"}</td>
+          <td style="${cell}">${r.isDone ? r.s2 : "-"}</td>
+          <td style="${cell}">${r.isDone ? r.s3 : "-"}</td>
+          <td style="${cell}">${r.isDone ? r.s4 : "-"}</td>
+          <td style="${cell}">${r.isDone ? r.sAll : "-"}</td>
+          ${r.subFails.map(v => `<td style="${cell}">${r.isDone ? v : "-"}</td>`).join("")}
+        </tr>
+      `;
+    }).join("");
+
+    const t = data.tot;
+    const tCell = `${bdr} padding:4px 3px; text-align:center; font-size:10px; font-weight:900; background:#e2e8f0; color:#0f172a; font-variant-numeric:tabular-nums;`;
+    const totalRowHtml = includeTotal ? `
+      <tr>
+        <td style="${tCell}"></td>
+        <td style="${tCell}"></td>
+        <td style="${bdr} padding:4px 6px; text-align:left; font-size:10.5px; font-weight:900; background:#e2e8f0; color:#0f172a;">TOTAL (${data.rows.length} Schools)</td>
+        <td style="${tCell}">${t.emis.toLocaleString("en-IN")}</td>
+        <td style="${tCell}">${t.la}</td>
+        <td style="${tCell}">${t.ab}</td>
+        <td style="${tCell}">${t.hb}</td>
+        <td style="${tCell} color:#1d4ed8;">${t.appear.toLocaleString("en-IN")}</td>
+        <td style="${tCell} color:#15803d;">${t.pass.toLocaleString("en-IN")}</td>
+        <td style="${tCell} color:#b91c1c;">${t.fail.toLocaleString("en-IN")}</td>
+        <td style="${bdr} padding:4px 3px; text-align:center; font-size:10px; font-weight:900; background:#fde047; color:#0f172a;">${t.passPctStr}</td>
+        <td style="${tCell} background:#fef3c7;">-</td>
+        <td style="${tCell} background:#fef3c7;">-</td>
+        <td style="${tCell} background:#fef3c7;">-</td>
+        <td style="${tCell} color:#4c1d95;">${t.firstMark || "-"}</td>
+        <td style="${bdr} padding:4px 3px; text-align:center; font-size:10px; font-weight:900; background:#fde047; color:#0f172a;">${t.avgMarkStr}</td>
+        <td style="${tCell}">${t.s1}</td>
+        <td style="${tCell}">${t.s2}</td>
+        <td style="${tCell}">${t.s3}</td>
+        <td style="${tCell}">${t.s4}</td>
+        <td style="${tCell}">${t.sAll}</td>
+        ${t.subFails.map(v => `<td style="${tCell}">${v}</td>`).join("")}
+      </tr>
+    ` : "";
+
+    return `
+      <div style="font-family:'Segoe UI',Arial,sans-serif; color:#0f172a; background:#ffffff; padding:8px 10px 6px; box-sizing:border-box;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:5px;">
+          <div style="font-size:13px; font-weight:900; color:#0f172a; letter-spacing:0.3px;">CHIEF EDUCATIONAL OFFICE, SIVAGANGAI DISTRICT</div>
+          <div style="font-size:10px; font-weight:800; color:#475569;">R2_School Wise Report • ${_esc(filterLabel)} • As on ${stamp.dateStr}${totalPages ? ` • Page ${pageNum}/${totalPages}` : ""}</div>
+        </div>
+        <table style="width:100%; border-collapse:collapse; table-layout:auto;">
+          <thead>
+            <tr>
+              <th rowspan="3" style="${bdr} width:26px; text-align:center; font-size:10px; font-weight:900; background:#f8fafc;">S.<br>No</th>
+              <th rowspan="3" style="${bdr} width:34px; text-align:center; font-size:10px; font-weight:900; background:#f8fafc;">Un.<br>No</th>
+              <th rowspan="3" style="${bdr} min-width:175px; text-align:center; font-size:11px; font-weight:900; background:#f8fafc;">Name of the School</th>
+              <th colspan="${totalCols - 3}" style="${bdr} padding:5px 6px; text-align:center; font-size:12.5px; font-weight:900; background:#ffffff; color:#0f172a;">${is12 ? "12th" : "10th"} Standard ${examEn} Examination - Result Analysis Report</th>
+            </tr>
+            <tr>
+              <th rowspan="2" style="${vTh} background:#ffffff;"><div style="${vDiv}">No.of Students</div></th>
+              <th rowspan="2" style="${vTh} background:#ffffff;"><div style="${vDiv}">Long Absent</div></th>
+              <th rowspan="2" style="${vTh} background:#ffffff;"><div style="${vDiv}">Absent</div></th>
+              <th rowspan="2" style="${vTh} background:#ffffff;"><div style="${vDiv}">Home Based</div></th>
+              <th rowspan="2" style="${vTh} background:#ffffff;"><div style="${vDiv}">Appear</div></th>
+              <th rowspan="2" style="${vTh} background:#ffffff;"><div style="${vDiv}">Pass</div></th>
+              <th rowspan="2" style="${vTh} background:#ffffff;"><div style="${vDiv}">Fail</div></th>
+              <th rowspan="2" style="${bdr} padding:4px 3px; text-align:center; font-size:10.5px; font-weight:900; background:#fef08a;">Pass<br>%</th>
+              <th rowspan="2" style="${vTh} background:#fef3c7;"><div style="${vDiv}">2025-26 Public<br>Pass %</div></th>
+              <th rowspan="2" style="${vTh} background:#fef3c7;"><div style="${vDiv}">2024-25 Public<br>Pass %</div></th>
+              <th rowspan="2" style="${vTh} background:#fef3c7;"><div style="${vDiv}">2023-24 Public<br>Pass %</div></th>
+              <th rowspan="2" style="${bdr} padding:4px 3px; text-align:center; font-size:9.5px; font-weight:900; background:#ffffff;">School<br>First<br>Mark</th>
+              <th rowspan="2" style="${bdr} padding:4px 3px; text-align:center; font-size:9.5px; font-weight:900; background:#fef08a;">School<br>Average<br>Mark</th>
+              <th colspan="5" style="${bdr} padding:3px 4px; text-align:center; font-size:9.5px; font-weight:900; background:#ffedd5;">No.of Failed Students</th>
+              <th colspan="${subHeaders.length}" style="${bdr} padding:3px 4px; text-align:center; font-size:9.5px; font-weight:900; background:#ffedd5;">Subject wise Fail</th>
+            </tr>
+            <tr>
+              <th style="${vTh} height:74px; background:#fff7ed;"><div style="${vDiv}">Single Subject</div></th>
+              <th style="${vTh} height:74px; background:#fff7ed;"><div style="${vDiv}">Two Subject</div></th>
+              <th style="${vTh} height:74px; background:#fff7ed;"><div style="${vDiv}">Three Subject</div></th>
+              <th style="${vTh} height:74px; background:#fff7ed;"><div style="${vDiv}">Four Subject</div></th>
+              <th style="${vTh} height:74px; background:#fff7ed;"><div style="${vDiv}">All Subject</div></th>
+              ${subHeaders.map(sh => `<th style="${vTh} height:74px; background:#fff7ed;"><div style="${vDiv}">${sh}</div></th>`).join("")}
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml || `<tr><td colspan="${totalCols}" style="${bdr} padding:18px; text-align:center; font-size:11px; color:#64748b; font-weight:800;">தேர்ந்தெடுத்த வடிகட்டிக்குப் பொருத்தமான பள்ளிகள் இல்லை.</td></tr>`}
+            ${totalRowHtml}
+          </tbody>
+        </table>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; padding-top:4px; border-top:1px solid #cbd5e1; font-size:9.5px; font-weight:800; color:#334155;">
+          <span>🌐 Portal: https://portal.ceosvg.in &nbsp;|&nbsp; Chief Educational Office, Sivagangai</span>
+          <span>🕒 Downloaded on: ${stamp.dateTimeStr}${totalPages ? ` &nbsp;|&nbsp; Page ${pageNum} of ${totalPages}` : ""}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function _ensureR2Modal() {
+    let modal = document.getElementById("admR2SchoolWiseModalV1234");
+    if (modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "admR2SchoolWiseModalV1234";
+    modal.style.cssText = "display:none; position:fixed; inset:0; background:rgba(15,23,42,0.75); z-index:9960; overflow:auto; padding:12px; backdrop-filter:blur(2px);";
+    modal.innerHTML = `
+      <div style="max-width:1360px; margin:8px auto; background:#ffffff; border-radius:14px; border:1.5px solid #cbd5e1; box-shadow:0 24px 60px rgba(15,23,42,0.34); overflow:hidden;">
+        <div style="background:linear-gradient(135deg,#0f172a,#1e3a8a); color:#ffffff; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div>
+            <div style="font-size:0.98rem; font-weight:900;">📑 R2_School Wise Result Analysis Report (10th &amp; 12th)</div>
+            <div style="font-size:0.74rem; color:#bfdbfe; font-weight:700;">பள்ளி வாரியான தேர்ச்சி %, 3-ஆண்டு பொதுத்தேர்வு ஒப்பீடு, 1S–All Subject &amp; பாடவாரியான தோல்வி அறிக்கை</div>
+          </div>
+          <button type="button" onclick="document.getElementById('admR2SchoolWiseModalV1234').style.display='none'" style="cursor:pointer; background:rgba(255,255,255,0.16); color:#fff; border:1px solid rgba(255,255,255,0.3); border-radius:8px; padding:5px 12px; font-weight:900; font-size:0.80rem;">✕ மூடு</button>
+        </div>
+
+        <div style="background:#f8fafc; border-bottom:1px solid #e2e8f0; padding:10px 14px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between;">
+          <div style="display:flex; flex-wrap:wrap; gap:7px; align-items:center;">
+            <select id="admR2StdSelV1234" onchange="window.renderAdminR2SchoolWiseReportV1234()" style="padding:5px 8px; border-radius:7px; border:1px solid #cbd5e1; font-size:0.78rem; font-weight:900; color:#0f294a; background:#fff;">
+              <option value="10">📘 10th Std</option>
+              <option value="12">📙 12th Std</option>
+            </select>
+            <select id="admR2TermSelV1234" onchange="window.renderAdminR2SchoolWiseReportV1234()" style="padding:5px 8px; border-radius:7px; border:1px solid #cbd5e1; font-size:0.78rem; font-weight:800; color:#0f294a; background:#fff;">
+              <option value="2026_MIDTERM_1">1. முதல் இடைப்பருவத்தேர்வு</option>
+              <option value="2026_QUARTERLY">2. காலாண்டுத்தேர்வு</option>
+              <option value="2026_MIDTERM_2">3. இரண்டாம் இடைப்பருவத்தேர்வு</option>
+              <option value="2026_HALF_YEARLY" selected>4. அரையாண்டுத்தேர்வு</option>
+              <option value="2027_REVISION_1">5. முதல் திருப்புதல் தேர்வு</option>
+              <option value="2027_REVISION_2">6. இரண்டாம் திருப்புதல் தேர்வு</option>
+              <option value="2027_REVISION_3">7. மூன்றாம் திருப்புதல் தேர்வு</option>
+              <option value="2027_SPECIAL_MODEL">8. சிறப்பு மாதிரித்தேர்வு</option>
+            </select>
+            <select id="admR2FilterSelV1234" onchange="window.renderAdminR2SchoolWiseReportV1234()" style="padding:5px 8px; border-radius:7px; border:1px solid #cbd5e1; font-size:0.78rem; font-weight:800; color:#0f294a; background:#fff;">
+              <option value="COMPLETED_ONLY" selected>✅ முழுமையாகப் பதிவு செய்த பள்ளிகள் (0 Pending)</option>
+              <option value="ALL_ENTERED">📝 பதிவு தொடங்கிய அனைத்துப் பள்ளிகள்</option>
+              <option value="FINAL_ONLY">🔒 Final Submit செய்த பள்ளிகள் மட்டும்</option>
+              <option value="ALL_SCHOOLS">🏫 மாவட்டத்தின் அனைத்துப் பள்ளிகள்</option>
+            </select>
+            <select id="admR2BlockSelV1234" onchange="window.renderAdminR2SchoolWiseReportV1234()" style="padding:5px 8px; border-radius:7px; border:1px solid #cbd5e1; font-size:0.78rem; font-weight:800; color:#0f294a; background:#fff;">
+              <option value="">அனைத்து 12 ஒன்றியங்கள்</option>
+            </select>
+            <select id="admR2MgmtSelV1234" onchange="window.renderAdminR2SchoolWiseReportV1234()" style="padding:5px 8px; border-radius:7px; border:1px solid #cbd5e1; font-size:0.78rem; font-weight:800; color:#0f294a; background:#fff;">
+              <option value="">அனைத்து நிர்வாகம்</option>
+              <option value="1G">1G - Government</option>
+              <option value="2A">2A - Aided</option>
+              <option value="3P">3P - Private</option>
+            </select>
+            <select id="admR2SortSelV1234" onchange="window.renderAdminR2SchoolWiseReportV1234()" style="padding:5px 8px; border-radius:7px; border:1px solid #cbd5e1; font-size:0.78rem; font-weight:800; color:#0f294a; background:#fff;">
+              <option value="UNO">வரிசை: U.No</option>
+              <option value="PASS_DESC">வரிசை: Pass % (அதிகம் → குறைவு)</option>
+              <option value="PASS_ASC">வரிசை: Pass % (குறைவு → அதிகம்)</option>
+              <option value="AVG_DESC">வரிசை: School Avg (அதிகம்)</option>
+              <option value="BLOCK_UNO">வரிசை: ஒன்றியம் → U.No</option>
+            </select>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+            <button type="button" id="admR2PdfBtnV1234" onclick="window.downloadAdminR2SchoolWisePdfV1234(this)" style="cursor:pointer; border:none; border-radius:8px; padding:6px 13px; background:linear-gradient(135deg,#dc2626,#b91c1c); color:#fff; font-size:0.78rem; font-weight:900; box-shadow:0 2px 8px rgba(185,28,28,0.28);">📥 நேரடி PDF (A4 Landscape)</button>
+            <button type="button" onclick="window.exportAdminR2SchoolWiseCsvV1234()" style="cursor:pointer; border:1px solid #15803d; border-radius:8px; padding:6px 12px; background:#ecfdf5; color:#15803d; font-size:0.78rem; font-weight:900;">📊 Excel / CSV</button>
+            <button type="button" onclick="window.printAdminR2SchoolWiseV1234()" style="cursor:pointer; border:1px solid #cbd5e1; border-radius:8px; padding:6px 11px; background:#fff; color:#0f294a; font-size:0.78rem; font-weight:800;">🖨️ அச்சிடு</button>
+          </div>
+        </div>
+
+        <div id="admR2PreviewWrapV1234" style="padding:10px 14px 16px; max-height:74vh; overflow:auto; background:#f1f5f9;">
+          <div id="admR2PreviewInnerV1234" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; overflow-x:auto;"></div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    return modal;
+  }
+
+  function _getR2Params() {
+    const stdStr = (document.getElementById("admR2StdSelV1234") && document.getElementById("admR2StdSelV1234").value) || "10";
+    const termKey = (document.getElementById("admR2TermSelV1234") && document.getElementById("admR2TermSelV1234").value) || "2026_HALF_YEARLY";
+    const filterMode = (document.getElementById("admR2FilterSelV1234") && document.getElementById("admR2FilterSelV1234").value) || "COMPLETED_ONLY";
+    const blkFilter = (document.getElementById("admR2BlockSelV1234") && document.getElementById("admR2BlockSelV1234").value) || "";
+    const mgmtFilter = (document.getElementById("admR2MgmtSelV1234") && document.getElementById("admR2MgmtSelV1234").value) || "";
+    const sortBy = (document.getElementById("admR2SortSelV1234") && document.getElementById("admR2SortSelV1234").value) || "UNO";
+    const fLabels = {
+      "COMPLETED_ONLY": "Fully Completed Schools",
+      "ALL_ENTERED": "All Entered Schools",
+      "FINAL_ONLY": "Final Submitted Only",
+      "ALL_SCHOOLS": "All District Schools"
+    };
+    const parts = [fLabels[filterMode] || filterMode];
+    if (blkFilter) parts.push("Block: " + blkFilter);
+    if (mgmtFilter) parts.push("Mgmt: " + mgmtFilter);
+    return { stdStr, termKey, filterMode, blkFilter, mgmtFilter, sortBy, filterLabel: parts.join(" | ") };
+  }
+
+  window.renderAdminR2SchoolWiseReportV1234 = function() {
+    const p = _getR2Params();
+    const data = _collectR2Data(p.stdStr, p.termKey, p.filterMode, p.blkFilter, p.mgmtFilter, p.sortBy);
+    const stamp = _formatStamp(new Date());
+    const inner = document.getElementById("admR2PreviewInnerV1234");
+    if (inner) {
+      inner.innerHTML = _buildR2TableChunkHtml(data, data.rows, 1, true, p.stdStr, p.termKey, p.filterLabel, stamp, 0, 0);
+    }
+  };
+
+  window.openAdminR2SchoolWiseReportModalV1234 = function() {
+    const modal = _ensureR2Modal();
+    const blkSel = document.getElementById("admR2BlockSelV1234");
+    if (blkSel && blkSel.options.length <= 1 && typeof getHighAndHigherSecSchoolsList === "function") {
+      const blocks = Array.from(new Set(getHighAndHigherSecSchoolsList().map(s => s.block).filter(Boolean))).sort();
+      blkSel.innerHTML = `<option value="">அனைத்து 12 ஒன்றியங்கள்</option>` + blocks.map(b => `<option value="${_esc(b)}">${_esc(b)}</option>`).join("");
+    }
+    const stdSel = document.getElementById("admR2StdSelV1234");
+    if (stdSel && typeof _activeResultAnalysisStd !== "undefined") stdSel.value = String(_activeResultAnalysisStd) === "12" ? "12" : "10";
+    const termSel = document.getElementById("admR2TermSelV1234");
+    const curTerm = (document.getElementById("admMidTermExamSelect") && document.getElementById("admMidTermExamSelect").value)
+      || (typeof _activeMidTermTermKey !== "undefined" ? _activeMidTermTermKey : "2026_HALF_YEARLY");
+    if (termSel && curTerm) termSel.value = curTerm;
+    modal.style.display = "block";
+    window.renderAdminR2SchoolWiseReportV1234();
+  };
+
+  window.downloadAdminR2SchoolWisePdfV1234 = async function(btnEl) {
+    const p = _getR2Params();
+    const data = _collectR2Data(p.stdStr, p.termKey, p.filterMode, p.blkFilter, p.mgmtFilter, p.sortBy);
+    const stamp = _formatStamp(new Date());
+    if (!data.rows.length) {
+      if (typeof showToast === "function") showToast("⚠️ PDF உருவாக்கப் பொருத்தமான பள்ளிகள் இல்லை.", "#d97706");
+      return;
+    }
+
+    let jsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF || null;
+    if (!jsPDFCtor || typeof window.html2canvas !== "function") {
+      window.printAdminR2SchoolWiseV1234();
+      return;
+    }
+
+    const origTxt = btnEl ? btnEl.innerHTML : "";
+    if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = "⏳ PDF பக்கங்கள் உருவாகின்றன..."; }
+
+    const ROWS_PER_PAGE = 24;
+    const chunks = [];
+    for (let i = 0; i < data.rows.length; i += ROWS_PER_PAGE) {
+      chunks.push({ startSn: i + 1, rows: data.rows.slice(i, i + ROWS_PER_PAGE) });
+    }
+    const totalPages = chunks.length;
+    const RENDER_W = 1320;
+    const pdfDoc = new jsPDFCtor({ orientation: "landscape", unit: "mm", format: "a4", compress: true });
+    const pageW = 297, pageH = 210, marginX = 5, marginY = 5;
+    const maxW = pageW - marginX * 2, maxH = pageH - marginY * 2;
+
+    const tempWrap = document.createElement("div");
+    tempWrap.style.cssText = `position:absolute; left:0; top:0; width:${RENDER_W}px; background:#ffffff; z-index:-9999; opacity:0.01; pointer-events:none;`;
+    document.body.appendChild(tempWrap);
+
+    try {
+      for (let pi = 0; pi < chunks.length; pi++) {
+        if (btnEl) btnEl.innerHTML = `⏳ பக்கம் ${pi + 1}/${totalPages}...`;
+        const ch = chunks[pi];
+        const isLast = (pi === chunks.length - 1);
+        tempWrap.innerHTML = _buildR2TableChunkHtml(data, ch.rows, ch.startSn, isLast, p.stdStr, p.termKey, p.filterLabel, stamp, pi + 1, totalPages);
+        await new Promise(r => setTimeout(r, 35));
+        const canvas = await window.html2canvas(tempWrap.firstElementChild, {
+          scale: 2, useCORS: true, backgroundColor: "#ffffff",
+          width: RENDER_W, windowWidth: RENDER_W, scrollX: 0, scrollY: 0, logging: false
+        });
+        if (pi > 0) pdfDoc.addPage("a4", "landscape");
+        pdfDoc.setFillColor(255, 255, 255);
+        pdfDoc.rect(0, 0, pageW, pageH, "F");
+        const ratio = Math.min(maxW / canvas.width, maxH / canvas.height);
+        const drawW = canvas.width * ratio;
+        const drawH = canvas.height * ratio;
+        pdfDoc.addImage(canvas.toDataURL("image/jpeg", 0.94), "JPEG", (pageW - drawW) / 2, marginY, drawW, drawH, undefined, "FAST");
+      }
+      const fname = `R2_School_Wise_${p.stdStr}th_${p.termKey}_${stamp.fileDate}.pdf`;
+      pdfDoc.save(fname);
+      if (typeof showToast === "function") showToast(`✅ R2_School Wise PDF (${totalPages} பக்கங்கள்) பதிவிறக்கம் செய்யப்பட்டது!`, "#15803d");
+    } catch (err) {
+      console.error("R2 PDF error:", err);
+      if (typeof showToast === "function") showToast("⚠️ R2 PDF பிழை: " + (err && err.message ? err.message : err), "#dc2626");
+    } finally {
+      if (tempWrap.parentNode) tempWrap.parentNode.removeChild(tempWrap);
+      if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origTxt || "📥 நேரடி PDF (A4 Landscape)"; }
+    }
+  };
+
+  window.exportAdminR2SchoolWiseCsvV1234 = function() {
+    const p = _getR2Params();
+    const data = _collectR2Data(p.stdStr, p.termKey, p.filterMode, p.blkFilter, p.mgmtFilter, p.sortBy);
+    const stamp = _formatStamp(new Date());
+    const subHdr = data.is12
+      ? ["LANG_Fail", "ENG_Fail", "PHY_Fail", "CHE_Fail", "MAT_Fail", "ECO_Fail", "ACC_Fail"]
+      : ["TAMIL_Fail", "ENGLISH_Fail", "MATHS_Fail", "SCIENCE_Fail", "SOCIAL_SCI_Fail"];
+    const hdr = [
+      "S.No", "Un.No", "Name of the School", "Block", "Mgmt",
+      "No.of Students", "Long Absent", "Absent", "Home Based", "Appear", "Pass", "Fail", "Pass %",
+      "2025-26 Public Pass %", "2024-25 Public Pass %", "2023-24 Public Pass %",
+      "School First Mark", "School Average Mark",
+      "Single Subject", "Two Subject", "Three Subject", "Four Subject", "All Subject",
+      ...subHdr
+    ];
+    const csvEsc = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`;
+    const lines = [hdr.map(csvEsc).join(",")];
+    data.rows.forEach((r, idx) => {
+      lines.push([
+        idx + 1, r.uNo, r.name, r.block, r.mgmt,
+        r.emis, r.la, r.ab, r.hb, r.appear, r.pass, r.fail, r.passPctStr,
+        r.y2526, r.y2425, r.y2324, r.firstMark, r.avgMark,
+        r.s1, r.s2, r.s3, r.s4, r.sAll, ...r.subFails
+      ].map(csvEsc).join(","));
+    });
+    const t = data.tot;
+    lines.push([
+      "", "", `TOTAL (${data.rows.length} Schools)`, "", "",
+      t.emis, t.la, t.ab, t.hb, t.appear, t.pass, t.fail, t.passPctStr,
+      "", "", "", t.firstMark, t.avgMarkStr,
+      t.s1, t.s2, t.s3, t.s4, t.sAll, ...t.subFails
+    ].map(csvEsc).join(","));
+
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `R2_School_Wise_${p.stdStr}th_${p.termKey}_${stamp.fileDate}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 400);
+    if (typeof showToast === "function") showToast("✅ R2_School Wise Excel/CSV பதிவிறக்கம் செய்யப்பட்டது!", "#15803d");
+  };
+
+  window.printAdminR2SchoolWiseV1234 = function() {
+    const p = _getR2Params();
+    const data = _collectR2Data(p.stdStr, p.termKey, p.filterMode, p.blkFilter, p.mgmtFilter, p.sortBy);
+    const stamp = _formatStamp(new Date());
+    const html = _buildR2TableChunkHtml(data, data.rows, 1, true, p.stdStr, p.termKey, p.filterLabel, stamp, 0, 0);
+    const w = window.open("", "_blank", "width=1300,height=850");
+    if (!w) return;
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>R2_School Wise Report</title><style>@page{size:A4 landscape;margin:6mm;}body{margin:0;background:#fff;}thead{display:table-header-group;}tr{page-break-inside:avoid;}</style></head><body>${html}<script>window.onload=function(){window.print();};</script></body></html>`);
+    w.document.close();
+  };
+})();

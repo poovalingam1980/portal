@@ -2482,7 +2482,7 @@ function renderSchoolEbsF3Table(ctx, teachList) {
           <div style="font-weight:900; color:#0f294a; font-size:0.86rem;">${escapeHtmlAttr(st.name || "(பெயர் உள்ளிடவும்)")}${st.qualification ? `<span style="font-weight:800; color:#334155; font-size:0.76rem;">, ${escapeHtmlAttr(st.qualification)}</span>` : ""}</div>
           <div style="font-size:0.76rem; color:#4c1d95; font-weight:800;">${escapeHtmlAttr(st.prefix || "")} ${escapeHtmlAttr(st.nameTa || "(தமிழ் பெயர் சேர்க்க)")}</div>
           <div style="font-weight:800; color:#0f766e; font-size:0.78rem; margin-top:2px;">${escapeHtmlAttr(st.desig || "-")}${subParen}</div>
-          <div style="font-weight:900; color:#1e40af; font-size:0.75rem; margin-top:2px;">EMIS No: ${escapeHtmlAttr(st.staffId || "-")}${idBadge}</div>
+          <div style="font-weight:900; color:#1e40af; font-size:0.75rem; margin-top:2px; display:flex; align-items:center; gap:4px; flex-wrap:wrap;"><span>EMIS No: ${escapeHtmlAttr(st.staffId || "-")}</span>${idBadge}<button type="button" onclick="window.openEbsEmisIdCorrectionModalV1212('${escapeHtmlAttr(ctx.sch.uNo)}', '${escapeHtmlAttr(String(st.staffId || st.id || "").trim())}', '${escapeHtmlAttr(st.name || "")}', true, false)" title="தவறான EMIS ID-ஐப் பாதுகாப்பாகத் திருத்துக" style="cursor:pointer; border:1px solid #93c5fd; background:#eff6ff; color:#1d4ed8; border-radius:5px; padding:1px 6px; font-size:0.66rem; font-weight:900; line-height:1.25;">✏️ திருத்து</button></div>
         </td>
         <td style="width:21%; max-width:225px; font-size:0.75rem; font-weight:700; line-height:1.45; padding:8px 8px;">
           <div style="color:#0f294a;">Gender: <strong>${escapeHtmlAttr(st.gender || "-")}</strong></div>
@@ -2572,7 +2572,7 @@ function renderSchoolEbsF4Table(ctx, nonTeachList) {
           <div style="font-weight:900; color:#0f294a; font-size:0.86rem;">${escapeHtmlAttr(st.name || "(பெயர் உள்ளிடவும்)")}${st.qualification ? `<span style="font-weight:800; color:#334155; font-size:0.76rem;">, ${escapeHtmlAttr(st.qualification)}</span>` : ""}</div>
           <div style="font-size:0.76rem; color:#78350f; font-weight:800;">${escapeHtmlAttr(st.prefix || "")} ${escapeHtmlAttr(st.nameTa || "(தமிழ் பெயர் சேர்க்க)")}</div>
           <div style="font-weight:800; color:#0f766e; font-size:0.78rem; margin-top:2px;">${escapeHtmlAttr(st.desig || "-")}${subParen}</div>
-          <div style="font-weight:900; color:#b45309; font-size:0.75rem; margin-top:2px;">EMIS No: ${escapeHtmlAttr(st.staffId || "-")}${idBadge}</div>
+          <div style="font-weight:900; color:#b45309; font-size:0.75rem; margin-top:2px; display:flex; align-items:center; gap:4px; flex-wrap:wrap;"><span>EMIS No: ${escapeHtmlAttr(st.staffId || "-")}</span>${idBadge}<button type="button" onclick="window.openEbsEmisIdCorrectionModalV1212('${escapeHtmlAttr(ctx.sch.uNo)}', '${escapeHtmlAttr(String(st.staffId || st.id || "").trim())}', '${escapeHtmlAttr(st.name || "")}', false, false)" title="தவறான EMIS ID-ஐப் பாதுகாப்பாகத் திருத்துக" style="cursor:pointer; border:1px solid #fcd34d; background:#fffbeb; color:#b45309; border-radius:5px; padding:1px 6px; font-size:0.66rem; font-weight:900; line-height:1.25;">✏️ திருத்து</button></div>
         </td>
         <td style="width:21%; max-width:225px; font-size:0.75rem; font-weight:700; line-height:1.45; padding:8px 8px;">
           <div style="color:#0f294a;">Gender: <strong>${escapeHtmlAttr(st.gender || "-")}</strong></div>
@@ -4248,8 +4248,11 @@ bodyEl.innerHTML = `
         <!-- ROW 1: EMIS ID | NATURE OF POST | TYPE OF CONTRACT | IFHRMS ID -->
         <div class="ebs-stf-row1">
           <div class="form-group" style="margin-bottom:0;">
-            <label class="form-label" style="color:#0f294a;">EMIS ID (8 Digits)</label>
-            <input type="text" id="ebsStfEmisId" maxlength="8" class="form-control" value="${escapeHtmlAttr(st.staffId)}" readonly style="background:#f1f5f9; font-weight:900; letter-spacing:0.8px;">
+            <label class="form-label" style="color:#0f294a; display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <span>EMIS ID (8 Digits)</span>
+              <button type="button" onclick="window.openEbsEmisIdCorrectionModalV1212('${escapeHtmlAttr(uNo)}', document.getElementById('ebsStfEmisId')?.value || '${escapeHtmlAttr(st.staffId)}', document.getElementById('ebsStfNameEn')?.value || '${escapeHtmlAttr(st.name || "")}', ${st.isTeaching ? 'true' : 'false'}, true)" title="தவறான EMIS ID-ஐப் பாதுகாப்பாகத் திருத்துக (D1 + Class Master ஒத்திசைவுடன்)" style="cursor:pointer; border:1px solid #2563eb; background:#eff6ff; color:#1d4ed8; border-radius:6px; padding:1px 8px; font-size:0.70rem; font-weight:900;">✏️ EMIS திருத்து</button>
+            </label>
+            <input type="text" id="ebsStfEmisId" maxlength="12" class="form-control" value="${escapeHtmlAttr(st.staffId)}" readonly style="background:#f1f5f9; font-weight:900; letter-spacing:0.8px;">
           </div>
           <div class="form-group" style="margin-bottom:0;">
             <label class="form-label" style="font-weight:900; color:#1e3a8a;">NATURE OF POST (பணியின் தன்மை)</label>
@@ -14445,6 +14448,10 @@ if (typeof window !== "undefined") {
       const uNo = String(row.uNo || "").trim();
       const oldId = String(row.staffId || "").trim();
       const staffName = String(row.name || "").trim();
+      if (typeof window.openEbsEmisIdCorrectionModalV1212 === "function") {
+        window.openEbsEmisIdCorrectionModalV1212(uNo, oldId, staffName, fk !== "F4", false, { fk, rowKey });
+        return;
+      }
       const input = prompt(
         `✏️ EMIS ID பாதுகாப்பான மாற்றம் (U.NO: ${uNo})\nஆசிரியர்/பணியாளர்: ${staffName}\nதற்போதைய EMIS ID: ${oldId || "(காலி)"}\n\nபுதிய சரியான EMIS எண்ணை (5–12 இலக்க எண்கள்) உள்ளிடவும்:`,
         /^\d+$/.test(oldId) ? oldId : ""
@@ -16735,4 +16742,247 @@ if (typeof window !== "undefined") {
     return window.getEbs2025_26Archive12thCentresV1206();
   };
   setTimeout(function() { window.loadEbs2025_26Archive12thCentresV1206().catch(function(){}); }, 1800);
+})();
+
+
+// ============================================================================
+// CEOSVG v12.12: SAFE EBS WRONG EMIS ID CORRECTION MODAL & ATOMIC D1 MIGRATION
+// ============================================================================
+(function initEbsEmisIdCorrectionEngineV1212() {
+  let _ctx = null;
+
+  function _ensureEmisFixModal() {
+    let modal = document.getElementById("ebsEmisFixModalV1212");
+    if (modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "ebsEmisFixModalV1212";
+    modal.style.cssText = "display:none; position:fixed; inset:0; background:rgba(15,23,42,0.72); z-index:10050; overflow:auto; padding:18px; backdrop-filter:blur(2px);";
+    modal.innerHTML = `
+      <div style="max-width:490px; margin:48px auto; background:#ffffff; border-radius:16px; border:1.5px solid #cbd5e1; box-shadow:0 24px 60px rgba(15,23,42,0.34); overflow:hidden;">
+        <div style="background:linear-gradient(135deg,#0f172a,#1e3a8a); color:#ffffff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div style="font-size:0.96rem; font-weight:900;">✏️ தவறான EMIS ID திருத்தம் (Safe EMIS Correction)</div>
+            <div style="font-size:0.72rem; color:#bfdbfe; font-weight:700; margin-top:2px;">EBS படிவம் + Staff Master + Class Master + Cloudflare D1 தானாகப் புதுப்பிக்கப்படும்</div>
+          </div>
+          <button type="button" onclick="document.getElementById('ebsEmisFixModalV1212').style.display='none'" style="cursor:pointer; background:rgba(255,255,255,0.16); color:#fff; border:1px solid rgba(255,255,255,0.28); border-radius:8px; padding:4px 10px; font-weight:900; font-size:0.78rem;">✕</button>
+        </div>
+        <div style="padding:16px 18px; display:flex; flex-direction:column; gap:12px;">
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; font-size:0.80rem; line-height:1.55;">
+            <div><span style="color:#64748b; font-weight:700;">பள்ளி U.No:</span> <strong id="ebsFixUNoTxtV1212" style="color:#0f294a;">-</strong></div>
+            <div><span style="color:#64748b; font-weight:700;">ஆசிரியர் / பணியாளர்:</span> <strong id="ebsFixNameTxtV1212" style="color:#0f172a;">-</strong></div>
+            <div><span style="color:#64748b; font-weight:700;">தற்போதைய (தவறான) EMIS ID:</span> <code id="ebsFixOldIdTxtV1212" style="background:#fee2e2; color:#b91c1c; padding:1px 7px; border-radius:5px; font-weight:900; font-size:0.84rem;">-</code></div>
+          </div>
+          <div>
+            <label for="ebsFixNewIdInputV1212" style="display:block; font-size:0.80rem; font-weight:900; color:#0f294a; margin-bottom:5px;">புதிய சரியான EMIS ID (8 இலக்க எண்கள்):</label>
+            <input type="text" id="ebsFixNewIdInputV1212" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="எ.கா: 10214567" style="width:100%; box-sizing:border-box; padding:10px 12px; border:2px solid #2563eb; border-radius:10px; font-size:1.05rem; font-weight:900; letter-spacing:1.2px; color:#0f172a; font-family:monospace;">
+            <div id="ebsFixHintV1212" style="font-size:0.73rem; font-weight:800; color:#475569; margin-top:5px;">ℹ️ 8 இலக்க சரியான EMIS எண்ணை உள்ளிடவும் (5–12 இலக்க எண்கள் அனுமதிக்கப்படும்; போலி எண்கள் ஏற்கப்படாது).</div>
+          </div>
+          <div id="ebsFixErrBoxV1212" style="display:none; background:#fef2f2; border:1px solid #fca5a5; color:#b91c1c; border-radius:8px; padding:8px 10px; font-size:0.77rem; font-weight:800;"></div>
+          <div style="display:flex; justify-content:flex-end; gap:8px; padding-top:4px; border-top:1px solid #f1f5f9;">
+            <button type="button" onclick="document.getElementById('ebsEmisFixModalV1212').style.display='none'" style="cursor:pointer; padding:8px 14px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; font-size:0.80rem; font-weight:800;">ரத்து செய்</button>
+            <button type="button" id="ebsFixSaveBtnV1212" onclick="window.executeEbsEmisIdCorrectionV1212()" style="cursor:pointer; padding:8px 16px; border-radius:8px; border:none; background:linear-gradient(135deg,#0f766e,#0d9488); color:#ffffff; font-size:0.82rem; font-weight:900; box-shadow:0 3px 10px rgba(15,118,110,0.28);">✅ EMIS ID மாற்றி D1-இல் சேமி</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    const inp = modal.querySelector("#ebsFixNewIdInputV1212");
+    if (inp) {
+      inp.addEventListener("input", function() {
+        this.value = this.value.replace(/\D/g, "").slice(0, 12);
+        const len = this.value.length;
+        const hint = document.getElementById("ebsFixHintV1212");
+        if (hint) {
+          if (len === 8) {
+            hint.style.color = "#15803d";
+            hint.textContent = "✅ 8 இலக்க சரியான EMIS வடிவம் தயார்.";
+          } else if (len >= 5) {
+            hint.style.color = "#0369a1";
+            hint.textContent = `ℹ️ ${len} இலக்கங்கள் உள்ளிடப்பட்டுள்ளன (வழக்கமாக EMIS ID 8 இலக்கங்கள் கொண்டது).`;
+          } else {
+            hint.style.color = "#b45309";
+            hint.textContent = `⏳ குறைந்தது 5 முதல் 12 இலக்க எண்கள் உள்ளிடவும் (தற்போது: ${len}).`;
+          }
+        }
+      });
+      inp.addEventListener("keydown", function(e) {
+        if (e.key === "Enter") { e.preventDefault(); window.executeEbsEmisIdCorrectionV1212(); }
+      });
+    }
+    return modal;
+  }
+
+  window.openEbsEmisIdCorrectionModalV1212 = function(uNo, oldId, staffName, isTeaching, fromProfileModal, adminGridCtx) {
+    _ctx = {
+      uNo: String(uNo || "").trim(),
+      oldId: String(oldId || "").trim(),
+      staffName: String(staffName || "").trim(),
+      isTeaching: Boolean(isTeaching),
+      fromProfileModal: Boolean(fromProfileModal),
+      adminGridCtx: adminGridCtx || null
+    };
+    const modal = _ensureEmisFixModal();
+    document.getElementById("ebsFixUNoTxtV1212").textContent = _ctx.uNo || "-";
+    document.getElementById("ebsFixNameTxtV1212").textContent = _ctx.staffName || "(பெயர் இல்லை)";
+    document.getElementById("ebsFixOldIdTxtV1212").textContent = _ctx.oldId || "(காலி)";
+    const errBox = document.getElementById("ebsFixErrBoxV1212");
+    if (errBox) { errBox.style.display = "none"; errBox.textContent = ""; }
+    const inp = document.getElementById("ebsFixNewIdInputV1212");
+    if (inp) {
+      inp.value = /^\d+$/.test(_ctx.oldId) ? _ctx.oldId : "";
+      setTimeout(() => { inp.focus(); inp.select(); }, 40);
+    }
+    modal.style.display = "block";
+  };
+
+  function _migrateClassMasterTeacherRefs(cmObj, oldId, newId) {
+    if (!cmObj || typeof cmObj !== "object" || !oldId) return 0;
+    let changed = 0;
+    const walk = (node) => {
+      if (!node || typeof node !== "object") return;
+      if (Array.isArray(node)) { node.forEach(walk); return; }
+      for (const k of Object.keys(node)) {
+        const v = node[k];
+        if (typeof v === "string" && v.trim() === oldId && /(emis|staff|teacher|id)/i.test(k)) {
+          node[k] = newId;
+          changed++;
+        } else if (v && typeof v === "object") {
+          walk(v);
+        }
+      }
+    };
+    walk(cmObj);
+    return changed;
+  }
+
+  window.executeEbsEmisIdCorrectionV1212 = async function() {
+    if (!_ctx) return;
+    const errBox = document.getElementById("ebsFixErrBoxV1212");
+    const showErr = (msg) => {
+      if (errBox) { errBox.textContent = msg; errBox.style.display = "block"; }
+      else if (typeof showToast === "function") showToast(msg, "#dc2626");
+    };
+    const inp = document.getElementById("ebsFixNewIdInputV1212");
+    const newId = String((inp && inp.value) || "").replace(/\D/g, "").trim();
+    const { uNo, oldId, staffName, isTeaching, fromProfileModal, adminGridCtx } = _ctx;
+
+    if (!uNo) return showErr("⚠️ பள்ளி U.No கண்டறியப்படவில்லை.");
+    if (!/^\d{5,12}$/.test(newId) || /^(\d)\1+$/.test(newId)) {
+      return showErr("⚠️ சரியான 5–12 இலக்க EMIS எண்ணை மட்டும் உள்ளிடவும் (00000000 / 11111111 போன்ற போலி எண்கள் ஏற்கப்படாது).");
+    }
+    if (newId === oldId) {
+      return showErr("ℹ️ புதிய EMIS ID-உம் பழைய EMIS ID-உம் ஒன்றாக உள்ளன. சரியான புதிய எண்ணை உள்ளிடவும்.");
+    }
+
+    const btn = document.getElementById("ebsFixSaveBtnV1212");
+    const origBtnTxt = btn ? btn.innerHTML : "";
+    if (btn) { btn.disabled = true; btn.innerHTML = "⏳ D1-இல் பாதுகாப்பாக மாற்றப்படுகிறது..."; }
+
+    try {
+      // 1) Pull freshest school_extra from D1 before modifying
+      if (typeof buildFirebaseEndpoint === "function") {
+        try {
+          const resp = await fetch(buildFirebaseEndpoint("ceosvg_live/school_extra/" + encodeURIComponent(uNo)), { cache: "no-store" });
+          if (resp && resp.ok) {
+            const freshExtra = await resp.json().catch(() => null);
+            if (freshExtra && typeof freshExtra === "object" && typeof schoolExtraDataStore !== "undefined") {
+              schoolExtraDataStore[uNo] = freshExtra;
+            }
+          }
+        } catch (_fe) {}
+      }
+
+      const extra = (typeof getSchoolExtra === "function") ? getSchoolExtra(uNo) : null;
+      if (!extra) throw new Error("பள்ளித் தரவைப் பெற முடியவில்லை.");
+      if (!extra.ebs2026) extra.ebs2026 = {};
+      if (!extra.ebs2026.staffProfiles) extra.ebs2026.staffProfiles = {};
+
+      // 2) Duplicate check inside the same school
+      const dupInProf = Object.prototype.hasOwnProperty.call(extra.ebs2026.staffProfiles, newId);
+      const dupInArr = Array.isArray(extra.staff) && extra.staff.some(s => s && String(s.id || s.staffId || "").trim() === newId);
+      if (dupInProf || dupInArr) {
+        showErr(`⚠️ இந்தப் பள்ளியில் (U.NO ${uNo}) EMIS ID '${newId}' ஏற்கனவே மற்றொரு பணியாளருக்கு உள்ளது!`);
+        return;
+      }
+
+      const nowMs = Date.now();
+      // 3) Migrate extra.ebs2026.staffProfiles
+      const oldProf = oldId ? extra.ebs2026.staffProfiles[oldId] : null;
+      if (oldProf && typeof oldProf === "object") {
+        extra.ebs2026.staffProfiles[newId] = { ...oldProf, staffId: newId, emisId: newId, isTempId: false, updatedAt: nowMs };
+        delete extra.ebs2026.staffProfiles[oldId];
+      } else {
+        extra.ebs2026.staffProfiles[newId] = { staffId: newId, emisId: newId, name: staffName, isTeaching: isTeaching, isTempId: false, updatedAt: nowMs };
+      }
+
+      // 4) Migrate extra.staff[]
+      if (Array.isArray(extra.staff)) {
+        extra.staff.forEach(st => {
+          if (!st || typeof st !== "object") return;
+          const sid = String(st.id || st.staffId || "").trim();
+          if ((oldId && sid === oldId) || (!oldId && String(st.name || "").trim() === staffName)) {
+            st.id = newId;
+            st.staffId = newId;
+            st.emisId = newId;
+            st.isTempId = false;
+            st.updatedAt = nowMs;
+          }
+        });
+      }
+
+      // 5) Migrate exemptionCerts / removalRequests / Result Analysis Class Master teacher references
+      if (extra.ebs2026.exemptionCerts && oldId && extra.ebs2026.exemptionCerts[oldId]) {
+        extra.ebs2026.exemptionCerts[newId] = extra.ebs2026.exemptionCerts[oldId];
+        delete extra.ebs2026.exemptionCerts[oldId];
+      }
+      if (extra.midTermClassMaster) _migrateClassMasterTeacherRefs(extra.midTermClassMaster, oldId, newId);
+      if (extra.midTermClassMaster12) _migrateClassMasterTeacherRefs(extra.midTermClassMaster12, oldId, newId);
+
+      extra.ebs2026.updatedAt = nowMs;
+      extra.updatedAt = nowMs;
+      window._activeSyncTargetUNo = uNo;
+      if (typeof safeSetStorage === "function" && typeof schoolExtraDataStore !== "undefined") {
+        safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore);
+      }
+      if (typeof saveSchoolEbs2026Data === "function") {
+        await saveSchoolEbs2026Data(false, uNo);
+      }
+
+      // 6) Sync open Profile Modal or Admin Raw Grid or School EBS F3/F4 view
+      if (fromProfileModal) {
+        const modalInp = document.getElementById("ebsStfEmisId");
+        if (modalInp) modalInp.value = newId;
+        if (typeof _activeEbsEditingStaff !== "undefined" && _activeEbsEditingStaff) {
+          _activeEbsEditingStaff.staffId = newId;
+          _activeEbsEditingStaff.id = newId;
+          _activeEbsEditingStaff.emisId = newId;
+        }
+      }
+      if (adminGridCtx && adminGridCtx.fk && adminGridCtx.rowKey) {
+        const { fk, rowKey } = adminGridCtx;
+        const rows = (window._ebsRawRowsByFormV1178 && window._ebsRawRowsByFormV1178[fk]) || [];
+        const row = rows.find(r => r.rowKey === rowKey);
+        const newRowKey = `${uNo}::${newId}`;
+        if (row) { row.staffId = newId; row.rowKey = newRowKey; }
+        const dirtyMap = (window._ebsRawDirtyByFormV1178 && window._ebsRawDirtyByFormV1178[fk]) || {};
+        if (dirtyMap[rowKey]) { dirtyMap[newRowKey] = { ...dirtyMap[rowKey], staffId: newId }; delete dirtyMap[rowKey]; }
+        if (window._ebsRawSelectedMapV1181 && window._ebsRawSelectedMapV1181[`${fk}::${rowKey}`]) {
+          window._ebsRawSelectedMapV1181[`${fk}::${newRowKey}`] = row;
+          delete window._ebsRawSelectedMapV1181[`${fk}::${rowKey}`];
+        }
+        if (typeof window.renderAdminEbsF3RawGridV1171 === "function") window.renderAdminEbsF3RawGridV1171(false);
+      } else if (typeof renderSchoolEbs2026Module === "function") {
+        try { renderSchoolEbs2026Module(); } catch (_re) {}
+      }
+
+      document.getElementById("ebsEmisFixModalV1212").style.display = "none";
+      if (typeof showToast === "function") {
+        showToast(`✅ ${staffName || "பணியாளர்"}: EMIS ID '${oldId || "(காலி)"}' → '${newId}' எனப் பாதுகாப்பாக D1-இல் திருத்தப்பட்டது!`, "#15803d");
+      }
+    } catch (err) {
+      showErr("❌ EMIS ID மாற்றப் பிழை: " + (err && err.message ? err.message : err));
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerHTML = origBtnTxt || "✅ EMIS ID மாற்றி D1-இல் சேமி"; }
+    }
+  };
 })();
