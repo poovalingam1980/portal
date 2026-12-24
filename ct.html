@@ -2021,7 +2021,7 @@ document.getElementById("ctLoginForm").addEventListener("submit", async (e) => {
     state.session = rec;
     state.assignIdx = 0;
     localStorage.setItem(SESSION_KEY, JSON.stringify(rec));
-    openAppView();
+    openAppView(); startCtLivePresenceEngineV217();
   } catch (err) {
     showErr("❌ இணைய இணைப்புப் பிழை / Network Error. மீண்டும் முயற்சிக்கவும்.");
   } finally {
@@ -2053,11 +2053,61 @@ try {
   if (saved && saved.emisId && saved.uNo && !isExpired) {
     if (saved._token) state.token = saved._token;
     state.session = saved;
-    openAppView();
+    openAppView(); startCtLivePresenceEngineV217();
   } else if (isExpired) {
     localStorage.removeItem(SESSION_KEY);
   }
 } catch (e) {}
+
+// === v2.17: Real-Time Class Teacher Live Presence Heartbeat (Cloudflare D1 /__d1/presence) ===
+const _ctPresenceSid = (() => {
+  try {
+    let s = sessionStorage.getItem("CEOSVG_CT_LIVE_SID");
+    if (!s) {
+      s = "ct_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+      sessionStorage.setItem("CEOSVG_CT_LIVE_SID", s);
+    }
+    return s;
+  } catch (e) { return "ct_" + Date.now().toString(36); }
+})();
+const _ctPresenceStartedAt = Date.now();
+let _ctPresenceTimer = null;
+
+async function sendCtLivePresenceHeartbeatV217() {
+  try {
+    if (!state || !state.session || !state.session.emisId) return;
+    const sess = state.session;
+    const curAssign = (Array.isArray(sess.assignments) && sess.assignments[state.assignIdx || 0]) ? sess.assignments[state.assignIdx || 0] : null;
+    const clsLbl = curAssign ? `${curAssign.std || ""}th - ${curAssign.sec || ""}` : "";
+    const isNativeApp = Boolean(window.Capacitor || /wv|Android.*Version\//i.test(navigator.userAgent || ""));
+    const payload = {
+      sessionId: _ctPresenceSid,
+      role: "class_teacher",
+      uNo: String(sess.uNo || ""),
+      schoolNameTa: String(sess.schoolNameTa || sess.schoolNameEn || ""),
+      schoolNameEn: String(sess.schoolNameEn || ""),
+      teacherName: String(sess.teacherName || sess.nameTa || sess.nameEn || ""),
+      emisId: String(sess.emisId || ""),
+      block: String(sess.block || "-"),
+      activeModule: `வகுப்பாசிரியர் (${clsLbl || "Marks App"})`,
+      device: isNativeApp ? "📱 Class Teacher APK" : (/Mobi|Android|iPhone/i.test(navigator.userAgent || "") ? "📱 மொபைல் (CT Web)" : "💻 கணினி (CT Web)"),
+      startedAt: _ctPresenceStartedAt,
+      lastSeen: Date.now()
+    };
+    await fetch(`${WORKER_BASE}/__d1/presence`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+  } catch (e) {}
+}
+
+function startCtLivePresenceEngineV217() {
+  sendCtLivePresenceHeartbeatV217();
+  if (_ctPresenceTimer) clearInterval(_ctPresenceTimer);
+  _ctPresenceTimer = setInterval(sendCtLivePresenceHeartbeatV217, 60000);
+}
+
 </script>
 </body>
 </html>
