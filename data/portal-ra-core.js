@@ -2178,12 +2178,12 @@ function switchResultAnalysisStd(stdVal) {
   const ab10 = document.getElementById("admRaStdBtn10");
   const ab12 = document.getElementById("admRaStdBtn12");
   if (ab10) {
-    ab10.style.background = !is12 ? "#0f766e" : "transparent";
-    ab10.style.color = !is12 ? "#ffffff" : "#0f294a";
+    ab10.style.background = !is12 ? "#0d9488" : "transparent";
+    ab10.style.color = !is12 ? "#ffffff" : "#e2e8f0";
   }
   if (ab12) {
-    ab12.style.background = is12 ? "#5b21b6" : "transparent";
-    ab12.style.color = is12 ? "#ffffff" : "#0f294a";
+    ab12.style.background = is12 ? "#7c3aed" : "transparent";
+    ab12.style.color = is12 ? "#ffffff" : "#e2e8f0";
   }
 
   if (activeSchoolSession) {
@@ -9476,34 +9476,15 @@ function renderAdminMidTermDashboard() {
   if (!tblContainer) return;
   if (window._isAdminRaLoadingV1030) {
     if (kpiRow) {
-    const schPct = schools.length > 0 ? Math.min(100, Math.round((submittedCount / schools.length) * 100)) : 0;
-    const appPct = distEmis > 0 ? Math.min(100, Math.round((distApp / distEmis) * 100)) : 0;
-    const passPctVal = distApp > 0 ? Math.min(100, (distPass / distApp) * 100) : 0;
-    const passBarColor = passPctVal >= 90 ? "#16a34a" : (passPctVal >= 70 ? "#d97706" : "#dc2626");
-    const passTextColor = passPctVal >= 90 ? "#15803d" : (passPctVal >= 70 ? "#b45309" : "#b91c1c");
-    kpiRow.innerHTML = `
-      <div class="adm-kpi-card-v1230">
-        <div class="adm-kpi-top-v1230"><span>🏫 பதிவு செய்த பள்ளிகள்</span><span class="adm-kpi-sub-v1230" style="background:${pendingCount > 0 ? '#fef3c7' : '#dcfce7'}; color:${pendingCount > 0 ? '#92400e' : '#166534'};">நிலுவை: ${pendingCount}</span></div>
-        <div class="adm-kpi-val-row-v1230"><span class="adm-kpi-num-v1230" style="color:#0f766e;">${submittedCount} <span style="font-size:0.78rem; color:#64748b; font-weight:700;">/ ${schools.length}</span></span><span style="font-size:0.72rem; font-weight:800; color:#0f766e;">${schPct}%</span></div>
-        <div class="adm-kpi-bar-track-v1230"><div class="adm-kpi-bar-fill-v1230" style="width:${schPct}%; background:#0d9488;"></div></div>
-      </div>
-      <div class="adm-kpi-card-v1230">
-        <div class="adm-kpi-top-v1230"><span>👨‍🎓 தேர்வெழுதிய மாணவர்கள்</span><span class="adm-kpi-sub-v1230" style="background:#eff6ff; color:#1d4ed8;">EMIS: ${distEmis.toLocaleString("en-IN")}</span></div>
-        <div class="adm-kpi-val-row-v1230"><span class="adm-kpi-num-v1230" style="color:#1e3a8a;">${distApp.toLocaleString("en-IN")}</span><span style="font-size:0.72rem; font-weight:800; color:#2563eb;">${appPct}%</span></div>
-        <div class="adm-kpi-bar-track-v1230"><div class="adm-kpi-bar-fill-v1230" style="width:${appPct}%; background:#2563eb;"></div></div>
-      </div>
-      <div class="adm-kpi-card-v1230">
-        <div class="adm-kpi-top-v1230"><span>✅ தேர்ச்சி &amp; மாவட்டத் தேர்ச்சி %</span><span class="adm-kpi-sub-v1230" style="background:#fef2f2; color:#b91c1c;">தோல்வி: ${distFail.toLocaleString("en-IN")}</span></div>
-        <div class="adm-kpi-val-row-v1230"><span class="adm-kpi-num-v1230" style="color:${passTextColor};">${distPass.toLocaleString("en-IN")} <span style="font-size:0.86rem;">(${distPassPct})</span></span></div>
-        <div class="adm-kpi-bar-track-v1230"><div class="adm-kpi-bar-fill-v1230" style="width:${passPctVal.toFixed(1)}%; background:${passBarColor};"></div></div>
-      </div>
-      <div class="adm-kpi-card-v1230">
-        <div class="adm-kpi-top-v1230"><span>🎯 1-பாடம் தோல்வி &amp; சதம்</span><span class="adm-kpi-sub-v1230" style="background:#fff7ed; color:#c2410c;">சிறப்புக் கவனம்</span></div>
-        <div class="adm-kpi-val-row-v1230"><span class="adm-kpi-num-v1230" style="color:#c2410c;">1S: ${dist1S} <span style="color:#cbd5e1; font-weight:400;">|</span> 💯 ${distCentums}</span></div>
-        <div class="adm-kpi-bar-track-v1230"><div class="adm-kpi-bar-fill-v1230" style="width:100%; background:linear-gradient(90deg,#f59e0b,#ea580c);"></div></div>
-      </div>
-    `;
-  }
+      kpiRow.innerHTML = `
+        <div style="grid-column:1 / -1; display:flex; align-items:center; justify-content:center; gap:14px; padding:14px 18px; background:linear-gradient(135deg,#f0f9ff,#eff6ff); border:1.5px solid #7dd3fc; border-radius:10px;">
+          <span style="display:inline-block; width:24px; height:24px; border:3px solid #bae6fd; border-top-color:#0284c7; border-radius:50%; animation:spin 0.8s linear infinite;"></span>
+          <div style="text-align:left;">
+            <div style="font-size:0.88rem; font-weight:900; color:#0c4a6e;">⏳ Cloudflare D1-இலிருந்து அனைத்துப் பள்ளிகளின் தேர்ச்சிப் பகுப்பாய்வுத் தரவு ஏற்றப்படுகிறது...</div>
+          </div>
+        </div>
+      `;
+    }
     tblContainer.innerHTML = `
       <div style="text-align:center; padding:42px 20px; color:#0369a1; font-weight:800; font-size:0.92rem;">
         <div style="display:inline-block; width:36px; height:36px; border:4px solid #cbd5e1; border-top-color:#0f766e; border-radius:50%; animation:spin 0.8s linear infinite; margin-bottom:10px;"></div>
@@ -9523,8 +9504,8 @@ function renderAdminMidTermDashboard() {
   const is12Adm = (_activeResultAnalysisStd === "12");
   const _ab10Sync = document.getElementById("admRaStdBtn10");
   const _ab12Sync = document.getElementById("admRaStdBtn12");
-  if (_ab10Sync) { _ab10Sync.style.background = !is12Adm ? "#0f766e" : "transparent"; _ab10Sync.style.color = !is12Adm ? "#ffffff" : "#0f294a"; }
-  if (_ab12Sync) { _ab12Sync.style.background = is12Adm ? "#5b21b6" : "transparent"; _ab12Sync.style.color = is12Adm ? "#ffffff" : "#0f294a"; }
+  if (_ab10Sync) { _ab10Sync.style.background = !is12Adm ? "#0d9488" : "transparent"; _ab10Sync.style.color = !is12Adm ? "#ffffff" : "#cbd5e1"; }
+  if (_ab12Sync) { _ab12Sync.style.background = is12Adm ? "#7c3aed" : "transparent"; _ab12Sync.style.color = is12Adm ? "#ffffff" : "#cbd5e1"; }
   const schools = is12Adm ? getHssSchoolsListFor12th() : getHighAndHigherSecSchoolsList();
   const allCalcs = schools.map(s => computeSchoolExamResultAnalysis(s.uNo, _activeMidTermTermKey, _activeResultAnalysisStd));
   const b1 = document.getElementById("admMtTabBtnF1");
@@ -9547,28 +9528,31 @@ function renderAdminMidTermDashboard() {
   const distPassPct = formatRaPassPct(distPass, distApp, "0%");
 
   if (kpiRow) {
+    const schPct = schools.length > 0 ? Math.min(100, Math.round((submittedCount / schools.length) * 100)) : 0;
+    const appPct = distEmis > 0 ? Math.min(100, Math.round((distApp / distEmis) * 100)) : 0;
+    const passPctVal = distApp > 0 ? Math.min(100, (distPass / distApp) * 100) : 0;
+    const passBarColor = passPctVal >= 90 ? "#16a34a" : (passPctVal >= 70 ? "#d97706" : "#dc2626");
+    const passTextColor = passPctVal >= 90 ? "#15803d" : (passPctVal >= 70 ? "#b45309" : "#b91c1c");
     kpiRow.innerHTML = `
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px;">
-        <div style="background:#f0fdfa; border:1.5px solid #99f6e4; border-left:4px solid #0f766e; border-radius:10px; padding:10px 12px;">
-          <div style="font-size:0.73rem; font-weight:800; color:#115e59;">🏫 பதிவு செய்த பள்ளிகள்</div>
-          <div style="font-size:1.4rem; font-weight:900; color:#0f766e;">${submittedCount} / ${schools.length}</div>
-          <div style="font-size:0.71rem; color:#0d9488; font-weight:700;">நிலுவை: ${pendingCount} பள்ளிகள்</div>
-        </div>
-        <div style="background:#eff6ff; border:1.5px solid #bfdbfe; border-left:4px solid #1d4ed8; border-radius:10px; padding:10px 12px;">
-          <div style="font-size:0.73rem; font-weight:800; color:#1e40af;">👨‍🎓 தேர்வெழுதிய மாணவர்கள்</div>
-          <div style="font-size:1.4rem; font-weight:900; color:#1e3a8a;">${distApp.toLocaleString("en-IN")}</div>
-          <div style="font-size:0.71rem; color:#2563eb; font-weight:700;">EMIS மொத்தம்: ${distEmis.toLocaleString("en-IN")}</div>
-        </div>
-        <div style="background:#f0fdf4; border:1.5px solid #86efac; border-left:4px solid #16a34a; border-radius:10px; padding:10px 12px;">
-          <div style="font-size:0.73rem; font-weight:800; color:#166534;">✅ தேர்ச்சி &amp; மாவட்டத் தேர்ச்சி %</div>
-          <div style="font-size:1.4rem; font-weight:900; color:#15803d;">${distPass.toLocaleString("en-IN")} (${distPassPct})</div>
-          <div style="font-size:0.71rem; color:#16a34a; font-weight:700;">தேர்ச்சி பெறாதோர்: ${distFail.toLocaleString("en-IN")} மாணவர்கள்</div>
-        </div>
-        <div style="background:#fff7ed; border:1.5px solid #fdba74; border-left:4px solid #ea580c; border-radius:10px; padding:10px 12px;">
-          <div style="font-size:0.73rem; font-weight:800; color:#9a3412;">🎯 1-பாடம் மட்டும் தேர்ச்சி பெறாதவர்கள் &amp; சதம்</div>
-          <div style="font-size:1.4rem; font-weight:900; color:#c2410c;">1S: ${dist1S} &nbsp;|&nbsp; 💯: ${distCentums}</div>
-          <div style="font-size:0.71rem; color:#ea580c; font-weight:700;">சிறப்புக் கவனம் தேவைப்படுவோர்</div>
-        </div>
+      <div class="adm-kpi-card-v1230" style="--kpi-accent:#0d9488; cursor:pointer;" onclick="(function(){ var s=document.getElementById('admMtFilterStatus'); if(s){ s.value = (s.value==='PENDING' ? 'ALL' : 'PENDING'); if(window.syncAdmRaFilterBadgeV1230) window.syncAdmRaFilterBadgeV1230(); renderAdminMidTermDashboard(); } })()" title="நிலுவைப் பள்ளிகளை வடிகட்டக் கிளிக் செய்க">
+        <div class="adm-kpi-top-v1230"><span>🏫 பதிவு செய்த பள்ளிகள்</span><span class="adm-kpi-sub-v1230" style="background:${pendingCount > 0 ? '#fef3c7' : '#dcfce7'}; color:${pendingCount > 0 ? '#92400e' : '#166534'};">நிலுவை: ${pendingCount}</span></div>
+        <div class="adm-kpi-val-row-v1230"><span class="adm-kpi-num-v1230" style="color:#0f766e;">${submittedCount} <span style="font-size:0.82rem; color:#64748b; font-weight:700;">/ ${schools.length}</span></span><span style="font-size:0.74rem; font-weight:900; color:#0f766e;">${schPct}%</span></div>
+        <div class="adm-kpi-bar-track-v1230"><div class="adm-kpi-bar-fill-v1230" style="width:${schPct}%; background:linear-gradient(90deg,#14b8a6,#0f766e);"></div></div>
+      </div>
+      <div class="adm-kpi-card-v1230" style="--kpi-accent:#2563eb;">
+        <div class="adm-kpi-top-v1230"><span>👨‍🎓 தேர்வெழுதிய மாணவர்கள்</span><span class="adm-kpi-sub-v1230" style="background:#eff6ff; color:#1d4ed8;">EMIS: ${distEmis.toLocaleString("en-IN")}</span></div>
+        <div class="adm-kpi-val-row-v1230"><span class="adm-kpi-num-v1230" style="color:#1e3a8a;">${distApp.toLocaleString("en-IN")}</span><span style="font-size:0.74rem; font-weight:900; color:#2563eb;">${appPct}%</span></div>
+        <div class="adm-kpi-bar-track-v1230"><div class="adm-kpi-bar-fill-v1230" style="width:${appPct}%; background:linear-gradient(90deg,#3b82f6,#1d4ed8);"></div></div>
+      </div>
+      <div class="adm-kpi-card-v1230" style="--kpi-accent:${passBarColor};">
+        <div class="adm-kpi-top-v1230"><span>✅ மாவட்டத் தேர்ச்சி &amp; %</span><span class="adm-kpi-sub-v1230" style="background:#fef2f2; color:#b91c1c;">தோல்வி: ${distFail.toLocaleString("en-IN")}</span></div>
+        <div class="adm-kpi-val-row-v1230"><span class="adm-kpi-num-v1230" style="color:${passTextColor};">${distPass.toLocaleString("en-IN")} <span style="font-size:0.88rem;">(${distPassPct})</span></span></div>
+        <div class="adm-kpi-bar-track-v1230"><div class="adm-kpi-bar-fill-v1230" style="width:${passPctVal.toFixed(1)}%; background:${passBarColor};"></div></div>
+      </div>
+      <div class="adm-kpi-card-v1230" style="--kpi-accent:#ea580c; cursor:pointer;" onclick="switchAdminMidTermView('REMEDIAL')" title="1-பாடம் தோல்வி (1S Remedial) பட்டியலைத் திற">
+        <div class="adm-kpi-top-v1230"><span>🎯 1-பாடம் தோல்வி &amp; சதம்</span><span class="adm-kpi-sub-v1230" style="background:#fff7ed; color:#c2410c;">1S பட்டியல் ➔</span></div>
+        <div class="adm-kpi-val-row-v1230"><span class="adm-kpi-num-v1230" style="color:#c2410c;">1S: ${dist1S} <span style="color:#cbd5e1; font-weight:400;">|</span> 💯 ${distCentums}</span></div>
+        <div class="adm-kpi-bar-track-v1230"><div class="adm-kpi-bar-fill-v1230" style="width:100%; background:linear-gradient(90deg,#f59e0b,#ea580c);"></div></div>
       </div>
     `;
   }
@@ -9633,11 +9617,11 @@ function renderAdminMidTermDashboard() {
           <td style="text-align:center; white-space:nowrap;">${stBadge}</td>
           <td style="text-align:center; white-space:nowrap;">
             <div style="display:inline-flex; gap:4px; flex-wrap:wrap; justify-content:center; align-items:center; max-width:210px;">
-              <button type="button" class="btn btn-primary btn-sm" onclick="downloadSchoolMidTermFormsPdfLandscape('F1_1', '${escapeHtmlAttr(c.uNo)}', this)" style="background:#0f766e; border-color:#0f766e; font-size:0.72rem; padding:3px 7px; font-weight:900;" title="R5_School Performance PDF பதிவிறக்கு">📄 R5_School</button>
-              <button type="button" class="btn btn-primary btn-sm" onclick="downloadSchoolMidTermFormsPdfLandscape('F1_2', '${escapeHtmlAttr(c.uNo)}', this)" style="background:#1d4ed8; border-color:#1e40af; font-size:0.72rem; padding:3px 7px; font-weight:900;" title="R6_Subject Performance PDF பதிவிறக்கு">📘 R6_Subject</button>
-              <button type="button" class="btn btn-primary btn-sm" onclick="downloadSchoolMidTermFormsPdfLandscape('REVIEW', '${escapeHtmlAttr(c.uNo)}', this)" style="background:#7c3aed; border-color:#6d28d9; font-size:0.72rem; padding:3px 7px; font-weight:900;" title="R3_School Review PDF பதிவிறக்கு">📋 R3_Review</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="openAdminSchoolMidTermDirect('${escapeHtmlAttr(c.uNo)}')" style="background:#fff; color:#0f766e; border-color:#0f766e; font-size:0.72rem; padding:3px 7px; font-weight:900;" title="Super Admin: பள்ளி முகப்பில் திற">👁️ Open</button>
-              ${(c.rec && c.rec.isSubmitted) ? `<button type="button" class="btn btn-outline btn-sm" onclick="window.adminUnlockSchoolMidTermFinalSubmit('${escapeHtmlAttr(c.uNo)}', '${escapeHtmlAttr(String(c.std || (is12Adm ? '12' : '10')))}', '${escapeHtmlAttr(String(c.termKey || _activeMidTermTermKey))}')" style="background:${c.rec.unlockRequested ? '#dc2626' : '#fef3c7'}; color:${c.rec.unlockRequested ? '#ffffff' : '#92400e'}; border-color:${c.rec.unlockRequested ? '#b91c1c' : '#f59e0b'}; font-size:0.72rem; padding:3px 7px; font-weight:900;" title="${escapeHtmlAttr(c.rec.unlockRequested ? ('🔔 பள்ளி Unlock கோரிக்கை: ' + (c.rec.unlockRequestReason || 'திருத்தம் செய்ய அனுமதி')) : 'Final Submit திறந்து (Unlock) பள்ளி திருத்தம் செய்ய அனுமதிக்க')}">${c.rec.unlockRequested ? '🔔 Unlock கோரிக்கை ✓' : '🔓 Unlock'}</button>` : ""}
+              <button type="button" class="adm-ra-act-pill-v1233 adm-ra-act-r5" onclick="downloadSchoolMidTermFormsPdfLandscape('F1_1', '${escapeHtmlAttr(c.uNo)}', this)" title="R5_School Performance PDF பதிவிறக்கு">📄 R5</button>
+              <button type="button" class="adm-ra-act-pill-v1233 adm-ra-act-r6" onclick="downloadSchoolMidTermFormsPdfLandscape('F1_2', '${escapeHtmlAttr(c.uNo)}', this)" title="R6_Subject Performance PDF பதிவிறக்கு">📘 R6</button>
+              <button type="button" class="adm-ra-act-pill-v1233 adm-ra-act-r3" onclick="downloadSchoolMidTermFormsPdfLandscape('REVIEW', '${escapeHtmlAttr(c.uNo)}', this)" title="R3_School Review PDF பதிவிறக்கு">📋 R3</button>
+              <button type="button" class="adm-ra-act-pill-v1233 adm-ra-act-open" onclick="openAdminSchoolMidTermDirect('${escapeHtmlAttr(c.uNo)}')" title="Super Admin: பள்ளி முகப்பில் திற">👁️ Open</button>
+              ${(c.rec && c.rec.isSubmitted) ? `<button type="button" class="adm-ra-act-pill-v1233" onclick="window.adminUnlockSchoolMidTermFinalSubmit('${escapeHtmlAttr(c.uNo)}', '${escapeHtmlAttr(String(c.std || (is12Adm ? '12' : '10')))}', '${escapeHtmlAttr(String(c.termKey || _activeMidTermTermKey))}')" style="background:${c.rec.unlockRequested ? '#dc2626' : '#fffbeb'}; color:${c.rec.unlockRequested ? '#ffffff' : '#b45309'}; border-color:${c.rec.unlockRequested ? '#b91c1c' : '#fcd34d'};" title="${escapeHtmlAttr(c.rec.unlockRequested ? ('🔔 பள்ளி Unlock கோரிக்கை: ' + (c.rec.unlockRequestReason || 'திருத்தம் செய்ய அனுமதி')) : 'Final Submit திறந்து (Unlock) பள்ளி திருத்தம் செய்ய அனுமதிக்க')}">${c.rec.unlockRequested ? '🔔 Unlock ✓' : '🔓 Unlock'}</button>` : ""}
             </div>
           </td>
         </tr>
@@ -9653,10 +9637,10 @@ function renderAdminMidTermDashboard() {
               ${_v90Th("uno", "U.No", "width:64px; text-align:center;")}
               ${_v90Th("name", "பள்ளியின் பெயர், ஒன்றியம் &amp; கைபேசி", "width:230px; max-width:245px;")}
               ${_v90Th("emis", "EMIS<br>Stu", "min-width:78px; text-align:center;")}
-              ${_v90Th("appeared", "Appeared", "min-width:76px; text-align:center; background:#1e3a8a;")}
-              ${_v90Th("passed", "Passed", "min-width:72px; text-align:center; background:#166534;")}
-              ${_v90Th("failed", "Failed", "min-width:68px; text-align:center; background:#991b1b;")}
-              ${_v90Th("passPct", "Pass %", "min-width:86px; text-align:center; background:#b45309;")}
+              ${_v90Th("appeared", "🔵 Appeared", "min-width:80px; text-align:center; border-bottom:3px solid #3b82f6 !important;")}
+              ${_v90Th("passed", "🟢 Passed", "min-width:76px; text-align:center; border-bottom:3px solid #22c55e !important;")}
+              ${_v90Th("failed", "🔴 Failed", "min-width:70px; text-align:center; border-bottom:3px solid #ef4444 !important;")}
+              ${_v90Th("passPct", "🟠 Pass %", "min-width:86px; text-align:center; border-bottom:3px solid #f59e0b !important;")}
               ${_v90Th("fail1s", "தேர்ச்சி பெறாத பாடம்<br>(1S / 2S / 3S+)", "min-width:118px; text-align:center;")}
               ${_v90Th("avgMark", "First Mark<br>&amp; Avg", "min-width:104px; text-align:center;")}
               <th style="min-width:185px; text-align:center;">பாடவாரியான தேர்ச்சி பெறாதோர்<br>(T | E | M | S | SS)</th>
