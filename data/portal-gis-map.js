@@ -1,5 +1,5 @@
 // ============================================================================
-// CEOSVG v1.01: SIVAGANGAI DISTRICT EDUCATIONAL ADMINISTRATIVE GIS MAP
+// CEOSVG v1.02: SIVAGANGAI DISTRICT EDUCATIONAL ADMINISTRATIVE GIS MAP
 // Zero-API-Key Leaflet.js + OpenStreetMap / Esri Satellite / CartoDB Voyager
 // Features: 309 Schools, 12 Blocks, 10th/12th Pass % Heatmap, Exam Centres,
 //           5/10/15 km Haversine Radius Tool, Multi-Stop Inspection Route, GPS Audit
@@ -8,7 +8,7 @@
   let _leafletPromise = null;
   let _map = null;
   let _tileLayers = null;
-  let _activeTileKey = "STREET";
+  let _activeTileKey = "OSM";
   let _markersLayer = null;
   let _radiusLayer = null;
   let _routeLayer = null;
@@ -46,19 +46,22 @@
         "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css",
         "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       ];
-      if (!document.getElementById("ceosvgLeafletCssV100")) {
+      const cssDone = new Promise(resCss => {
+        if (document.getElementById("ceosvgLeafletCssV100")) { resCss(); return; }
         let cssIdx = 0;
+        const timer = setTimeout(resCss, 2200);
         const loadCss = () => {
-          if (cssIdx >= cssUrls.length) return;
+          if (cssIdx >= cssUrls.length) { clearTimeout(timer); resCss(); return; }
           const link = document.createElement("link");
           link.id = "ceosvgLeafletCssV100";
           link.rel = "stylesheet";
           link.href = cssUrls[cssIdx++];
+          link.onload = () => { clearTimeout(timer); resCss(); };
           link.onerror = () => { link.remove(); loadCss(); };
           document.head.appendChild(link);
         };
         loadCss();
-      }
+      });
       const jsUrls = [
         "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js",
         "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js",
@@ -66,7 +69,7 @@
       ];
       let idx = 0;
       const tryNext = () => {
-        if (window.L && typeof window.L.map === "function") { resolve(window.L); return; }
+        if (window.L && typeof window.L.map === "function") { cssDone.then(() => resolve(window.L)); return; }
         if (idx >= jsUrls.length) {
           _leafletPromise = null;
           reject(new Error("இணைய இணைப்பு காரணமாக Leaflet வரைபடம் ஏற்ற முடியவில்லை."));
@@ -75,7 +78,7 @@
         const sc = document.createElement("script");
         sc.src = jsUrls[idx++];
         sc.async = true;
-        sc.onload = () => (window.L && typeof window.L.map === "function" ? resolve(window.L) : tryNext());
+        sc.onload = () => (window.L && typeof window.L.map === "function" ? cssDone.then(() => resolve(window.L)) : tryNext());
         sc.onerror = () => tryNext();
         document.head.appendChild(sc);
       };
@@ -394,9 +397,10 @@
         </div>
         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
           <select id="gisBasemapSelV100" onchange="window.setCeosvgGisBasemapV100(this.value)" style="padding:4px 8px;border-radius:7px;border:1px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.12);color:#fff;font-size:0.74rem;font-weight:800;cursor:pointer;">
-            <option value="STREET" style="color:#0f172a;">🗺️ Street (Clean)</option>
+            <option value="OSM" selected style="color:#0f172a;">🗺️ OpenStreetMap (தமிழ்)</option>
+            <option value="STREET" style="color:#0f172a;">🛣️ Esri Street Map</option>
             <option value="SAT" style="color:#0f172a;">🛰️ Satellite (Esri)</option>
-            <option value="OSM" style="color:#0f172a;">🧭 OpenStreetMap</option>
+            <option value="TOPO" style="color:#0f172a;">⛰️ Terrain / Topo</option>
           </select>
           <select id="gisRadiusSelV100" onchange="window.setCeosvgGisRadiusKmV100(this.value)" style="padding:4px 8px;border-radius:7px;border:1px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.12);color:#fff;font-size:0.74rem;font-weight:800;cursor:pointer;">
             <option value="5" style="color:#0f172a;">📏 வட்டம்: 5 km</option>
@@ -413,22 +417,22 @@
       <div style="flex:1; display:flex; min-height:0; background:#f8fafc;">
         <div style="width:310px; max-width:38vw; background:#f8fafc; border-right:1.5px solid #cbd5e1; display:flex; flex-direction:column; padding:10px; gap:8px; overflow:hidden;">
           <input type="text" id="gisSearchInpV100" oninput="window.refreshCeosvgGisMapV100()" placeholder="🔍 U.No / பள்ளி / UDISE / HM தேடு..." style="width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.78rem;font-weight:800;background:#fff;">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-            <select id="gisBlockSelV100" onchange="window.refreshCeosvgGisMapV100()" style="padding:5px 6px;border-radius:7px;border:1px solid #cbd5e1;font-size:0.73rem;font-weight:800;background:#fff;">
+          <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;">
+            <select id="gisBlockSelV100" onchange="window.refreshCeosvgGisMapV100()" style="width:100%;min-width:0;box-sizing:border-box;padding:5px 6px;border-radius:7px;border:1px solid #cbd5e1;font-size:0.72rem;font-weight:800;background:#fff;">
               <option value="">அனைத்து ஒன்றியம்</option>
             </select>
-            <select id="gisMgmtSelV100" onchange="window.refreshCeosvgGisMapV100()" style="padding:5px 6px;border-radius:7px;border:1px solid #cbd5e1;font-size:0.73rem;font-weight:800;background:#fff;">
+            <select id="gisMgmtSelV100" onchange="window.refreshCeosvgGisMapV100()" style="width:100%;min-width:0;box-sizing:border-box;padding:5px 6px;border-radius:7px;border:1px solid #cbd5e1;font-size:0.72rem;font-weight:800;background:#fff;">
               <option value="">அனைத்து நிர்வாகம்</option>
               <option value="1G">1G அரசு</option>
               <option value="2A">2A உதவிபெறும்</option>
               <option value="3P">3P தனியார்</option>
             </select>
-            <select id="gisLvlSelV100" onchange="window.refreshCeosvgGisMapV100()" style="padding:5px 6px;border-radius:7px;border:1px solid #cbd5e1;font-size:0.73rem;font-weight:800;background:#fff;">
+            <select id="gisLvlSelV100" onchange="window.refreshCeosvgGisMapV100()" style="width:100%;min-width:0;box-sizing:border-box;padding:5px 6px;border-radius:7px;border:1px solid #cbd5e1;font-size:0.72rem;font-weight:800;background:#fff;">
               <option value="">HS &amp; HSS</option>
               <option value="HS">HS மட்டும்</option>
               <option value="HSS">HSS மட்டும்</option>
             </select>
-            <select id="gisCentreSelV100" onchange="window.refreshCeosvgGisMapV100()" style="padding:5px 6px;border-radius:7px;border:1px solid #cbd5e1;font-size:0.73rem;font-weight:800;background:#fff;">
+            <select id="gisCentreSelV100" onchange="window.refreshCeosvgGisMapV100()" style="width:100%;min-width:0;box-sizing:border-box;padding:5px 6px;border-radius:7px;border:1px solid #cbd5e1;font-size:0.72rem;font-weight:800;background:#fff;">
               <option value="">அனைத்துப் பள்ளிகள்</option>
               <option value="C10">10th தேர்வு மையம்</option>
               <option value="C12">12th தேர்வு மையம்</option>
@@ -476,11 +480,12 @@
       const L = await _ensureLeafletLoaded();
       if (!_map) {
         if (canvasEl) canvasEl.innerHTML = "";
-        _map = L.map("ceosvgGisMapCanvasV100", { zoomControl: true }).setView(SVG_CENTER, 10);
+        _map = L.map("ceosvgGisMapCanvasV100", { zoomControl: true, preferCanvas: true }).setView(SVG_CENTER, 10);
         _tileLayers = {
-          STREET: L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", { attribution: "© OpenStreetMap © CARTO", maxZoom: 19 }),
+          OSM: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap contributors", maxZoom: 19 }),
+          STREET: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { attribution: "© Esri World Street Map", maxZoom: 19 }),
           SAT: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { attribution: "© Esri World Imagery", maxZoom: 19 }),
-          OSM: L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap", maxZoom: 19 })
+          TOPO: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", { attribution: "© Esri Topographic", maxZoom: 19 })
         };
         _tileLayers[_activeTileKey].addTo(_map);
         _markersLayer = L.layerGroup().addTo(_map);
