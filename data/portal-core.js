@@ -19535,21 +19535,23 @@ window.runMigrateD1CertsToR2V1213 = async function() {
   const _wBase = (typeof getWorkerBaseV85 === "function") ? getWorkerBaseV85() : "https://ceosvg-fb-cache.poovalingam1980.workers.dev";
   const _tok = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") ||
                (typeof localStorage !== "undefined" ? localStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") || "";
-  let totalMigrated = 0, totalSkipped = 0, totalFreedKb = 0, rounds = 0;
+  let totalMigrated = 0, totalSkipped = 0, totalFreedKb = 0, rounds = 0, afterKey = "";
   try {
-    while (rounds < 40) {
+    while (rounds < 60) {
       rounds++;
       if (body) body.innerHTML = `<div style="text-align:center; padding:26px; color:#1d4ed8; font-weight:900;">⏳ சுற்று ${rounds}: D1 சான்றிதழ்கள் Cloudflare R2-க்கு மாற்றப்படுகின்றன... (இதுவரை: ${totalMigrated} சான்றிதழ்கள் | விடுவிக்கப்பட்ட D1 இடம்: ${totalFreedKb.toFixed(1)} KB)</div>`;
       const resp = await fetch(`${_wBase}/__r2/migrate_d1_certs`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(_tok ? { "Authorization": "Bearer " + _tok } : {}) }
+        headers: { "Content-Type": "application/json", ...(_tok ? { "Authorization": "Bearer " + _tok } : {}) },
+        body: JSON.stringify({ afterKey })
       });
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok || !data.ok) throw new Error(data.error || ("HTTP " + resp.status));
       totalMigrated += Number(data.migratedCount || 0);
       totalSkipped += Number(data.skippedCount || 0);
       totalFreedKb += Number(data.freedKb || 0);
-      if (!data.remainingCount || (Number(data.migratedCount || 0) === 0 && Number(data.skippedCount || 0) === 0)) break;
+      if (data.lastKey) afterKey = String(data.lastKey);
+      if (!data.hasMore || Number(data.rowsScanned || 0) === 0) break;
     }
     if (body) {
       body.innerHTML = `<div style="background:#eff6ff; border:1.5px solid #2563eb; border-radius:10px; padding:16px; color:#0f294a;">
