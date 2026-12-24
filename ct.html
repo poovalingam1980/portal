@@ -551,53 +551,67 @@ async function downloadElementAsPdf(elId, filename, orientation = "portrait", bt
   }
   const origTxt = btnEl ? btnEl.textContent : "";
   if (btnEl) { btnEl.disabled = true; btnEl.textContent = "⏳ PDF உருவாகிறது..."; }
+  let tempWrap = null;
   try {
     const isLand = String(orientation || "portrait").toLowerCase() === "landscape";
-    const targetW = isLand ? 1040 : 740;
+    const targetW = isLand ? 1040 : 760;
+    const capId = "ctPdfCapIso_" + Date.now();
+    tempWrap = document.createElement("div");
+    tempWrap.id = capId;
+    tempWrap.style.cssText = `position:fixed; left:0; top:0; width:${targetW}px; min-width:${targetW}px; max-width:${targetW}px; margin:0; padding:6px 8px; background:#ffffff; z-index:-9999; opacity:0.01; pointer-events:none; box-sizing:border-box; overflow:visible;`;
+    const cloneEl = el.cloneNode(true);
+    cloneEl.removeAttribute("id");
+    cloneEl.style.cssText = `width:100%; min-width:100%; max-width:100%; margin:0; padding:0; border:none; border-radius:0; box-shadow:none; overflow:visible; background:#ffffff; box-sizing:border-box;`;
+    cloneEl.querySelectorAll(".no-print").forEach(n => n.remove());
+    cloneEl.querySelectorAll("td, th, div, span, strong, b").forEach(node => {
+      node.style.letterSpacing = "normal";
+      node.style.wordSpacing = "normal";
+      node.style.fontVariantLigatures = "normal";
+      if (/[\u0B80-\u0BFF]/.test(node.textContent || "")) {
+        node.style.fontFamily = "'Noto Sans Tamil', 'Nirmala UI', 'Latha', 'Segoe UI', Arial, sans-serif";
+      }
+    });
+    tempWrap.appendChild(cloneEl);
+    document.body.appendChild(tempWrap);
+    await new Promise(r => setTimeout(r, 40));
+
     const worker = html2pdf().set({
-      margin: [6, 6, 8, 6],
+      margin: [5, 5, 6, 5],
       filename: filename,
-      image: { type: "jpeg", quality: 0.96 },
+      image: { type: "jpeg", quality: 0.95 },
       html2canvas: {
         scale: 2,
         useCORS: true,
         backgroundColor: "#ffffff",
+        x: 0,
+        y: 0,
         width: targetW,
-        windowWidth: targetW + 24,
+        windowWidth: targetW,
         scrollX: 0,
         scrollY: 0,
         onclone: function(clonedDoc) {
           try {
             clonedDoc.documentElement.style.cssText = "margin:0 !important;padding:0 !important;overflow:visible !important;background:#ffffff !important;";
             clonedDoc.body.style.cssText = `margin:0 !important;padding:0 !important;overflow:visible !important;background:#ffffff !important;width:${targetW}px !important;`;
-            const cEl = clonedDoc.getElementById(elId);
-            if (cEl) {
-              cEl.style.width = targetW + "px";
-              cEl.style.minWidth = targetW + "px";
-              cEl.style.maxWidth = targetW + "px";
-              cEl.style.overflow = "visible";
-              cEl.style.boxSizing = "border-box";
-              cEl.style.borderRadius = "0";
-              cEl.style.border = "none";
-              cEl.style.padding = "4px 6px";
+            const cWrap = clonedDoc.getElementById(capId);
+            if (cWrap) {
+              cWrap.style.cssText = `position:static !important;left:0 !important;top:0 !important;margin:0 !important;padding:6px 8px !important;width:${targetW}px !important;min-width:${targetW}px !important;max-width:${targetW}px !important;opacity:1 !important;background:#ffffff !important;box-sizing:border-box !important;overflow:visible !important;`;
+              clonedDoc.body.innerHTML = "";
+              clonedDoc.body.appendChild(cWrap);
             }
-            clonedDoc.querySelectorAll("td, th, div, span, strong, b").forEach(node => {
-              node.style.letterSpacing = "normal";
-              node.style.wordSpacing = "normal";
-              node.style.fontVariantLigatures = "normal";
-            });
           } catch (_e) {}
         }
       },
       jsPDF: { unit: "mm", format: "a4", orientation: orientation || "portrait", compress: true },
       pagebreak: { mode: ["avoid-all", "css", "legacy"] }
-    }).from(el);
+    }).from(tempWrap);
     const pdfBlob = await worker.outputPdf("blob");
     await deliverFileSmartV210(pdfBlob, filename, "application/pdf");
   } catch (e) {
     showToast("⚠️ PDF உருவாக்கத்தில் பிழை — Print திறக்கிறது.", "#d97706");
     window.print();
   } finally {
+    if (tempWrap && tempWrap.parentNode) tempWrap.parentNode.removeChild(tempWrap);
     if (btnEl) { btnEl.disabled = false; btnEl.textContent = origTxt; }
   }
 }
@@ -1418,109 +1432,414 @@ function exportRegisterCsv() {
   deliverFileSmartV210(blob, fname, "text/csv");
 }
 
-function renderRegisterTab() {
-  const host = document.getElementById("paneRegister");
+function buildCtMarkRegisterModelV215() {
   const asg = getCurrentAssign();
   const rec = getActiveTermRecord();
   const subs = getActiveSubjects(rec, asg);
   const isSplit = isSplitExam(state.termKey);
   const list = getSectionStudents();
   const getRank = computeRanks(list, subs, asg.std, isSplit);
+  const is12 = String(asg.std) === "12";
+  const maxTotal = is12 ? 600 : 500;
+  const secObj = (rec && Array.isArray(rec.sections))
+    ? (rec.sections.find(s => String(s.secId || "").trim() === String(asg.secId || "").trim()) || {})
+    : {};
+  const medium = String(secObj.medium || "TM").toUpperCase();
+  const isEm = medium === "EM";
   const termName = document.getElementById("selExam")?.selectedOptions[0]?.textContent || state.termKey;
-  const nowStr = new Date().toLocaleString("en-IN", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
 
-  let app = 0, pass = 0;
+  const initStat = () => ({
+    appeared: 0, passed: 0, failed: 0, ab: 0, la: 0, allAb: 0, hb: 0,
+    sum: 0, max: -1, min: 99999,
+    r35_45: 0, r46_60: 0, r35_60: 0, r61_80: 0, r81_99: 0, centum: 0,
+    avg: "-", passPct: "0.0%"
+  });
   const subStats = {};
-  subs.forEach(s => { subStats[s.key] = { app: 0, pass: 0, centum: 0 }; });
-  list.forEach(({ stu }) => {
+  subs.forEach(s => { subStats[s.key] = initStat(); });
+  const totalStats = initStat();
+
+  let totApp = 0, totPass = 0, totFail = 0, totAbsLa = 0;
+
+  const rows = list.map(({ stu }, i) => {
     const ev = evalStudent(stu, subs, asg.std, isSplit);
-    if (ev.appeared) { app++; if (ev.passed) pass++; }
-    subs.forEach(s => {
-      const sr = ev.subRes[s.key];
-      if (ev.status === "PRESENT" && sr && sr.totalStr !== "" && sr.totalStr !== "EX") {
-        subStats[s.key].app++;
-        if (!sr.isFail) subStats[s.key].pass++;
-        if (sr.totalStr === "100") subStats[s.key].centum++;
+    const statusUp = String(ev.status || "PRESENT").toUpperCase();
+    const gRaw = String(stu.gender || "").trim().toUpperCase();
+    const gDisp = (gRaw.startsWith("F") || gRaw === "GIRL" || gRaw === "பெண்") ? "F" : ((gRaw.startsWith("M") || gRaw === "BOY" || gRaw === "ஆண்") ? "M" : "-");
+
+    if (statusUp === "LA") { totalStats.la++; totAbsLa++; }
+    else if (statusUp === "AB") { totalStats.allAb++; totalStats.ab++; totAbsLa++; }
+    else if (statusUp === "HB") { totalStats.hb++; totAbsLa++; }
+    else if (ev.appeared) {
+      totApp++;
+      totalStats.appeared++;
+      totalStats.sum += ev.total;
+      if (ev.total > totalStats.max) totalStats.max = ev.total;
+      if (ev.total < totalStats.min) totalStats.min = ev.total;
+      if (ev.passed) {
+        totPass++;
+        totalStats.passed++;
+        const pctAvg = ev.total / Math.max(1, subs.length);
+        if (ev.total === maxTotal) totalStats.centum++;
+        else if (pctAvg >= 81) totalStats.r81_99++;
+        else if (pctAvg >= 61) totalStats.r61_80++;
+        else if (is12) { if (pctAvg >= 35) totalStats.r35_60++; }
+        else { if (pctAvg >= 46) totalStats.r46_60++; else if (pctAvg >= 35) totalStats.r35_45++; }
+      } else {
+        totFail++;
+        totalStats.failed++;
+      }
+    } else {
+      totAbsLa++;
+    }
+
+    const subVals = subs.map(s => {
+      const st = subStats[s.key];
+      if (statusUp === "LA") { st.la++; return "LA"; }
+      if (statusUp === "AB") { st.allAb++; st.ab++; return "AB"; }
+      if (statusUp === "HB") { st.hb++; return "HB"; }
+      const sr = ev.subRes[s.key] || { totalStr: "", isFail: false };
+      const vStr = String(sr.totalStr || "").trim();
+      if (vStr === "AB") { st.ab++; return "AB"; }
+      if (vStr === "EX") return "EX";
+      if (vStr === "") return "-";
+      const num = Number(vStr);
+      if (!isNaN(num)) {
+        st.appeared++;
+        st.sum += num;
+        if (num > st.max) st.max = num;
+        if (num < st.min) st.min = num;
+        if (sr.isFail) {
+          st.failed++;
+        } else {
+          st.passed++;
+          if (num === 100) st.centum++;
+          else if (num >= 81) st.r81_99++;
+          else if (num >= 61) st.r61_80++;
+          else if (is12) { if (num >= 35) st.r35_60++; }
+          else { if (num >= 46) st.r46_60++; else if (num >= 35) st.r35_45++; }
+        }
+      }
+      return vStr;
+    });
+
+    const resultLbl = statusUp !== "PRESENT"
+      ? statusUp
+      : (ev.appeared ? (ev.passed ? "PASS" : "FAIL") : "-");
+
+    return {
+      sno: i + 1,
+      rollNo: String(stu.rollNo || "-"),
+      nameDisp: String(stu.nameTa || stu.nameEn || "-"),
+      nameEn: String(stu.nameEn || stu.nameTa || "-"),
+      gender: gDisp,
+      subVals,
+      total: (statusUp === "PRESENT" && ev.appeared) ? String(ev.total) : "-",
+      result: resultLbl,
+      rank: getRank(ev)
+    };
+  });
+
+  const finalizeStat = (st) => {
+    st.avg = st.appeared > 0 ? (st.sum / st.appeared).toFixed(1) : "-";
+    st.max = st.max >= 0 ? String(st.max) : "-";
+    st.min = st.min < 99999 ? String(st.min) : "-";
+    st.passPct = st.appeared > 0 ? ((st.passed / st.appeared) * 100).toFixed(1) + "%" : "0.0%";
+  };
+  subs.forEach(s => finalizeStat(subStats[s.key]));
+  finalizeStat(totalStats);
+
+  return {
+    asg, is12, maxTotal, medium, isEm, termName, subs, rows, subStats, totalStats,
+    summary: {
+      total: list.length,
+      appeared: totApp,
+      passed: totPass,
+      failed: totFail,
+      absent: totAbsLa,
+      passPct: totApp > 0 ? ((totPass / totApp) * 100).toFixed(1) + "%" : "0.0%"
+    }
+  };
+}
+
+function buildCtMarkRegisterPageHtmlV215(m, pageRows, isLastPage) {
+  const isEm = m.isEm;
+  const schoolTitleDisp = isEm
+    ? String(m.asg.schoolNameEn || m.asg.schoolNameTa || ("School " + m.asg.uNo)).trim()
+    : String(m.asg.schoolNameTa || m.asg.schoolNameEn || ("பள்ளி " + m.asg.uNo)).trim();
+  const stdNumLbl = m.is12 ? "12" : "10";
+  const medLbl = isEm ? "English Medium" : "தமிழ் வழி (TM)";
+  const bdr = "border:0.6px solid #94a3b8; padding:2.5px 3.5px; vertical-align:middle;";
+  const hdrBdr = "border:0.6px solid #64748b; padding:5px 2px; vertical-align:middle; text-align:center; line-height:1.2; word-break:keep-all;";
+  const subColW = m.is12 ? "6.6%" : "8.0%";
+
+  const rowsHtml = pageRows.map(r => {
+    const resColor = r.result === "PASS" ? "#15803d" : (r.result === "FAIL" ? "#dc2626" : "#b45309");
+    const resBg = r.result === "PASS" ? "#f0fdf4" : (r.result === "FAIL" ? "#fef2f2" : "#fffbeb");
+    const subCells = r.subVals.map(v => {
+      const num = Number(v);
+      const isFailMark = (v !== "-" && v !== "EX" && (v === "AB" || (!isNaN(num) && num < 35)));
+      const isCentum = (v !== "-" && !isNaN(num) && num === 100);
+      const bg = isFailMark ? "#fee2e2" : (isCentum ? "#dcfce7" : "#ffffff");
+      const clr = isFailMark ? "#b91c1c" : (isCentum ? "#166534" : "#0f172a");
+      return `<td style="${bdr} text-align:center; font-family:'Segoe UI',Arial,sans-serif; font-weight:${isFailMark || isCentum ? '900' : '800'}; font-size:12.5px; background:${bg}; color:${clr};">${esc(v)}</td>`;
+    }).join("");
+    return `
+      <tr style="height:23px;">
+        <td style="${bdr} text-align:center; font-family:'Segoe UI',Arial,sans-serif; font-weight:800; font-size:11px;">${r.sno}</td>
+        <td style="${bdr} text-align:center; font-family:'Segoe UI',Arial,sans-serif; font-weight:800; font-size:10.5px; color:#1e3a8a;">${esc(r.rollNo)}</td>
+        <td style="${bdr} text-align:left; font-family:${isEm ? "'Segoe UI',Arial,sans-serif" : "'Noto Sans Tamil','Segoe UI',Arial,sans-serif"}; font-weight:700; font-size:10.8px; color:#0f294a; line-height:1.25; padding-left:5px;">${esc(isEm ? (r.nameEn || r.nameDisp) : r.nameDisp)}</td>
+        <td style="${bdr} text-align:center; font-family:'Segoe UI',Arial,sans-serif; font-weight:700; font-size:10px; color:#475569;">${esc(r.gender)}</td>
+        ${subCells}
+        <td style="${bdr} text-align:center; font-family:'Segoe UI',Arial,sans-serif; font-weight:900; font-size:12.5px; color:#0f294a; background:#f8fafc;">${esc(r.total)}</td>
+        <td style="${bdr} text-align:center; font-family:'Segoe UI',Arial,sans-serif; font-weight:900; font-size:10.5px; color:${resColor}; background:${resBg};">${esc(r.result)}</td>
+        <td style="${bdr} text-align:center; font-family:'Segoe UI',Arial,sans-serif; font-weight:900; font-size:11.5px; color:#1e3a8a;">${esc(r.rank)}</td>
+      </tr>`;
+  }).join("");
+
+  let abstractSectionHtml = "";
+  if (isLastPage) {
+    const topExamRows = [
+      { label: isEm ? "No. of Students Appeared" : "தேர்வு எழுதியவர்கள் (Appeared)", prop: "appeared", bg: "#f8fafc", clr: "#0f294a" },
+      { label: isEm ? "No. of Students Passed" : "தேர்ச்சி பெற்றவர்கள் (Passed)", prop: "passed", bg: "#f0fdf4", clr: "#15803d" },
+      { label: isEm ? "Pass Percentage (%)" : "தேர்ச்சி சதவீதம் (Pass %)", prop: "passPct", bg: "#fefce8", clr: "#92400e" }
+    ];
+    const statDefs = m.is12
+      ? [
+          ...topExamRows,
+          { label: isEm ? "Average Mark" : "சராசரி மதிப்பெண் (Average Mark)", prop: "avg", bg: "#eff6ff", clr: "#1e3a8a" },
+          { label: isEm ? "Highest Mark" : "உயர்ந்த மதிப்பெண் (Highest Mark)", prop: "max", bg: "#f0fdf4", clr: "#15803d" },
+          { label: isEm ? "Lowest Mark" : "குறைந்த மதிப்பெண் (Lowest Mark)", prop: "min", bg: "#fffbeb", clr: "#b45309" },
+          { label: "Long Absent", prop: "la", bg: "#f8fafc", clr: "#475569" },
+          { label: isEm ? "Absent for All Subjects" : "அனைத்துத் தேர்வுகளுக்கும் வருகைதராதோர்", prop: "allAb", bg: "#fff1f2", clr: "#9f1239" },
+          { label: isEm ? "No. of Students Absent" : "தேர்விற்கு வருகைதராதோர் (Absent)", prop: "ab", bg: "#fff1f2", clr: "#be123c" },
+          { label: isEm ? "No. of Students Failed" : "தேர்ச்சி பெறாதவர்கள் (Failed)", prop: "failed", bg: "#fef2f2", clr: "#dc2626" },
+          { label: "Mark Range : 35 - 60", prop: "r35_60", bg: "#ffffff", clr: "#0f172a" },
+          { label: "Mark Range : 61 - 80", prop: "r61_80", bg: "#ffffff", clr: "#0f172a" },
+          { label: "Mark Range : 81 - 99", prop: "r81_99", bg: "#ffffff", clr: "#0f172a" },
+          { label: "No.of Centum (100)", prop: "centum", bg: "#dcfce7", clr: "#166534" }
+        ]
+      : [
+          ...topExamRows,
+          { label: isEm ? "Average Mark" : "சராசரி மதிப்பெண் (Average Mark)", prop: "avg", bg: "#eff6ff", clr: "#1e3a8a" },
+          { label: isEm ? "Highest Mark" : "உயர்ந்த மதிப்பெண் (Highest Mark)", prop: "max", bg: "#f0fdf4", clr: "#15803d" },
+          { label: isEm ? "Lowest Mark" : "குறைந்த மதிப்பெண் (Lowest Mark)", prop: "min", bg: "#fffbeb", clr: "#b45309" },
+          { label: "Long Absent", prop: "la", bg: "#f8fafc", clr: "#475569" },
+          { label: isEm ? "Absent for All Subjects" : "அனைத்துத் தேர்வுகளுக்கும் வருகைதராதோர்", prop: "allAb", bg: "#fff1f2", clr: "#9f1239" },
+          { label: "Home Based Students", prop: "hb", bg: "#f8fafc", clr: "#475569" },
+          { label: isEm ? "No. of Students Absent" : "தேர்விற்கு வருகைதராதோர் (Absent)", prop: "ab", bg: "#fff1f2", clr: "#be123c" },
+          { label: isEm ? "No. of Students Failed" : "தேர்ச்சி பெறாதவர்கள் (Failed)", prop: "failed", bg: "#fef2f2", clr: "#dc2626" },
+          { label: "Mark Range : 35 - 45", prop: "r35_45", bg: "#ffffff", clr: "#0f172a" },
+          { label: "Mark Range : 46 - 60", prop: "r46_60", bg: "#ffffff", clr: "#0f172a" },
+          { label: "Mark Range : 61 - 80", prop: "r61_80", bg: "#ffffff", clr: "#0f172a" },
+          { label: "Mark Range : 81 - 99", prop: "r81_99", bg: "#ffffff", clr: "#0f172a" },
+          { label: "No.of Centum (100)", prop: "centum", bg: "#dcfce7", clr: "#166534" }
+        ];
+    const zeroDashProps = ["la", "allAb", "hb", "ab", "failed", "r35_45", "r46_60", "r35_60", "r61_80", "r81_99", "centum"];
+    const builtStatRows = statDefs.map(sd => {
+      const subStatCells = m.subs.map(sb => {
+        const val = (m.subStats && m.subStats[sb.key]) ? m.subStats[sb.key][sd.prop] : "-";
+        const disp = (val === 0 && zeroDashProps.includes(sd.prop)) ? "-" : val;
+        const cellFont = sd.prop === "passPct" ? "10.5px" : "12px";
+        return `<td style="${bdr} text-align:center; font-family:'Segoe UI',Arial,sans-serif; font-weight:900; font-size:${cellFont}; background:${sd.bg}; color:${sd.clr};">${esc(disp)}</td>`;
+      }).join("");
+      const totRaw = (m.totalStats && m.totalStats[sd.prop] !== undefined) ? m.totalStats[sd.prop] : "-";
+      const totDisp = (totRaw === 0 && zeroDashProps.includes(sd.prop)) ? "-" : totRaw;
+      const totFont = sd.prop === "passPct" ? "10.5px" : "12px";
+      return `
+        <tr style="height:22px;">
+          <td style="${bdr} text-align:left; font-family:'Noto Sans Tamil','Segoe UI',Arial,sans-serif; font-weight:800; font-size:10.5px; background:${sd.bg}; color:${sd.clr}; padding-left:7px;">${esc(sd.label)}</td>
+          ${subStatCells}
+          <td style="${bdr} text-align:center; font-family:'Segoe UI',Arial,sans-serif; font-weight:900; font-size:${totFont}; background:${sd.bg}; color:${sd.clr};">${esc(totDisp)}</td>
+        </tr>`;
+    }).join("");
+
+    const absLabelW = m.is12 ? "35%" : "38%";
+    const absTotW = "12%";
+    const absSubW = m.is12 ? "8.8%" : "10%";
+    abstractSectionHtml = `
+      <div style="margin-top:${pageRows.length > 0 ? '10px' : '4px'};">
+        <div style="text-align:center; font-family:'Noto Sans Tamil','Segoe UI',Arial,sans-serif; font-weight:900; font-size:12px; color:#0f294a; background:#e2e8f0; border:1px solid #334155; border-bottom:none; padding:4px 8px;">
+          ${isEm ? "ABSTRACT" : "சுருக்கம்"}
+        </div>
+        <table style="width:100%; border-collapse:collapse; table-layout:fixed;">
+          <thead>
+            <tr style="background:#f1f5f9; color:#0f294a; font-weight:900; font-size:10.5px;">
+              <th style="${hdrBdr} width:${absLabelW}; text-align:left; padding-left:7px;">${isEm ? "Abstract Details" : "சுருக்க விவரம்"}</th>
+              ${m.subs.map(sb => `<th style="${hdrBdr} width:${absSubW};">${esc(sb.shortEn || sb.label)}</th>`).join("")}
+              <th style="${hdrBdr} width:${absTotW};">${isEm ? "Class Total" : "வகுப்பு / மொத்தம்"}</th>
+            </tr>
+          </thead>
+          <tbody>${builtStatRows}</tbody>
+        </table>
+      </div>`;
+  }
+
+  const summaryBar = isLastPage ? `
+    <div style="margin-top:8px; display:flex; justify-content:space-between; align-items:center; background:#f1f5f9; border:1px solid #94a3b8; border-radius:4px; padding:5px 10px; font-family:'Segoe UI',Arial,sans-serif; font-size:10.5px; font-weight:800; color:#0f294a;">
+      <span>Total: ${m.summary.total}</span>
+      <span>Appeared: ${m.summary.appeared}</span>
+      <span style="color:#15803d;">Passed: ${m.summary.passed}</span>
+      <span style="color:#dc2626;">Failed: ${m.summary.failed}</span>
+      <span style="color:#b45309;">Absent/LA: ${m.summary.absent}</span>
+      <span style="color:#1d4ed8;">Pass %: ${m.summary.passPct}</span>
+    </div>
+    <div style="margin-top:46px; display:flex; justify-content:space-between; align-items:flex-end; font-family:'Noto Sans Tamil','Segoe UI',Arial,sans-serif; font-size:10.5px; font-weight:800; color:#0f172a; padding:0 12px;">
+      <span style="border-top:1px dashed #64748b; padding-top:4px; min-width:190px; text-align:center;">${isEm ? "Class Teacher's Signature" : "வகுப்பு ஆசிரியர் கையொப்பம் (Class Teacher)"}</span>
+      <span style="border-top:1px dashed #64748b; padding-top:4px; min-width:190px; text-align:center;">${isEm ? "Headmaster's Signature" : "தலைமையாசிரியர் கையொப்பம் (Headmaster)"}</span>
+    </div>
+    <div style="margin-top:14px; padding-top:5px; border-top:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; font-family:'Segoe UI',Arial,sans-serif; font-size:9.5px; font-weight:700; color:#475569;">
+      <span style="font-weight:800; color:#0f294a;">portal.ceosvg.in</span>
+      <span>Report Generated on: ${new Date().toLocaleString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true })}</span>
+    </div>` : "";
+
+  return `
+    <div style="width:760px; background:#ffffff; color:#000000; padding:10px 12px; font-family:'Noto Sans Tamil','Segoe UI',Arial,sans-serif; box-sizing:border-box;">
+      <div style="margin-bottom:8px;">
+        <div style="text-align:center; font-family:'Noto Serif Tamil','Noto Sans Tamil',serif; font-weight:800; font-size:16.5px; color:#0f294a; line-height:1.35; margin-bottom:5px;">
+          ${esc(schoolTitleDisp)}
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px;">
+          <span style="font-family:'Noto Sans Tamil',sans-serif; font-weight:800; font-size:12px; color:#1e3a8a;">${isEm ? "CLASS MARK REGISTER" : "வகுப்பு மதிப்பெண் பதிவேடு"}</span>
+          <span style="font-family:'Noto Sans Tamil',sans-serif; font-weight:800; font-size:12px; color:#0f294a;">${esc(m.termName)}</span>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr auto 1fr; align-items:center; font-family:'Noto Sans Tamil','Segoe UI',sans-serif; font-weight:800; font-size:11px; color:#0f294a;">
+          <span style="text-align:left;">${isEm ? `Class: ${esc(stdNumLbl)} &nbsp;&nbsp; Section: ${esc(m.asg.secId)}` : `வகுப்பு: ${esc(stdNumLbl)} &nbsp;&nbsp; பிரிவு: ${esc(m.asg.secId)}`}</span>
+          <span style="text-align:center; color:#0f766e;">${esc(medLbl)}</span>
+          <span style="text-align:right;">2026-2027</span>
+        </div>
+      </div>
+      ${pageRows.length > 0 ? `
+      <table style="width:100%; border-collapse:collapse; table-layout:fixed;">
+        <thead>
+          <tr style="background:#e2e8f0; color:#0f294a; font-weight:900; font-size:10.5px;">
+            <th style="${hdrBdr} width:4.5%;">S.No</th>
+            <th style="${hdrBdr} width:9.2%;">Roll /<br>Reg.No</th>
+            <th style="${hdrBdr} width:${m.is12 ? '20.5%' : '25.5%'}; text-align:left; padding-left:6px;">Name of the Student</th>
+            <th style="${hdrBdr} width:3.8%;">G</th>
+            ${m.subs.map(sb => `<th style="${hdrBdr} width:${subColW};">${esc(sb.shortEn || sb.label)}</th>`).join("")}
+            <th style="${hdrBdr} width:7.4%;">Total<br>(${m.maxTotal})</th>
+            <th style="${hdrBdr} width:7.6%;">Result</th>
+            <th style="${hdrBdr} width:5.5%;">Rank</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>` : ""}
+      ${abstractSectionHtml}
+      ${summaryBar}
+    </div>`;
+}
+
+function paginateCtMrRowsV215(allRows) {
+  const FULL_PAGE_ROWS = 35;
+  const LAST_PAGE_MAX_ROWS_WITH_STATS = 20;
+  const chunks = [];
+  let idx = 0;
+  while (idx < allRows.length) {
+    const rem = allRows.length - idx;
+    if (rem <= LAST_PAGE_MAX_ROWS_WITH_STATS) {
+      chunks.push({ rows: allRows.slice(idx), isLast: true });
+      break;
+    }
+    if (rem <= FULL_PAGE_ROWS) {
+      chunks.push({ rows: allRows.slice(idx), isLast: false });
+      chunks.push({ rows: [], isLast: true });
+      break;
+    }
+    chunks.push({ rows: allRows.slice(idx, idx + FULL_PAGE_ROWS), isLast: false });
+    idx += FULL_PAGE_ROWS;
+  }
+  if (chunks.length === 0) chunks.push({ rows: [], isLast: true });
+  return chunks;
+}
+
+async function downloadCtMarkRegisterPdfV215(btnEl) {
+  const m = buildCtMarkRegisterModelV215();
+  if (!m || !m.rows) return;
+  const fname = `[${m.asg.uNo}]_${m.asg.std}th_Sec_${m.asg.secId}_${state.termKey}_MarkRegister_A4.pdf`;
+  if (typeof html2pdf === "undefined") {
+    showToast("ℹ️ PDF நூலகம் ஏற்றப்படுகிறது — Print வழியாக Save as PDF செய்யலாம்.", "#0284c7");
+    window.print();
+    return;
+  }
+  const origTxt = btnEl ? btnEl.textContent : "";
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = "⏳ A4 PDF உருவாகிறது..."; }
+  let hostWrap = null;
+  try {
+    const chunks = paginateCtMrRowsV215(m.rows);
+    const pagesHtml = chunks.map((ch, idx) =>
+      `<div style="${idx < chunks.length - 1 ? 'page-break-after:always; break-after:page;' : ''} width:760px; background:#ffffff;">${buildCtMarkRegisterPageHtmlV215(m, ch.rows, ch.isLast)}</div>`
+    ).join("");
+    const capId = "ctMrPdfIso_" + Date.now();
+    hostWrap = document.createElement("div");
+    hostWrap.id = capId;
+    hostWrap.style.cssText = "position:fixed; left:0; top:0; width:760px; min-width:760px; max-width:760px; margin:0; padding:0; background:#ffffff; z-index:-9999; opacity:0.01; pointer-events:none; overflow:visible;";
+    hostWrap.innerHTML = pagesHtml;
+    hostWrap.querySelectorAll("td, th, div, span, strong, b").forEach(node => {
+      node.style.letterSpacing = "normal";
+      node.style.wordSpacing = "normal";
+      node.style.fontVariantLigatures = "normal";
+      if (/[\u0B80-\u0BFF]/.test(node.textContent || "")) {
+        node.style.fontFamily = "'Noto Sans Tamil', 'Nirmala UI', 'Latha', 'Segoe UI', Arial, sans-serif";
       }
     });
-  });
+    document.body.appendChild(hostWrap);
+    await new Promise(r => setTimeout(r, 50));
+
+    const worker = html2pdf().set({
+      margin: [5, 5, 5, 5],
+      filename: fname,
+      image: { type: "jpeg", quality: 0.95 },
+      html2canvas: {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: "#ffffff",
+        x: 0,
+        y: 0,
+        width: 760,
+        windowWidth: 760,
+        scrollX: 0,
+        scrollY: 0,
+        onclone: function(clonedDoc) {
+          try {
+            clonedDoc.documentElement.style.cssText = "margin:0 !important;padding:0 !important;overflow:visible !important;background:#ffffff !important;";
+            clonedDoc.body.style.cssText = "margin:0 !important;padding:0 !important;overflow:visible !important;background:#ffffff !important;width:760px !important;";
+            const cWrap = clonedDoc.getElementById(capId);
+            if (cWrap) {
+              cWrap.style.cssText = "position:static !important;left:0 !important;top:0 !important;margin:0 !important;padding:0 !important;width:760px !important;opacity:1 !important;background:#ffffff !important;overflow:visible !important;";
+              clonedDoc.body.innerHTML = "";
+              clonedDoc.body.appendChild(cWrap);
+            }
+          } catch (_e) {}
+        }
+      },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait", compress: true },
+      pagebreak: { mode: ["css", "legacy"] }
+    }).from(hostWrap);
+    const pdfBlob = await worker.outputPdf("blob");
+    await deliverFileSmartV210(pdfBlob, fname, "application/pdf");
+  } catch (e) {
+    showToast("⚠️ PDF உருவாக்கத்தில் பிழை — Print திறக்கிறது.", "#d97706");
+    window.print();
+  } finally {
+    if (hostWrap && hostWrap.parentNode) hostWrap.parentNode.removeChild(hostWrap);
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = origTxt; }
+  }
+}
+
+function renderRegisterTab() {
+  const host = document.getElementById("paneRegister");
+  const m = buildCtMarkRegisterModelV215();
+  const fullHtml = buildCtMarkRegisterPageHtmlV215(m, m.rows, true);
 
   host.innerHTML = `
     <div class="no-print" style="display:flex; justify-content:flex-end; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
-      <button type="button" class="chip-btn" onclick="exportRegisterCsv()">📗 Excel (.csv)</button>
-      <button type="button" class="chip-btn" style="background:#6d28d9; color:#fff; border-color:#6d28d9;" onclick="downloadElementAsPdf('ctRegPrintBox', '[${esc(asg.uNo)}]_${esc(asg.std)}th_Sec_${esc(asg.secId)}_${esc(state.termKey)}_MarkRegister.pdf', 'portrait', this)">📥 PDF பதிவிறக்கு (Download PDF)</button>
+      <button type="button" class="chip-btn" style="background:#6d28d9; color:#fff; border-color:#5b21b6;" onclick="downloadCtMarkRegisterPdfV215(this)">📄 Mark Register PDF (A4)</button>
+      <button type="button" class="chip-btn" style="background:#ecfdf5; color:#047857; border-color:#34d399;" onclick="exportRegisterCsv()">📗 Excel (.csv)</button>
       <button type="button" class="chip-btn" onclick="window.print()">🖨️ அச்சிடு</button>
     </div>
-    <div id="ctRegPrintBox" style="overflow-x:auto; background:#fff; padding:12px; border-radius:10px; border:1px solid #cbd5e1;">
-      <div style="text-align:center; margin-bottom:10px; padding-bottom:8px; border-bottom:2px solid #0f294a;">
-        <div style="font-weight:900; font-size:0.84rem; color:#0f294a;">பள்ளிக்கல்வித்துறை, சிவகங்கை மாவட்டம் • School Education Department, Sivagangai</div>
-        <div style="font-weight:900; font-size:0.96rem; color:#1d4ed8; margin-top:3px;">${esc(asg.schoolNameTa || asg.schoolNameEn || ("U.No: " + asg.uNo))}</div>
-        <div style="font-weight:800; font-size:0.78rem; color:#334155; margin-top:2px;">${esc(asg.std)}-ஆம் வகுப்பு (பிரிவு ${esc(asg.secId)}) • ${esc(termName)} — வகுப்பு மதிப்பெண் பதிவேடு</div>
-      </div>
-      <table class="reg-table" style="width:100%; border-collapse:collapse; table-layout:fixed; font-size:0.72rem;">
-        <colgroup>
-          <col style="width:5%;">
-          <col style="width:8%;">
-          <col style="width:24%;">
-          ${subs.map(() => `<col style="width:${(42 / Math.max(1, subs.length)).toFixed(2)}%;">`).join("")}
-          <col style="width:7%;">
-          <col style="width:6%;">
-          <col style="width:8%;">
-        </colgroup>
-        <thead>
-          <tr>
-            <th style="padding:5px 2px;">வ.எண்</th>
-            <th style="padding:5px 2px;">Roll</th>
-            <th style="text-align:left; padding:5px 6px;">மாணவர் பெயர் / Name</th>
-            ${subs.map(s => `<th style="padding:5px 2px; line-height:1.2;">${esc(s.label)}<br><span style="font-size:0.60rem; opacity:0.9;">(${esc(s.shortEn)})</span></th>`).join("")}
-            <th style="padding:5px 2px;">மொத்தம்<br>Total</th>
-            <th style="padding:5px 2px;">தரம்<br>Rank</th>
-            <th style="padding:5px 2px;">முடிவு<br>Result</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${list.map(({ stu }, i) => {
-            const ev = evalStudent(stu, subs, asg.std, isSplit);
-            return `<tr>
-              <td style="padding:5px 2px;">${i + 1}</td>
-              <td style="padding:5px 2px;">${esc(stu.rollNo || "-")}</td>
-              <td style="text-align:left; font-weight:700; padding:5px 6px; word-break:break-word;">${esc(stu.nameTa || stu.nameEn || "-")}</td>
-              ${subs.map(s => {
-                const sr = ev.subRes[s.key] || { totalStr: "-", isFail: false };
-                return `<td style="padding:5px 2px; ${sr.isFail ? "background:#fee2e2;color:#991b1b;font-weight:900;" : (sr.totalStr === "100" ? "background:#dcfce7;color:#166534;font-weight:900;" : "")}">${esc(ev.status !== "PRESENT" ? ev.status : (sr.totalStr || "-"))}</td>`;
-              }).join("")}
-              <td style="padding:5px 2px; font-weight:900;">${ev.total}</td>
-              <td style="padding:5px 2px; font-weight:900; color:#1d4ed8;">${getRank(ev)}</td>
-              <td style="padding:5px 2px; font-weight:900; color:${ev.passed ? "#15803d" : "#dc2626"};">${ev.status !== "PRESENT" ? ev.status : (ev.appeared ? (ev.passed ? "PASS" : "FAIL") : "-")}</td>
-            </tr>`;
-          }).join("")}
-        </tbody>
-      </table>
-
-      <div style="margin-top:10px; border:1px solid #bfdbfe; background:#f8fafc; border-radius:6px; padding:8px 10px; font-size:0.73rem;">
-        <div style="display:grid; grid-template-columns:repeat(5,1fr); gap:6px; text-align:center; margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid #cbd5e1;">
-          <div><div style="font-size:0.65rem; color:#475569;">மொத்தம் (Total)</div><div style="font-weight:900; color:#0f294a; font-size:0.86rem;">${list.length}</div></div>
-          <div><div style="font-size:0.65rem; color:#475569;">எழுதியோர் (Appeared)</div><div style="font-weight:900; color:#0f294a; font-size:0.86rem;">${app}</div></div>
-          <div><div style="font-size:0.65rem; color:#475569;">தேர்ச்சி (Passed)</div><div style="font-weight:900; color:#15803d; font-size:0.86rem;">${pass}</div></div>
-          <div><div style="font-size:0.65rem; color:#475569;">தோல்வி (Failed)</div><div style="font-weight:900; color:#dc2626; font-size:0.86rem;">${Math.max(0, app - pass)}</div></div>
-          <div><div style="font-size:0.65rem; color:#475569;">தேர்ச்சி % (Pass %)</div><div style="font-weight:900; color:#1d4ed8; font-size:0.86rem;">${app > 0 ? Math.round((pass / app) * 100) : 0}%</div></div>
-        </div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center; color:#1e293b;">
-          ${subs.map(s => {
-            const st = subStats[s.key];
-            const pct = st.app > 0 ? Math.round((st.pass / st.app) * 100) : 0;
-            return `<span><strong>${esc(s.shortEn)}:</strong> ${pct}%${st.centum > 0 ? ` (100×${st.centum})` : ""}</span>`;
-          }).join(" &nbsp;|&nbsp; ")}
-        </div>
-      </div>
-
-      <div style="display:flex; justify-content:space-between; margin-top:44px; padding:0 18px; font-size:0.76rem; font-weight:900; color:#0f294a;">
-        <div style="text-align:center; min-width:170px; border-top:1px solid #64748b; padding-top:5px;">வகுப்பாசிரியர் கையொப்பம்<br><span style="font-weight:700; font-size:0.68rem; color:#475569;">Class Teacher Signature</span></div>
-        <div style="text-align:center; min-width:190px; border-top:1px solid #64748b; padding-top:5px;">தலைமையாசிரியர் கையொப்பம்<br><span style="font-weight:700; font-size:0.68rem; color:#475569;">Headmaster / Principal Signature</span></div>
-      </div>
-      <div style="display:flex; justify-content:space-between; margin-top:14px; padding-top:5px; border-top:1px solid #cbd5e1; font-size:0.67rem; font-weight:800; color:#475569;">
-        <span>portal.ceosvg.in</span>
-        <span>Report Generated on: ${esc(nowStr)}</span>
+    <div style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; padding:12px 8px; overflow-x:auto;">
+      <div id="ctRegPrintBox" style="width:760px; min-width:740px; max-width:100%; margin:0 auto; background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; box-shadow:0 3px 12px rgba(15,41,74,0.10); overflow:hidden;">
+        ${fullHtml}
       </div>
     </div>
   `;
