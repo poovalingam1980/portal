@@ -4287,8 +4287,46 @@ triggerUploadEbsExemptionCertificate = async function() {
   const effectiveMasterSheetId = (typeof masterSheetId === "string" && masterSheetId.trim()) ? masterSheetId.trim() : "1ZOJdxEqJbsxb5pRnkWOgczB0iWBLIo3ZYX0jXnnesmQ";
   const effectiveEbsSheetId = (typeof getDedicatedEbsSheetId === "function") ? getDedicatedEbsSheetId() : "1EPyFeEoJRHg_7OFN8k9nY6VJSngoT3HicF2zcu9-fRc";
 
-  // 1) Upload to Google Drive via Google Apps Script Web App
-  if (webAppUrl && webAppUrl.startsWith("http")) {
+  // 1) v12.11: Upload Exemption Certificate DIRECTLY to Cloudflare R2 Object Storage (Primary — instant, zero Drive delay & zero D1 bloat!)
+  const certKey = `${String(uNo).trim()}_${String(staffId).trim()}`;
+  const certVaultRecord = {
+    certKey: certKey,
+    uNo: String(uNo).trim(),
+    staffId: String(staffId).trim(),
+    staffName: staffName,
+    formType: formType,
+    exemptionGround: exGround,
+    exemptionOtherSpec: exSpec,
+    fileName: uploadedName,
+    origFileName: _pendingExemptionCertUpload.fileName,
+    mimeType: _pendingExemptionCertUpload.mimeType || "application/pdf",
+    base64Data: _pendingExemptionCertUpload.base64Data,
+    driveFileId: "",
+    driveFileUrl: "",
+    driveFolderId: EBS_EXEMPTION_DRIVE_FOLDER_ID,
+    uploadedAt: new Date().toISOString()
+  };
+
+  let d1CertViewUrl = "";
+  try {
+    const _wBase = (typeof getWorkerBaseV85 === "function") ? getWorkerBaseV85() : "https://ceosvg-fb-cache.poovalingam1980.workers.dev";
+    const _tok = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") ||
+                 (typeof localStorage !== "undefined" ? localStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") || "";
+    const d1Res = await fetch(`${_wBase}/__d1/exemption_cert/upload`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(_tok ? { "Authorization": "Bearer " + _tok } : {}) },
+      body: JSON.stringify(certVaultRecord)
+    });
+    if (d1Res && d1Res.ok) {
+      const d1Data = await d1Res.json();
+      if (d1Data && d1Data.ok && d1Data.viewUrl) d1CertViewUrl = String(d1Data.viewUrl).trim();
+    }
+  } catch (d1Err) {
+    console.warn("Cloudflare R2 certificate vault save error:", d1Err);
+  }
+
+  // 2) Fallback to Google Drive ONLY if Cloudflare R2 upload failed (never accept folder URL!)
+  if (!d1CertViewUrl && webAppUrl && webAppUrl.startsWith("http")) {
     try {
       const res = await fetch(webAppUrl, {
         method: "POST",
@@ -4317,59 +4355,16 @@ triggerUploadEbsExemptionCertificate = async function() {
         driveFileId = String(data.fileId || "").trim();
         uploadedName = String(data.fileName || uploadedName).trim();
       } else {
-        driveErrorMsg = (data && data.error) ? String(data.error) : "Apps Script New Deployment / DriveApp Permission தேவை";
+        driveErrorMsg = (data && data.error) ? String(data.error) : "Apps Script / Drive upload failed";
       }
     } catch (err) {
       driveErrorMsg = err && err.message ? err.message : "Network / CORS Error";
-      console.warn("Drive certificate upload error:", err);
+      console.warn("Drive certificate upload fallback error:", err);
     }
   }
 
-  // 2) Always save full certificate in Firebase Cloud Vault (`ceosvg_live/exemption_certificates/${uNo}_${staffId}`)
-  //    so the file is NEVER lost and can be viewed/downloaded or synced to Google Drive anytime!
-  const certKey = `${String(uNo).trim()}_${String(staffId).trim()}`;
-  const certVaultRecord = {
-    certKey: certKey,
-    uNo: String(uNo).trim(),
-    staffId: String(staffId).trim(),
-    staffName: staffName,
-    formType: formType,
-    exemptionGround: exGround,
-    exemptionOtherSpec: exSpec,
-    fileName: uploadedName,
-    origFileName: _pendingExemptionCertUpload.fileName,
-    mimeType: _pendingExemptionCertUpload.mimeType || "application/pdf",
-    base64Data: (driveFileUrl && String(driveFileUrl).indexOf("/file/d/") !== -1) ? null : _pendingExemptionCertUpload.base64Data,
-    driveFileId: driveFileId,
-    driveFileUrl: driveFileUrl,
-    driveFolderId: EBS_EXEMPTION_DRIVE_FOLDER_ID,
-    uploadedAt: new Date().toISOString()
-  };
-
-  // v12.10: Save Exemption Certificate into dedicated D1 Certificate Vault (NEVER bloat school_extra with multi-MB base64!)
-  let d1CertViewUrl = "";
-  try {
-    const _wBase = (typeof getWorkerBaseV85 === "function") ? getWorkerBaseV85() : "https://ceosvg-fb-cache.poovalingam1980.workers.dev";
-    const _tok = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") ||
-                 (typeof localStorage !== "undefined" ? localStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") || "";
-    const d1Res = await fetch(`${_wBase}/__d1/exemption_cert/upload`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...(_tok ? { "Authorization": "Bearer " + _tok } : {}) },
-      body: JSON.stringify(certVaultRecord)
-    });
-    if (d1Res && d1Res.ok) {
-      const d1Data = await d1Res.json();
-      if (d1Data && d1Data.ok && d1Data.viewUrl) d1CertViewUrl = String(d1Data.viewUrl).trim();
-    }
-  } catch (d1Err) {
-    console.warn("D1 certificate vault save error:", d1Err);
-  }
-
-  // Determine final effective URL stored on the staff profile (NEVER store >35KB raw base64 inside school_extra!)
-  const safeInlineFallback = (_pendingExemptionCertUpload.base64Data && _pendingExemptionCertUpload.base64Data.length <= 35000)
-    ? _pendingExemptionCertUpload.base64Data
-    : "";
-  const finalStoredUrl = driveFileUrl || d1CertViewUrl || safeInlineFallback;
+  // Primary URL is ALWAYS Cloudflare R2 viewUrl (zero inline base64 bloat, zero Drive folder fallback)
+  const finalStoredUrl = d1CertViewUrl || driveFileUrl;
   if (!finalStoredUrl) {
     if (btnEl) { btnEl.disabled = false; btnEl.textContent = "☁️ Upload"; }
     showToast("❌ சான்றிதழ் பதிவேற்றம் தோல்வியடைந்தது (4 MB-க்குள் சிறிய PDF/JPG ஆக மாற்றி மீண்டும் முயற்சிக்கவும்).", "#dc2626");

@@ -19411,6 +19411,7 @@ window.openAdminEbsSnapshotRestoreModalV1216 = function(defaultUNo) {
         <button type="button" class="btn btn-primary btn-sm" onclick="window.loadAdminEbsSnapshotsV1216()" style="font-weight:900; padding:7px 14px;">🔍 ஸ்னாப்ஷாட்களைப் பார்</button>
         <button type="button" class="btn btn-outline btn-sm" onclick="window.runDistrictExemptionBloatCleanupV1218()" style="background:#fff; color:#0f766e; border-color:#0d9488; font-weight:900; padding:7px 12px;" title="அனைத்துப் பள்ளிகளின் school_extra உள்ளே சிக்கியுள்ள பெரிய Exemption சான்றிதழ்களைத் தனி D1 Vault-க்கு மாற்றி சேமிப்புப் பிழையை நிரந்தரமாகச் சரிசெய்ய">🧹 அனைத்துப் பள்ளி Bloat சுத்தம்</button>
         <button type="button" class="btn btn-outline btn-sm" onclick="window.runMigrateD1CertsToR2V1213()" style="background:#eff6ff; color:#1d4ed8; border-color:#2563eb; font-weight:900; padding:7px 12px;" title="D1-இல் உள்ள பழைய Exemption சான்றிதழ்களை Cloudflare R2 Object Storage-க்கு மாற்றி D1 இடத்தைக் குறைக்க">📦 D1 → R2 சான்றிதழ் மாற்றம்</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="window.runMigrateDriveCertsToR2V1215()" style="background:#f0fdf4; color:#15803d; border-color:#16a34a; font-weight:900; padding:7px 12px;" title="Google Drive-இல் மட்டும் உள்ள Exemption சான்றிதழ்களைக் கண்டறிந்து Cloudflare R2-க்கு மாற்றவும், கோப்புறை இணைப்புப் பட்டியலைப் பெறவும்">☁️ Drive → R2 சான்றிதழ் மாற்றம்</button>
       </div>
       <div id="admEbsSnapBodyV1216" style="flex:1; min-height:200px; overflow:auto; padding:14px 16px; background:#f8fafc;">
         <div style="text-align:center; padding:34px; color:#64748b; font-weight:800;">பள்ளியைத் தேர்ந்தெடுத்து <strong>"🔍 ஸ்னாப்ஷாட்களைப் பார்"</strong> பொத்தானை அழுத்தவும்.</div>
@@ -19562,5 +19563,55 @@ window.runMigrateD1CertsToR2V1213 = async function() {
     if (typeof showToast === "function") showToast(`✅ ${totalMigrated} சான்றிதழ்கள் R2-க்கு மாற்றப்பட்டன (${(totalFreedKb / 1024).toFixed(2)} MB D1 இடம் மிச்சம்)!`, "#16a34a");
   } catch (err) {
     if (body) body.innerHTML = `<div style="padding:16px; background:#fef2f2; border:1px solid #fca5a5; border-radius:10px; color:#991b1b; font-weight:800;">❌ R2 மாற்றப் பிழை: ${escapeHtmlAttr(err.message || err)}</div>`;
+  }
+};
+
+// v12.15: Admin 1-Click Migration of Google Drive Exemption Certificates -> Cloudflare R2 Object Storage
+window.runMigrateDriveCertsToR2V1215 = async function() {
+  if (!confirm("அனைத்துப் பள்ளிகளிலும் Google Drive இணைப்பாக உள்ள விலக்கு சான்றிதழ்களைக் கண்டறிந்து Cloudflare R2-க்குப் பாதுகாப்பாக நகர்த்தவா? (தனிக் கோப்புறை URL மட்டும் உள்ளவர்களின் பட்டியலும் தனியாகக் காட்டப்படும்)")) return;
+  const body = document.getElementById("admEbsSnapBodyV1216");
+  const _wBase = (typeof getWorkerBaseV85 === "function") ? getWorkerBaseV85() : "https://ceosvg-fb-cache.poovalingam1980.workers.dev";
+  const _tok = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") ||
+               (typeof localStorage !== "undefined" ? localStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") || "";
+  let totalSchools = 0, totalMigrated = 0, totalKb = 0, rounds = 0, afterKey = "";
+  const allFolders = [], allFailed = [];
+  try {
+    while (rounds < 35) {
+      rounds++;
+      if (body) body.innerHTML = `<div style="text-align:center; padding:26px; color:#15803d; font-weight:900;">⏳ சுற்று ${rounds}: பள்ளிகள் ஆய்வு (${totalSchools}) — Google Drive சான்றிதழ்கள் R2-க்கு மாற்றப்படுகின்றன... (மாற்றப்பட்டவை: ${totalMigrated} | ${(totalKb/1024).toFixed(2)} MB)</div>`;
+      const resp = await fetch(`${_wBase}/__r2/migrate_drive_certs`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(_tok ? { "Authorization": "Bearer " + _tok } : {}) },
+        body: JSON.stringify({ afterKey })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || ("HTTP " + resp.status));
+      totalSchools += Number(data.schoolsScanned || 0);
+      totalMigrated += Number(data.migratedCount || 0);
+      totalKb += Number(data.migratedKb || 0);
+      if (Array.isArray(data.folderOnly)) allFolders.push(...data.folderOnly);
+      if (Array.isArray(data.failed)) allFailed.push(...data.failed);
+      if (data.lastKey) afterKey = String(data.lastKey);
+      if (!data.hasMore || Number(data.schoolsScanned || 0) === 0) break;
+    }
+    const buildTbl = (title, color, arr, isFail) => arr.length ? `
+      <div style="margin-top:12px;">
+        <div style="font-size:0.82rem; font-weight:900; color:${color}; margin-bottom:5px;">${title} (${arr.length})</div>
+        <table style="width:100%; border-collapse:collapse; font-size:0.75rem; background:#fff;">
+          <thead><tr style="background:#0f294a; color:#fff;"><th style="padding:5px; border:1px solid #cbd5e1;">U.NO</th><th style="padding:5px; border:1px solid #cbd5e1;">EMIS ID</th><th style="padding:5px; border:1px solid #cbd5e1;">பெயர்</th><th style="padding:5px; border:1px solid #cbd5e1;">${isFail ? "காரணம்" : "நிலை"}</th></tr></thead>
+          <tbody>${arr.map(x => `<tr><td style="padding:4px 6px; border:1px solid #cbd5e1; font-weight:900;">${escapeHtmlAttr(x.uNo)}</td><td style="padding:4px 6px; border:1px solid #cbd5e1; font-family:monospace;">${escapeHtmlAttr(x.staffId)}</td><td style="padding:4px 6px; border:1px solid #cbd5e1;">${escapeHtmlAttr(x.name || "-")}</td><td style="padding:4px 6px; border:1px solid #cbd5e1; color:${color};">${escapeHtmlAttr(isFail ? x.reason : "கோப்புறை இணைப்பு மட்டும் (மீண்டும் பதிவேற்றவும்)")}</td></tr>`).join("")}</tbody>
+        </table>
+      </div>` : "";
+    if (body) {
+      body.innerHTML = `<div style="background:#f0fdf4; border:1.5px solid #16a34a; border-radius:10px; padding:16px; color:#0f294a;">
+        <div style="font-size:0.94rem; font-weight:900; color:#15803d;">✅ Google Drive → Cloudflare R2 மாற்றம் முடிந்தது!</div>
+        <div style="margin-top:8px; font-size:0.84rem; font-weight:700;">🏫 ஆய்வு செய்த பள்ளிகள்: <strong>${totalSchools}</strong> &bull; ☁️ R2-க்கு மாற்றப்பட்ட Drive சான்றிதழ்கள்: <strong style="color:#15803d;">${totalMigrated}</strong> (${(totalKb/1024).toFixed(2)} MB) &bull; 📁 கோப்புறை URL மட்டும்: <strong>${allFolders.length}</strong> &bull; ⚠️ அணுக முடியாதவை: <strong>${allFailed.length}</strong></div>
+        ${buildTbl("📁 Drive கோப்புறை (Folder) இணைப்பு மட்டும் உள்ள ஆசிரியர்கள்", "#b45309", allFolders, false)}
+        ${buildTbl("⚠️ Google Drive-இலிருந்து பதிவிறக்க முடியாத கோப்புகள் (Private / Deleted)", "#dc2626", allFailed, true)}
+      </div>`;
+    }
+    if (typeof showToast === "function") showToast(`✅ ${totalMigrated} Google Drive சான்றிதழ்கள் R2-க்கு மாற்றப்பட்டன!`, "#16a34a");
+  } catch (err) {
+    if (body) body.innerHTML = `<div style="padding:16px; background:#fef2f2; border:1px solid #fca5a5; border-radius:10px; color:#991b1b; font-weight:800;">❌ Drive → R2 பிழை: ${escapeHtmlAttr(err.message || err)}</div>`;
   }
 };
