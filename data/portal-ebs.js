@@ -14375,7 +14375,11 @@ if (typeof window !== "undefined") {
         <td style="border:1px solid #cbd5e1; padding:3px 5px; font-weight:900; color:#4c1d95;">${esc(r.uNo)}</td>
         <td class="${!hasPinnedName ? "ebs-pin-shadow-v1179" : ""}" style="border:1px solid #cbd5e1; padding:3px 6px; font-weight:700; width:${SCH_W}px; min-width:${SCH_W}px; max-width:${SCH_W}px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; position:sticky; left:0; z-index:3; background:${rowBg};" title="${esc(r.schoolName)}">${esc(r.schoolName)}</td>
         ${pinnedNameCell}
-        <td style="border:1px solid #cbd5e1; padding:3px 5px; font-family:monospace; font-weight:800; color:#334155;">${esc(r.staffId)}</td>
+        <td style="border:1px solid #cbd5e1; padding:3px 5px; font-family:monospace; font-weight:800; color:#334155; white-space:nowrap;">${
+          (meta.isStaffForm && !meta.readOnly)
+            ? `<div style="display:inline-flex; align-items:center; gap:4px;"><span>${esc(r.staffId)}</span><button type="button" onclick="window.renameAdminEbsStaffEmisIdV1210('${fk}', '${esc(r.rowKey)}')" title="போலி/தவறான EMIS ID-ஐ பாதுகாப்பாக மாற்று (Rename Key)" style="cursor:pointer; border:1px solid ${(!r.staffId || !/^\d{5,}$/.test(String(r.staffId).trim()) || /^(\d)\1+$/.test(String(r.staffId).trim())) ? "#dc2626" : "#93c5fd"}; background:${(!r.staffId || !/^\d{5,}$/.test(String(r.staffId).trim()) || /^(\d)\1+$/.test(String(r.staffId).trim())) ? "#fef2f2" : "#eff6ff"}; color:${(!r.staffId || !/^\d{5,}$/.test(String(r.staffId).trim()) || /^(\d)\1+$/.test(String(r.staffId).trim())) ? "#b91c1c" : "#1d4ed8"}; border-radius:4px; font-size:0.66rem; font-weight:900; padding:1px 4px; line-height:1.1;">✏️</button></div>`
+            : esc(r.staffId)
+        }</td>
         ${!meta.isMarksForm ? `<td style="border:1px solid #cbd5e1; padding:3px 5px; font-weight:600; color:#475569; white-space:nowrap;">${esc(r.block)}</td>` : ""}
         ${showMoveCol ? `<td style="border:1px solid #cbd5e1; padding:2px 4px; text-align:center; white-space:nowrap; background:${(fk === "F3A" || fk === "F3B") ? "#eff6ff" : (fk === "F3X" ? "#fff7ed" : (r._movedToF3 ? "#fefce8" : "transparent"))};">${
           (fk === "F3A" || fk === "F3B" || fk === "F3X")
@@ -14417,6 +14421,111 @@ if (typeof window !== "undefined") {
       setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (_e) {} }, 60000);
     } catch (_err) {
       if (typeof showToast === "function") showToast("⚠️ சான்றிதழைத் திறப்பதில் பிழை ஏற்பட்டது.", "#dc2626");
+    }
+  };
+
+  // v12.10: Admin 1-Click Safe EMIS ID Rename (migrates staffProfiles key + staff[] id + saves directly to D1)
+  window.renameAdminEbsStaffEmisIdV1210 = async function(fk, rowKey) {
+    try {
+      const rows = (window._ebsRawRowsByFormV1178 && window._ebsRawRowsByFormV1178[fk]) || [];
+      const row = rows.find(r => r.rowKey === rowKey);
+      if (!row) return;
+      const uNo = String(row.uNo || "").trim();
+      const oldId = String(row.staffId || "").trim();
+      const staffName = String(row.name || "").trim();
+      const input = prompt(
+        `✏️ EMIS ID பாதுகாப்பான மாற்றம் (U.NO: ${uNo})\nஆசிரியர்/பணியாளர்: ${staffName}\nதற்போதைய EMIS ID: ${oldId || "(காலி)"}\n\nபுதிய சரியான EMIS எண்ணை (5–12 இலக்க எண்கள்) உள்ளிடவும்:`,
+        /^\d+$/.test(oldId) ? oldId : ""
+      );
+      if (input === null) return;
+      const newId = String(input).trim();
+      if (newId === oldId) return;
+      if (!/^\d{5,12}$/.test(newId) || /^(\d)\1+$/.test(newId)) {
+        if (typeof showToast === "function") showToast("⚠️ சரியான 5–12 இலக்க EMIS எண்ணை மட்டும் உள்ளிடவும் (00000 போன்ற போலி எண் கூடாது).", "#dc2626");
+        return;
+      }
+
+      // Pull latest cloud school_extra first so zero concurrent edits are lost
+      if (typeof buildFirebaseEndpoint === "function") {
+        try {
+          const resp = await fetch(buildFirebaseEndpoint("ceosvg_live/school_extra/" + encodeURIComponent(uNo)), { cache: "no-store" });
+          if (resp && resp.ok) {
+            const freshExtra = await resp.json().catch(() => null);
+            if (freshExtra && typeof freshExtra === "object" && typeof schoolExtraDataStore !== "undefined") {
+              schoolExtraDataStore[uNo] = freshExtra;
+            }
+          }
+        } catch (_fe) {}
+      }
+
+      const extra = (typeof getSchoolExtra === "function") ? getSchoolExtra(uNo) : null;
+      if (!extra) {
+        if (typeof showToast === "function") showToast("❌ பள்ளித் தரவைப் பெற முடியவில்லை.", "#dc2626");
+        return;
+      }
+      if (!extra.ebs2026) extra.ebs2026 = {};
+      if (!extra.ebs2026.staffProfiles) extra.ebs2026.staffProfiles = {};
+
+      // Prevent accidental overwrite of an existing different teacher in the same school
+      const dupInProf = Object.prototype.hasOwnProperty.call(extra.ebs2026.staffProfiles, newId);
+      const dupInArr = Array.isArray(extra.staff) && extra.staff.some(s => s && String(s.id || s.staffId || "").trim() === newId);
+      if (dupInProf || dupInArr) {
+        if (typeof showToast === "function") showToast(`⚠️ இந்தப் பள்ளியில் (U.NO ${uNo}) EMIS ID '${newId}' ஏற்கனவே மற்றொரு பணியாளருக்கு உள்ளது!`, "#dc2626");
+        return;
+      }
+
+      const nowMs = Date.now();
+      // 1) Rename in extra.ebs2026.staffProfiles
+      const oldProf = extra.ebs2026.staffProfiles[oldId];
+      if (oldProf && typeof oldProf === "object") {
+        extra.ebs2026.staffProfiles[newId] = { ...oldProf, staffId: newId, emisId: newId, updatedAt: nowMs };
+        delete extra.ebs2026.staffProfiles[oldId];
+      } else {
+        extra.ebs2026.staffProfiles[newId] = { staffId: newId, emisId: newId, name: staffName, isTeaching: fk !== "F4", updatedAt: nowMs };
+      }
+
+      // 2) Rename in extra.staff[]
+      if (Array.isArray(extra.staff)) {
+        extra.staff.forEach(st => {
+          if (!st || typeof st !== "object") return;
+          const sid = String(st.id || st.staffId || "").trim();
+          if (sid === oldId || (!oldId && String(st.name || "").trim() === staffName)) {
+            st.id = newId;
+            st.staffId = newId;
+            if ("emisId" in st) st.emisId = newId;
+            st.updatedAt = nowMs;
+          }
+        });
+      }
+
+      extra.ebs2026.updatedAt = nowMs;
+      extra.updatedAt = nowMs;
+      window._activeSyncTargetUNo = uNo;
+      if (typeof safeSetStorage === "function" && typeof schoolExtraDataStore !== "undefined") {
+        safeSetStorage("CEOSVG_SCHOOL_EXTRA_V6", schoolExtraDataStore);
+      }
+      if (typeof saveSchoolEbs2026Data === "function") {
+        await saveSchoolEbs2026Data(false, uNo);
+      }
+
+      // 3) Update live grid row & dirty map key immediately
+      const newRowKey = `${uNo}::${newId}`;
+      row.staffId = newId;
+      row.rowKey = newRowKey;
+      const dirtyMap = (window._ebsRawDirtyByFormV1178 && window._ebsRawDirtyByFormV1178[fk]) || {};
+      if (dirtyMap[rowKey]) {
+        dirtyMap[newRowKey] = { ...dirtyMap[rowKey], staffId: newId };
+        delete dirtyMap[rowKey];
+      }
+      if (window._ebsRawSelectedMapV1181 && window._ebsRawSelectedMapV1181[`${fk}::${rowKey}`]) {
+        window._ebsRawSelectedMapV1181[`${fk}::${newRowKey}`] = row;
+        delete window._ebsRawSelectedMapV1181[`${fk}::${rowKey}`];
+      }
+
+      window.renderAdminEbsF3RawGridV1171(false);
+      if (typeof showToast === "function") showToast(`✅ ${staffName}: EMIS ID '${oldId || "(காலி)"}' → '${newId}' எனப் பாதுகாப்பாக D1-இல் மாற்றப்பட்டது!`, "#16a34a");
+    } catch (err) {
+      if (typeof showToast === "function") showToast("❌ EMIS ID மாற்றப் பிழை: " + (err && err.message ? err.message : err), "#dc2626");
     }
   };
 
