@@ -9262,17 +9262,46 @@ btnEl.textContent = "⏳ பதிவேறுகிறது...";
 }
 if (statusEl) {
 statusEl.style.color = "#1d4ed8";
-statusEl.innerHTML = `⏳ <strong>${_pendingCircularFilesQueue.length} கோப்பு(கள்)</strong> Google Drive கோப்புறையில் (<code>${CIRCULAR_DRIVE_FOLDER_ID}</code>) பதிவேற்றப்படுகிறது...`;
+statusEl.innerHTML = `⏳ <strong>${_pendingCircularFilesQueue.length} கோப்பு(கள்)</strong> Cloudflare R2 வேகக் களஞ்சியத்தில் பதிவேற்றப்படுகிறது...`;
 }
+const _wBaseR2 = (typeof getWorkerBaseV85 === "function") ? getWorkerBaseV85() : "https://ceosvg-fb-cache.poovalingam1980.workers.dev";
+const _tokR2 = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") ||
+               (typeof localStorage !== "undefined" ? localStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") || "";
 const webAppUrl = (typeof getGoogleSheetWebAppUrl === "function") ? getGoogleSheetWebAppUrl() : appsScriptUrl;
 const queueCopy = [..._pendingCircularFilesQueue];
 _pendingCircularFilesQueue = [];
+let _r2UploadedAny = false;
 for (let i = 0; i < queueCopy.length; i++) {
 const item = queueCopy[i];
 let fileUrl = CIRCULAR_DRIVE_FOLDER_URL;
 let downloadUrl = CIRCULAR_DRIVE_FOLDER_URL;
 let fileId = "";
-if (webAppUrl && webAppUrl.startsWith("http")) {
+let storageBackend = "DRIVE";
+// v12.13: Try Cloudflare R2 Object Storage first (fast edge PDF delivery, zero D1 bloat!)
+try {
+const r2Res = await fetch(`${_wBaseR2}/__r2/circular/upload`, {
+method: "POST",
+headers: { "Content-Type": "application/json", ...(_tokR2 ? { "Authorization": "Bearer " + _tokR2 } : {}) },
+body: JSON.stringify({
+category: catVal,
+headline: headVal,
+fileName: item.fileName,
+mimeType: item.mimeType,
+base64Data: item.base64Data
+})
+});
+const r2Data = await r2Res.json().catch(() => null);
+if (r2Res.ok && r2Data && r2Data.ok && r2Data.fileUrl) {
+fileUrl = r2Data.fileUrl;
+downloadUrl = r2Data.downloadUrl || r2Data.fileUrl;
+fileId = r2Data.r2Key || "";
+storageBackend = "R2";
+_r2UploadedAny = true;
+}
+} catch (_r2Err) {
+console.warn("R2 circular upload unavailable, falling back to Google Drive:", _r2Err);
+}
+if (storageBackend !== "R2" && webAppUrl && webAppUrl.startsWith("http")) {
 try {
 const res = await fetch(webAppUrl, {
 method: "POST",
@@ -9302,6 +9331,7 @@ name: item.fileName,
 url: fileUrl,
 downloadUrl: downloadUrl,
 fileId: fileId,
+storage: storageBackend,
 folderUrl: CIRCULAR_DRIVE_FOLDER_URL
 });
 }
@@ -9311,10 +9341,10 @@ btnEl.textContent = "☁️ கோப்புகளைப் பதிவேற
 }
 if (statusEl) {
 statusEl.style.color = "#15803d";
-statusEl.innerHTML = `✅ Google Drive கோப்புறையில் பதிவேற்றப்பட்டது: ` +
+statusEl.innerHTML = (_r2UploadedAny ? `✅ Cloudflare R2-இல் வேகமாகப் பதிவேற்றப்பட்டது: ` : `✅ Google Drive கோப்புறையில் பதிவேற்றப்பட்டது: `) +
 _uploadedCircularAttachments.map(a => `<a href="${escapeHtmlAttr(a.url)}" target="_blank" rel="noopener" style="color:#1d4ed8; text-decoration:underline; margin-right:8px;">📎 ${escapeHtmlAttr(a.name)}</a>`).join("");
 }
-showToast("☁️ இணைப்புக் கோப்பு Google Drive கோப்புறையில் சேமிக்கப்பட்டது!", "#16a34a");
+showToast(_r2UploadedAny ? "⚡ சுற்றறிக்கை PDF Cloudflare R2-இல் சேமிக்கப்பட்டது!" : "☁️ இணைப்புக் கோப்பு Google Drive கோப்புறையில் சேமிக்கப்பட்டது!", "#16a34a");
 return _uploadedCircularAttachments;
 }
 function getSchoolRegisteredEmailAddress(sch) {
@@ -19380,6 +19410,7 @@ window.openAdminEbsSnapshotRestoreModalV1216 = function(defaultUNo) {
         <input type="text" id="admEbsSnapUNoInpV1216" class="form-control" value="${escapeHtmlAttr(initU)}" placeholder="அல்லது U.NO (எ.கா: 206)" oninput="const _s=document.getElementById('admEbsSnapSchoolSelV1216'); if(_s) _s.value=this.value.trim();" onkeydown="if(event.key==='Enter'){event.preventDefault(); window.loadAdminEbsSnapshotsV1216(this.value);}" style="width:165px; font-size:0.82rem; font-weight:800;">
         <button type="button" class="btn btn-primary btn-sm" onclick="window.loadAdminEbsSnapshotsV1216()" style="font-weight:900; padding:7px 14px;">🔍 ஸ்னாப்ஷாட்களைப் பார்</button>
         <button type="button" class="btn btn-outline btn-sm" onclick="window.runDistrictExemptionBloatCleanupV1218()" style="background:#fff; color:#0f766e; border-color:#0d9488; font-weight:900; padding:7px 12px;" title="அனைத்துப் பள்ளிகளின் school_extra உள்ளே சிக்கியுள்ள பெரிய Exemption சான்றிதழ்களைத் தனி D1 Vault-க்கு மாற்றி சேமிப்புப் பிழையை நிரந்தரமாகச் சரிசெய்ய">🧹 அனைத்துப் பள்ளி Bloat சுத்தம்</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="window.runMigrateD1CertsToR2V1213()" style="background:#eff6ff; color:#1d4ed8; border-color:#2563eb; font-weight:900; padding:7px 12px;" title="D1-இல் உள்ள பழைய Exemption சான்றிதழ்களை Cloudflare R2 Object Storage-க்கு மாற்றி D1 இடத்தைக் குறைக்க">📦 D1 → R2 சான்றிதழ் மாற்றம்</button>
       </div>
       <div id="admEbsSnapBodyV1216" style="flex:1; min-height:200px; overflow:auto; padding:14px 16px; background:#f8fafc;">
         <div style="text-align:center; padding:34px; color:#64748b; font-weight:800;">பள்ளியைத் தேர்ந்தெடுத்து <strong>"🔍 ஸ்னாப்ஷாட்களைப் பார்"</strong> பொத்தானை அழுத்தவும்.</div>
@@ -19494,5 +19525,40 @@ window.runDistrictExemptionBloatCleanupV1218 = async function() {
     if (typeof showToast === "function") showToast(`✅ ${data.healedCount} பள்ளிகளின் Exemption Bloat பாதுகாப்பாகச் சரிசெய்யப்பட்டது!`, "#16a34a");
   } catch (err) {
     if (body) body.innerHTML = `<div style="padding:16px; background:#fef2f2; border:1px solid #fca5a5; border-radius:10px; color:#991b1b; font-weight:800;">❌ பிழை: ${escapeHtmlAttr(err.message || err)}</div>`;
+  }
+};
+
+// v12.13: Admin 1-Click Batch Migration of D1 Exemption Certificates -> Cloudflare R2 Object Storage
+window.runMigrateD1CertsToR2V1213 = async function() {
+  if (!confirm("D1 தரவுத்தளத்தில் உள்ள அனைத்து Exemption சான்றிதழ்களையும் Cloudflare R2 Object Storage-க்குப் பாதுகாப்பாக நகர்த்தி D1 இடத்தைக் குறைக்கவா? (எந்தச் சான்றிதழ் இணைப்பும் மாறாது)")) return;
+  const body = document.getElementById("admEbsSnapBodyV1216");
+  const _wBase = (typeof getWorkerBaseV85 === "function") ? getWorkerBaseV85() : "https://ceosvg-fb-cache.poovalingam1980.workers.dev";
+  const _tok = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") ||
+               (typeof localStorage !== "undefined" ? localStorage.getItem("CEOSVG_WORKER_SESSION_TOKEN_V88") : "") || "";
+  let totalMigrated = 0, totalSkipped = 0, totalFreedKb = 0, rounds = 0;
+  try {
+    while (rounds < 40) {
+      rounds++;
+      if (body) body.innerHTML = `<div style="text-align:center; padding:26px; color:#1d4ed8; font-weight:900;">⏳ சுற்று ${rounds}: D1 சான்றிதழ்கள் Cloudflare R2-க்கு மாற்றப்படுகின்றன... (இதுவரை: ${totalMigrated} சான்றிதழ்கள் | விடுவிக்கப்பட்ட D1 இடம்: ${totalFreedKb.toFixed(1)} KB)</div>`;
+      const resp = await fetch(`${_wBase}/__r2/migrate_d1_certs`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(_tok ? { "Authorization": "Bearer " + _tok } : {}) }
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || ("HTTP " + resp.status));
+      totalMigrated += Number(data.migratedCount || 0);
+      totalSkipped += Number(data.skippedCount || 0);
+      totalFreedKb += Number(data.freedKb || 0);
+      if (!data.remainingCount || (Number(data.migratedCount || 0) === 0 && Number(data.skippedCount || 0) === 0)) break;
+    }
+    if (body) {
+      body.innerHTML = `<div style="background:#eff6ff; border:1.5px solid #2563eb; border-radius:10px; padding:16px; color:#0f294a;">
+        <div style="font-size:0.94rem; font-weight:900; color:#1d4ed8;">✅ D1 → Cloudflare R2 மாற்றம் முழுமையாக முடிந்தது!</div>
+        <div style="margin-top:8px; font-size:0.84rem; font-weight:700;">📦 R2-க்கு மாற்றப்பட்ட சான்றிதழ்கள்: <strong>${totalMigrated}</strong> &bull; 💾 D1-இல் விடுவிக்கப்பட்ட இடம்: <strong style="color:#15803d;">${(totalFreedKb / 1024).toFixed(2)} MB (${totalFreedKb.toFixed(1)} KB)</strong>${totalSkipped ? ` &bull; தவிர்க்கப்பட்டவை: ${totalSkipped}` : ""}</div>
+      </div>`;
+    }
+    if (typeof showToast === "function") showToast(`✅ ${totalMigrated} சான்றிதழ்கள் R2-க்கு மாற்றப்பட்டன (${(totalFreedKb / 1024).toFixed(2)} MB D1 இடம் மிச்சம்)!`, "#16a34a");
+  } catch (err) {
+    if (body) body.innerHTML = `<div style="padding:16px; background:#fef2f2; border:1px solid #fca5a5; border-radius:10px; color:#991b1b; font-weight:800;">❌ R2 மாற்றப் பிழை: ${escapeHtmlAttr(err.message || err)}</div>`;
   }
 };
