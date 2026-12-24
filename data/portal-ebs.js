@@ -7815,22 +7815,29 @@ function renderAdminEbsMasterDashboard() {
       return rr && rr.is100PercentReady && Number(rr.overallPct) === 100 && Number(rr.totalComplete) >= Number(rr.totalStaff) && Number(rr.totalStaff) > 0 && !(rr.finalLock && rr.finalLock.locked);
     }).length;
     const distIncomplete = Math.max(0, ebsSchools.length - distLocked - distReadyUnlocked);
+    const lockPct = ebsSchools.length > 0 ? Math.min(100, Math.round((distLocked / ebsSchools.length) * 100)) : 0;
+    const readyPct = ebsSchools.length > 0 ? Math.min(100, Math.round((distReadyUnlocked / ebsSchools.length) * 100)) : 0;
+    const incPct = ebsSchools.length > 0 ? Math.min(100, Math.round((distIncomplete / ebsSchools.length) * 100)) : 0;
     trackerKpiEl.innerHTML = `
-      <div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px;">
-        <div style="font-size:0.71rem; font-weight:800; color:#475569;">📈 மாவட்ட சராசரி நிறைவு %</div>
-        <div style="font-size:1.15rem; font-weight:900; color:#15803d;">${avgPct}%</div>
+      <div class="adm-ebs-kpi-card-v1236" style="--ebs-accent:#16a34a; cursor:pointer;" onclick="(function(){ var s=document.getElementById('admEbsFilterStatus'); if(s){ s.value=''; renderAdminEbsSchoolsTableOnly(true); } })()" title="அனைத்துப் பள்ளிகளையும் காட்டு">
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.73rem; font-weight:800; color:#475569;"><span>📈 மாவட்டச் சராசரி நிறைவு %</span><span style="background:#dcfce7; color:#15803d; border-radius:999px; padding:1px 7px; font-size:0.68rem; font-weight:900;">${ebsSchools.length} பள்ளிகள்</span></div>
+        <div style="display:flex; justify-content:space-between; align-items:baseline;"><span style="font-size:1.26rem; font-weight:900; color:#15803d; font-variant-numeric:tabular-nums;">${avgPct}%</span><span style="font-size:0.70rem; font-weight:800; color:#64748b;">அனைத்தும் ➔</span></div>
+        <div style="width:100%; height:5px; background:#f1f5f9; border-radius:999px; overflow:hidden;"><div style="width:${Math.min(100, avgPct)}%; height:100%; background:linear-gradient(90deg,#22c55e,#15803d); border-radius:999px;"></div></div>
       </div>
-      <div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px;">
-        <div style="font-size:0.71rem; font-weight:800; color:#475569;">🔒 HM Final Verified &amp; Locked</div>
-        <div style="font-size:1.15rem; font-weight:900; color:#4c1d95;">${distLocked} / ${ebsSchools.length} பள்ளிகள்</div>
+      <div class="adm-ebs-kpi-card-v1236" style="--ebs-accent:#6d28d9; cursor:pointer;" onclick="(function(){ var s=document.getElementById('admEbsFilterStatus'); if(s){ s.value=(s.value==='FINAL_LOCKED'?'':'FINAL_LOCKED'); renderAdminEbsSchoolsTableOnly(true); } })()" title="Final Locked பள்ளிகளை வடிகட்டு">
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.73rem; font-weight:800; color:#475569;"><span>🔒 HM Final Verified</span><span style="background:#f5f3ff; color:#5b21b6; border-radius:999px; padding:1px 7px; font-size:0.68rem; font-weight:900;">${lockPct}%</span></div>
+        <div style="display:flex; justify-content:space-between; align-items:baseline;"><span style="font-size:1.26rem; font-weight:900; color:#4c1d95; font-variant-numeric:tabular-nums;">${distLocked} <span style="font-size:0.80rem; color:#64748b; font-weight:700;">/ ${ebsSchools.length}</span></span><span style="font-size:0.70rem; font-weight:800; color:#6d28d9;">வடிகட்டு ➔</span></div>
+        <div style="width:100%; height:5px; background:#f1f5f9; border-radius:999px; overflow:hidden;"><div style="width:${lockPct}%; height:100%; background:linear-gradient(90deg,#8b5cf6,#5b21b6); border-radius:999px;"></div></div>
       </div>
-      <div style="background:#fff; border:1px solid #93c5fd; border-radius:8px; padding:8px 10px;">
-        <div style="font-size:0.71rem; font-weight:800; color:#1e40af;">🟢 100% தயார் — HM பூட்டு நிலுவை</div>
-        <div style="font-size:1.15rem; font-weight:900; color:#1d4ed8;">${distReadyUnlocked} பள்ளிகள்</div>
+      <div class="adm-ebs-kpi-card-v1236" style="--ebs-accent:#2563eb; cursor:pointer;" onclick="(function(){ var s=document.getElementById('admEbsFilterStatus'); if(s){ s.value=(s.value==='READY_UNLOCKED'?'':'READY_UNLOCKED'); renderAdminEbsSchoolsTableOnly(true); } })()" title="பூட்டு நிலுவைப் பள்ளிகளை வடிகட்டு">
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.73rem; font-weight:800; color:#1e40af;"><span>🟢 100% தயார் (பூட்டு நிலுவை)</span><span style="background:#dbeafe; color:#1d4ed8; border-radius:999px; padding:1px 7px; font-size:0.68rem; font-weight:900;">${readyPct}%</span></div>
+        <div style="display:flex; justify-content:space-between; align-items:baseline;"><span style="font-size:1.26rem; font-weight:900; color:#1d4ed8; font-variant-numeric:tabular-nums;">${distReadyUnlocked}</span><span style="font-size:0.70rem; font-weight:800; color:#2563eb;">பள்ளிகள் ➔</span></div>
+        <div style="width:100%; height:5px; background:#f1f5f9; border-radius:999px; overflow:hidden;"><div style="width:${readyPct}%; height:100%; background:linear-gradient(90deg,#3b82f6,#1d4ed8); border-radius:999px;"></div></div>
       </div>
-      <div style="background:#fff; border:1px solid #fde68a; border-radius:8px; padding:8px 10px;">
-        <div style="font-size:0.71rem; font-weight:800; color:#92400e;">📝 பூர்த்தி நிலுவைப் பள்ளிகள்</div>
-        <div style="font-size:1.15rem; font-weight:900; color:#b45309;">${distIncomplete} பள்ளிகள்</div>
+      <div class="adm-ebs-kpi-card-v1236" style="--ebs-accent:#d97706; cursor:pointer;" onclick="(function(){ var s=document.getElementById('admEbsFilterStatus'); if(s){ s.value=(s.value==='FORMS_INCOMPLETE'?'':'FORMS_INCOMPLETE'); renderAdminEbsSchoolsTableOnly(true); } })()" title="பூர்த்தி நிலுவைப் பள்ளிகளை வடிகட்டு">
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.73rem; font-weight:800; color:#92400e;"><span>📝 பூர்த்தி நிலுவைப் பள்ளிகள்</span><span style="background:#fef3c7; color:#b45309; border-radius:999px; padding:1px 7px; font-size:0.68rem; font-weight:900;">${incPct}%</span></div>
+        <div style="display:flex; justify-content:space-between; align-items:baseline;"><span style="font-size:1.26rem; font-weight:900; color:#b45309; font-variant-numeric:tabular-nums;">${distIncomplete}</span><span style="font-size:0.70rem; font-weight:800; color:#d97706;">நிலுவை ➔</span></div>
+        <div style="width:100%; height:5px; background:#f1f5f9; border-radius:999px; overflow:hidden;"><div style="width:${incPct}%; height:100%; background:linear-gradient(90deg,#f59e0b,#d97706); border-radius:999px;"></div></div>
       </div>
     `;
   }
@@ -7993,13 +8000,13 @@ function renderAdminEbsSchoolsTableOnly(resetPage) {
         </td>
         <td style="text-align:center;">
           <div style="display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="openAdminSchoolEbsDirect('${s.uNo}','F1')" title="பள்ளியின் EBS படிவங்களைத் திறந்து திருத்த" style="padding:3px 7px; font-size:0.72rem; background:#4c1d95; border-color:#4c1d95;">✏️ Edit (திருத்து)</button>
-            <button type="button" class="btn btn-primary btn-sm" onclick="openAdminSchoolEbsDirect('${s.uNo}','F3')" title="இப்பள்ளியின் ஆசிரியர் & பணியாளர் விவரங்களைத் திருத்த" style="padding:3px 7px; font-size:0.72rem; background:#1d4ed8; border-color:#1d4ed8;">👨‍🏫 F3</button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="openEbsA4PreviewModal('F1','','${s.uNo}')" style="padding:3px 6px; font-size:0.70rem; font-weight:900;">F1</button>
-            ${isHSS ? `<button type="button" class="btn btn-outline btn-sm" onclick="openEbsA4PreviewModal('F2','','${s.uNo}')" style="padding:3px 6px; font-size:0.70rem; font-weight:900;">F2</button>` : ``}
-            <button type="button" class="btn btn-outline btn-sm" onclick="openEbsA4PreviewModal('F3_ALL','','${s.uNo}')" style="padding:3px 6px; font-size:0.70rem; font-weight:900;">F3</button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="openEbsA4PreviewModal('F4_ALL','','${s.uNo}')" style="padding:3px 6px; font-size:0.70rem; font-weight:900;">F4</button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="openEbsA4PreviewModal('ALL','','${s.uNo}')" style="padding:3px 7px; font-size:0.70rem; font-weight:900; border-color:#4c1d95; color:#4c1d95;">📚 A4</button>
+            <button type="button" class="adm-ebs-pill-v1236 adm-ebs-pill-edit" onclick="openAdminSchoolEbsDirect('${s.uNo}','F1')" title="பள்ளியின் EBS படிவங்களைத் திறந்து திருத்த">✏️ Edit</button>
+            <button type="button" class="adm-ebs-pill-v1236 adm-ebs-pill-f3" onclick="openAdminSchoolEbsDirect('${s.uNo}','F3')" title="இப்பள்ளியின் ஆசிரியர் & பணியாளர் விவரங்களைத் திருத்த">👨‍🏫 F3</button>
+            <button type="button" class="adm-ebs-pill-v1236 adm-ebs-pill-sub" onclick="openEbsA4PreviewModal('F1','','${s.uNo}')" title="Form-I A4">F1</button>
+            ${isHSS ? `<button type="button" class="adm-ebs-pill-v1236 adm-ebs-pill-sub" onclick="openEbsA4PreviewModal('F2','','${s.uNo}')" title="Form-II A4">F2</button>` : ``}
+            <button type="button" class="adm-ebs-pill-v1236 adm-ebs-pill-sub" onclick="openEbsA4PreviewModal('F3_ALL','','${s.uNo}')" title="Form-III A4">F3</button>
+            <button type="button" class="adm-ebs-pill-v1236 adm-ebs-pill-sub" onclick="openEbsA4PreviewModal('F4_ALL','','${s.uNo}')" title="Form-IV A4">F4</button>
+            <button type="button" class="adm-ebs-pill-v1236 adm-ebs-pill-a4" onclick="openEbsA4PreviewModal('ALL','','${s.uNo}')" title="அனைத்துப் படிவங்கள் A4 Booklet">📚 A4</button>
           </div>
         </td>
       </tr>
@@ -16906,28 +16913,66 @@ if (typeof window !== "undefined") {
       }
 
       const nowMs = Date.now();
-      // 3) Migrate extra.ebs2026.staffProfiles
-      const oldProf = oldId ? extra.ebs2026.staffProfiles[oldId] : null;
-      if (oldProf && typeof oldProf === "object") {
-        extra.ebs2026.staffProfiles[newId] = { ...oldProf, staffId: newId, emisId: newId, isTempId: false, updatedAt: nowMs };
-        delete extra.ebs2026.staffProfiles[oldId];
-      } else {
-        extra.ebs2026.staffProfiles[newId] = { staffId: newId, emisId: newId, name: staffName, isTeaching: isTeaching, isTempId: false, updatedAt: nowMs };
-      }
+      // 3) Pull full baseline record if staff was only in EMIS_STAFF_DATA.byUNo[uNo]
+      const rawByUNo = (typeof EMIS_STAFF_DATA !== "undefined" && EMIS_STAFF_DATA && EMIS_STAFF_DATA.byUNo && EMIS_STAFF_DATA.byUNo[uNo]) ? EMIS_STAFF_DATA.byUNo[uNo] : {};
+      const rawBase = (oldId && rawByUNo && rawByUNo[oldId]) ? rawByUNo[oldId] : {};
 
-      // 4) Migrate extra.staff[]
-      if (Array.isArray(extra.staff)) {
-        extra.staff.forEach(st => {
-          if (!st || typeof st !== "object") return;
-          const sid = String(st.id || st.staffId || "").trim();
-          if ((oldId && sid === oldId) || (!oldId && String(st.name || "").trim() === staffName)) {
-            st.id = newId;
-            st.staffId = newId;
-            st.emisId = newId;
-            st.isTempId = false;
-            st.updatedAt = nowMs;
+      // 3a) Migrate extra.ebs2026.staffProfiles
+      const oldProf = oldId ? extra.ebs2026.staffProfiles[oldId] : null;
+      const mergedProf = Object.assign({}, rawBase, oldProf && typeof oldProf === "object" ? oldProf : {}, {
+        id: newId,
+        staffId: newId,
+        emisId: newId,
+        isTeaching: (oldProf && typeof oldProf.isTeaching === "boolean") ? oldProf.isTeaching : isTeaching,
+        isTempId: false,
+        renamedFromEmisId: oldId || "",
+        updatedAt: nowMs
+      });
+      if (!mergedProf.name && staffName) mergedProf.name = staffName;
+      extra.ebs2026.staffProfiles[newId] = mergedProf;
+      if (oldId && oldId !== newId) delete extra.ebs2026.staffProfiles[oldId];
+
+      // 3b) Permanently suppress oldId from EMIS baseline resurrection via deletedAtMap & addedStaff
+      if (!extra.ebs2026.deletedAtMap || typeof extra.ebs2026.deletedAtMap !== "object") extra.ebs2026.deletedAtMap = {};
+      if (!extra.ebs2026.restoredAtMap || typeof extra.ebs2026.restoredAtMap !== "object") extra.ebs2026.restoredAtMap = {};
+      if (oldId && oldId !== newId) {
+        extra.ebs2026.deletedAtMap[oldId] = nowMs;
+        if (Array.isArray(extra.ebs2026.restoredStaffIds)) {
+          extra.ebs2026.restoredStaffIds = extra.ebs2026.restoredStaffIds.filter(x => String(x || "").trim() !== oldId);
+        }
+      }
+      extra.ebs2026.restoredAtMap[newId] = nowMs + 1;
+      if (Array.isArray(extra.ebs2026.addedStaff)) {
+        extra.ebs2026.addedStaff.forEach(ast => {
+          if (!ast || typeof ast !== "object") return;
+          const aid = String(ast.id || ast.staffId || "").trim();
+          if (oldId && aid === oldId) {
+            ast.id = newId;
+            ast.staffId = newId;
+            ast.emisId = newId;
+            ast.isTempId = false;
+            ast.updatedAt = nowMs;
           }
         });
+      }
+
+      // 4) Migrate extra.staff[] (or insert merged record if staff previously lived only in raw baseline)
+      if (!Array.isArray(extra.staff)) extra.staff = [];
+      let foundInArr = false;
+      extra.staff.forEach(st => {
+        if (!st || typeof st !== "object") return;
+        const sid = String(st.id || st.staffId || "").trim();
+        if ((oldId && sid === oldId) || (!oldId && String(st.name || "").trim() === staffName)) {
+          st.id = newId;
+          st.staffId = newId;
+          st.emisId = newId;
+          st.isTempId = false;
+          st.updatedAt = nowMs;
+          foundInArr = true;
+        }
+      });
+      if (!foundInArr) {
+        extra.staff.push(Object.assign({}, mergedProf));
       }
 
       // 5) Migrate exemptionCerts / removalRequests / Result Analysis Class Master teacher references
@@ -16971,8 +17016,8 @@ if (typeof window !== "undefined") {
           delete window._ebsRawSelectedMapV1181[`${fk}::${rowKey}`];
         }
         if (typeof window.renderAdminEbsF3RawGridV1171 === "function") window.renderAdminEbsF3RawGridV1171(false);
-      } else if (typeof renderSchoolEbs2026Module === "function") {
-        try { renderSchoolEbs2026Module(); } catch (_re) {}
+      } else if (typeof renderSchoolEbsModule === "function") {
+        try { renderSchoolEbsModule(); } catch (_re) {}
       }
 
       document.getElementById("ebsEmisFixModalV1212").style.display = "none";
