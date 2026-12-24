@@ -16763,7 +16763,7 @@ if (typeof window !== "undefined") {
     if (modal) return modal;
     modal = document.createElement("div");
     modal.id = "ebsEmisFixModalV1212";
-    modal.style.cssText = "display:none; position:fixed; inset:0; background:rgba(15,23,42,0.72); z-index:10050; overflow:auto; padding:18px; backdrop-filter:blur(2px);";
+    modal.style.cssText = "display:none; position:fixed; inset:0; background:rgba(15,23,42,0.72); z-index:100050; overflow:auto; padding:18px; backdrop-filter:blur(2px);";
     modal.innerHTML = `
       <div style="max-width:490px; margin:48px auto; background:#ffffff; border-radius:16px; border:1.5px solid #cbd5e1; box-shadow:0 24px 60px rgba(15,23,42,0.34); overflow:hidden;">
         <div style="background:linear-gradient(135deg,#0f172a,#1e3a8a); color:#ffffff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center;">
@@ -16839,6 +16839,8 @@ if (typeof window !== "undefined") {
       inp.value = /^\d+$/.test(_ctx.oldId) ? _ctx.oldId : "";
       setTimeout(() => { inp.focus(); inp.select(); }, 40);
     }
+    modal.style.zIndex = "100050";
+    if (modal.parentNode !== document.body) document.body.appendChild(modal);
     modal.style.display = "block";
   };
 
