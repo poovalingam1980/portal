@@ -1,5 +1,5 @@
 // ============================================================================
-// CEOSVG v1.02: SIVAGANGAI DISTRICT EDUCATIONAL ADMINISTRATIVE GIS MAP
+// CEOSVG v1.03: SIVAGANGAI DISTRICT EDUCATIONAL ADMINISTRATIVE GIS MAP
 // Zero-API-Key Leaflet.js + OpenStreetMap / Esri Satellite / CartoDB Voyager
 // Features: 309 Schools, 12 Blocks, 10th/12th Pass % Heatmap, Exam Centres,
 //           5/10/15 km Haversine Radius Tool, Multi-Stop Inspection Route, GPS Audit
@@ -37,12 +37,78 @@
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
+
+  function _injectGuaranteedLeafletCss() {
+    if (document.getElementById("ceosvgLeafletCoreCssV103")) return;
+    const st = document.createElement("style");
+    st.id = "ceosvgLeafletCoreCssV103";
+    st.textContent = `
+      #ceosvgGisMapCanvasV100 { position: relative; overflow: hidden; background: #e2e8f0; outline: 0; font: 12px/1.4 'Segoe UI', Arial, sans-serif; }
+      #ceosvgGisMapCanvasV100 .leaflet-pane,
+      #ceosvgGisMapCanvasV100 .leaflet-tile,
+      #ceosvgGisMapCanvasV100 .leaflet-marker-icon,
+      #ceosvgGisMapCanvasV100 .leaflet-marker-shadow,
+      #ceosvgGisMapCanvasV100 .leaflet-tile-container,
+      #ceosvgGisMapCanvasV100 .leaflet-pane > svg,
+      #ceosvgGisMapCanvasV100 .leaflet-pane > canvas,
+      #ceosvgGisMapCanvasV100 .leaflet-zoom-box,
+      #ceosvgGisMapCanvasV100 .leaflet-image-layer,
+      #ceosvgGisMapCanvasV100 .leaflet-layer { position: absolute !important; left: 0; top: 0; }
+      #ceosvgGisMapCanvasV100 .leaflet-container { overflow: hidden; }
+      #ceosvgGisMapCanvasV100 .leaflet-tile,
+      #ceosvgGisMapCanvasV100 .leaflet-marker-icon,
+      #ceosvgGisMapCanvasV100 .leaflet-marker-shadow { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+      #ceosvgGisMapCanvasV100 .leaflet-tile { filter: inherit; visibility: hidden; }
+      #ceosvgGisMapCanvasV100 .leaflet-tile-loaded { visibility: inherit; }
+      #ceosvgGisMapCanvasV100 img.leaflet-tile,
+      #ceosvgGisMapCanvasV100 .leaflet-container img.leaflet-image-layer { max-width: none !important; max-height: none !important; width: 256px; height: 256px; padding: 0 !important; margin: 0 !important; border: none !important; }
+      #ceosvgGisMapCanvasV100 .leaflet-tile-pane { z-index: 200; }
+      #ceosvgGisMapCanvasV100 .leaflet-overlay-pane { z-index: 400; }
+      #ceosvgGisMapCanvasV100 .leaflet-shadow-pane { z-index: 500; }
+      #ceosvgGisMapCanvasV100 .leaflet-marker-pane { z-index: 600; }
+      #ceosvgGisMapCanvasV100 .leaflet-tooltip-pane { z-index: 650; }
+      #ceosvgGisMapCanvasV100 .leaflet-popup-pane { z-index: 700; }
+      #ceosvgGisMapCanvasV100 .leaflet-map-pane canvas { z-index: 100; }
+      #ceosvgGisMapCanvasV100 .leaflet-map-pane svg { z-index: 200; }
+      #ceosvgGisMapCanvasV100 .leaflet-control { position: relative; z-index: 800; pointer-events: auto; }
+      #ceosvgGisMapCanvasV100 .leaflet-top,
+      #ceosvgGisMapCanvasV100 .leaflet-bottom { position: absolute; z-index: 1000; pointer-events: none; }
+      #ceosvgGisMapCanvasV100 .leaflet-top { top: 0; }
+      #ceosvgGisMapCanvasV100 .leaflet-right { right: 0; }
+      #ceosvgGisMapCanvasV100 .leaflet-bottom { bottom: 0; }
+      #ceosvgGisMapCanvasV100 .leaflet-left { left: 0; }
+      #ceosvgGisMapCanvasV100 .leaflet-control { float: left; clear: both; }
+      #ceosvgGisMapCanvasV100 .leaflet-right .leaflet-control { float: right; margin-right: 10px; }
+      #ceosvgGisMapCanvasV100 .leaflet-left .leaflet-control { margin-left: 10px; }
+      #ceosvgGisMapCanvasV100 .leaflet-top .leaflet-control { margin-top: 10px; }
+      #ceosvgGisMapCanvasV100 .leaflet-bottom .leaflet-control { margin-bottom: 10px; }
+      #ceosvgGisMapCanvasV100 .leaflet-bar { box-shadow: 0 2px 8px rgba(15,23,42,0.22); border-radius: 6px; overflow: hidden; border: 1px solid #cbd5e1; }
+      #ceosvgGisMapCanvasV100 .leaflet-bar a { background: #fff; border-bottom: 1px solid #e2e8f0; width: 30px; height: 30px; line-height: 30px; display: block; text-align: center; text-decoration: none; color: #0f172a; font-weight: 900; font-size: 18px; cursor: pointer; }
+      #ceosvgGisMapCanvasV100 .leaflet-bar a:hover { background: #f1f5f9; }
+      #ceosvgGisMapCanvasV100 .leaflet-bar a:last-child { border-bottom: none; }
+      #ceosvgGisMapCanvasV100 .leaflet-control-attribution { background: rgba(255,255,255,0.85); padding: 2px 6px; font-size: 10px; color: #334155; border-top-left-radius: 5px; }
+      #ceosvgGisMapCanvasV100 .leaflet-control-attribution a { color: #0369a1; text-decoration: none; }
+      #ceosvgGisMapCanvasV100 .leaflet-popup { position: absolute; text-align: center; margin-bottom: 20px; }
+      #ceosvgGisMapCanvasV100 .leaflet-popup-content-wrapper { padding: 1px; text-align: left; border-radius: 12px; background: #fff; color: #0f172a; box-shadow: 0 8px 24px rgba(15,23,42,0.24); border: 1px solid #cbd5e1; }
+      #ceosvgGisMapCanvasV100 .leaflet-popup-content { margin: 10px 12px; line-height: 1.35; }
+      #ceosvgGisMapCanvasV100 .leaflet-popup-tip-container { width: 40px; height: 20px; position: absolute; left: 50%; margin-left: -20px; overflow: hidden; pointer-events: none; }
+      #ceosvgGisMapCanvasV100 .leaflet-popup-tip { width: 17px; height: 17px; padding: 1px; margin: -10px auto 0; transform: rotate(45deg); background: #fff; box-shadow: 0 3px 10px rgba(0,0,0,0.2); }
+      #ceosvgGisMapCanvasV100 .leaflet-popup-close-button { position: absolute; top: 4px; right: 6px; border: none; text-align: center; width: 22px; height: 22px; font: 18px/20px Tahoma, sans-serif; color: #64748b; text-decoration: none; background: transparent; cursor: pointer; }
+      #ceosvgGisMapCanvasV100 .leaflet-tooltip { position: absolute; padding: 4px 8px; background: #0f172a; color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; white-space: nowrap; pointer-events: none; box-shadow: 0 3px 10px rgba(0,0,0,0.28); font-size: 11px; }
+      #ceosvgGisMapCanvasV100 .leaflet-grab { cursor: grab; }
+      #ceosvgGisMapCanvasV100 .leaflet-dragging .leaflet-grab { cursor: grabbing; }
+      #ceosvgGisMapCanvasV100 .leaflet-interactive { cursor: pointer; }
+    `;
+    document.head.appendChild(st);
+  }
+
   function _ensureLeafletLoaded() {
+    _injectGuaranteedLeafletCss();
     if (window.L && typeof window.L.map === "function") return Promise.resolve(window.L);
     if (_leafletPromise) return _leafletPromise;
     _leafletPromise = new Promise((resolve, reject) => {
       const cssUrls = [
-        "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css",
+        "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css",
         "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css",
         "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       ];
@@ -63,7 +129,7 @@
         loadCss();
       });
       const jsUrls = [
-        "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js",
         "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js",
         "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
       ];
