@@ -9476,24 +9476,32 @@ function renderAdminMidTermDashboard() {
   if (!tblContainer) return;
   if (window._isAdminRaLoadingV1030) {
     if (kpiRow) {
+    const schPct = schools.length > 0 ? Math.min(100, Math.round((submittedCount / schools.length) * 100)) : 0;
+    const appPct = distEmis > 0 ? Math.min(100, Math.round((distApp / distEmis) * 100)) : 0;
+    const passPctVal = distApp > 0 ? Math.min(100, (distPass / distApp) * 100) : 0;
+    const passBarColor = passPctVal >= 90 ? "#16a34a" : (passPctVal >= 70 ? "#d97706" : "#dc2626");
+    const passTextColor = passPctVal >= 90 ? "#15803d" : (passPctVal >= 70 ? "#b45309" : "#b91c1c");
     kpiRow.innerHTML = `
-      <span style="display:inline-flex; align-items:center; gap:5px; background:#f0fdfa; border:1px solid #5eead4; border-left:3px solid #0f766e; border-radius:7px; padding:3px 9px; font-size:0.75rem; font-weight:800; color:#115e59; white-space:nowrap;" title="பதிவு செய்த பள்ளிகள் / நிலுவை">
-        🏫 <strong style="font-size:0.86rem; color:#0f766e;">${submittedCount}/${schools.length}</strong>
-        <span style="font-size:0.69rem; color:#0d9488;">(நிலுவை: ${pendingCount})</span>
-      </span>
-      <span style="display:inline-flex; align-items:center; gap:5px; background:#eff6ff; border:1px solid #93c5fd; border-left:3px solid #1d4ed8; border-radius:7px; padding:3px 9px; font-size:0.75rem; font-weight:800; color:#1e40af; white-space:nowrap;" title="தேர்வெழுதியோர் / EMIS மொத்தம்">
-        👨‍🎓 <strong style="font-size:0.86rem; color:#1e3a8a;">${distApp.toLocaleString("en-IN")}</strong>
-        <span style="font-size:0.69rem; color:#2563eb;">/ ${distEmis.toLocaleString("en-IN")}</span>
-      </span>
-      <span style="display:inline-flex; align-items:center; gap:5px; background:#f0fdf4; border:1px solid #86efac; border-left:3px solid #16a34a; border-radius:7px; padding:3px 9px; font-size:0.75rem; font-weight:800; color:#166534; white-space:nowrap;" title="தேர்ச்சி &amp; தேர்ச்சி % | தேர்ச்சி பெறாதோர்">
-        ✅ <strong style="font-size:0.86rem; color:#15803d;">${distPass.toLocaleString("en-IN")} (${distPassPct})</strong>
-        <span style="font-size:0.69rem; color:#dc2626;">• தோல்வி: ${distFail.toLocaleString("en-IN")}</span>
-      </span>
-      <span style="display:inline-flex; align-items:center; gap:5px; background:#fff7ed; border:1px solid #fdba74; border-left:3px solid #ea580c; border-radius:7px; padding:3px 9px; font-size:0.75rem; font-weight:800; color:#9a3412; white-space:nowrap;" title="1-பாடம் தேர்ச்சி பெறாதவர்கள் &amp; சதம்">
-        🎯 <strong style="font-size:0.84rem; color:#c2410c;">1S: ${dist1S}</strong>
-        <span style="color:#cbd5e1;">|</span>
-        <strong style="font-size:0.84rem; color:#c2410c;">💯 ${distCentums}</strong>
-      </span>
+      <div class="adm-kpi-card-v1230">
+        <div class="adm-kpi-top-v1230"><span>🏫 பதிவு செய்த பள்ளிகள்</span><span class="adm-kpi-sub-v1230" style="background:${pendingCount > 0 ? '#fef3c7' : '#dcfce7'}; color:${pendingCount > 0 ? '#92400e' : '#166534'};">நிலுவை: ${pendingCount}</span></div>
+        <div class="adm-kpi-val-row-v1230"><span class="adm-kpi-num-v1230" style="color:#0f766e;">${submittedCount} <span style="font-size:0.78rem; color:#64748b; font-weight:700;">/ ${schools.length}</span></span><span style="font-size:0.72rem; font-weight:800; color:#0f766e;">${schPct}%</span></div>
+        <div class="adm-kpi-bar-track-v1230"><div class="adm-kpi-bar-fill-v1230" style="width:${schPct}%; background:#0d9488;"></div></div>
+      </div>
+      <div class="adm-kpi-card-v1230">
+        <div class="adm-kpi-top-v1230"><span>👨‍🎓 தேர்வெழுதிய மாணவர்கள்</span><span class="adm-kpi-sub-v1230" style="background:#eff6ff; color:#1d4ed8;">EMIS: ${distEmis.toLocaleString("en-IN")}</span></div>
+        <div class="adm-kpi-val-row-v1230"><span class="adm-kpi-num-v1230" style="color:#1e3a8a;">${distApp.toLocaleString("en-IN")}</span><span style="font-size:0.72rem; font-weight:800; color:#2563eb;">${appPct}%</span></div>
+        <div class="adm-kpi-bar-track-v1230"><div class="adm-kpi-bar-fill-v1230" style="width:${appPct}%; background:#2563eb;"></div></div>
+      </div>
+      <div class="adm-kpi-card-v1230">
+        <div class="adm-kpi-top-v1230"><span>✅ தேர்ச்சி &amp; மாவட்டத் தேர்ச்சி %</span><span class="adm-kpi-sub-v1230" style="background:#fef2f2; color:#b91c1c;">தோல்வி: ${distFail.toLocaleString("en-IN")}</span></div>
+        <div class="adm-kpi-val-row-v1230"><span class="adm-kpi-num-v1230" style="color:${passTextColor};">${distPass.toLocaleString("en-IN")} <span style="font-size:0.86rem;">(${distPassPct})</span></span></div>
+        <div class="adm-kpi-bar-track-v1230"><div class="adm-kpi-bar-fill-v1230" style="width:${passPctVal.toFixed(1)}%; background:${passBarColor};"></div></div>
+      </div>
+      <div class="adm-kpi-card-v1230">
+        <div class="adm-kpi-top-v1230"><span>🎯 1-பாடம் தோல்வி &amp; சதம்</span><span class="adm-kpi-sub-v1230" style="background:#fff7ed; color:#c2410c;">சிறப்புக் கவனம்</span></div>
+        <div class="adm-kpi-val-row-v1230"><span class="adm-kpi-num-v1230" style="color:#c2410c;">1S: ${dist1S} <span style="color:#cbd5e1; font-weight:400;">|</span> 💯 ${distCentums}</span></div>
+        <div class="adm-kpi-bar-track-v1230"><div class="adm-kpi-bar-fill-v1230" style="width:100%; background:linear-gradient(90deg,#f59e0b,#ea580c);"></div></div>
+      </div>
     `;
   }
     tblContainer.innerHTML = `
@@ -9520,7 +9528,7 @@ function renderAdminMidTermDashboard() {
   const schools = is12Adm ? getHssSchoolsListFor12th() : getHighAndHigherSecSchoolsList();
   const allCalcs = schools.map(s => computeSchoolExamResultAnalysis(s.uNo, _activeMidTermTermKey, _activeResultAnalysisStd));
   const b1 = document.getElementById("admMtTabBtnF1");
-  if (b1) b1.innerHTML = is12Adm ? `🏫 1. 01_School Performance (12th - ${schools.length} மேல்நிலைப்பள்ளிகள்)` : `🏫 1. F1_School Performance (10th - ${schools.length} பள்ளிகள்)`;
+  if (b1) b1.innerHTML = is12Adm ? `🏫 F1 School (12th • ${schools.length})` : `🏫 F1 School (10th • ${schools.length})`;
 
   let submittedCount = 0;
   let distEmis = 0, distApp = 0, distPass = 0, distFail = 0, dist1S = 0, distCentums = 0;
@@ -9616,7 +9624,7 @@ function renderAdminMidTermDashboard() {
           <td style="text-align:center; font-weight:900; font-size:1.12rem; color:#1d4ed8; font-variant-numeric:tabular-nums;">${isDone ? c.appeared.t : "-"}</td>
           <td style="text-align:center; font-weight:900; font-size:1.12rem; color:#15803d; font-variant-numeric:tabular-nums;">${isDone ? c.passed.t : "-"}</td>
           <td style="text-align:center; font-weight:900; font-size:1.12rem; color:#dc2626; font-variant-numeric:tabular-nums;">${isDone ? c.failed.t : "-"}</td>
-          <td style="text-align:center; font-weight:900; font-size:1.08rem; background:${isDone ? '#fef3c7' : 'transparent'}; color:#92400e; font-variant-numeric:tabular-nums; white-space:nowrap;">${isDone ? c.passPctStr : "-"}</td>
+          <td style="text-align:center; font-weight:900; font-size:0.96rem; font-variant-numeric:tabular-nums; white-space:nowrap; padding:4px 6px;">${isDone ? `<div style="color:${c.passPctNum >= 90 ? '#15803d' : (c.passPctNum >= 70 ? '#b45309' : '#b91c1c')};">${c.passPctStr}</div><div style="width:54px; height:4px; background:#e2e8f0; border-radius:999px; margin:2px auto 0; overflow:hidden;"><div style="width:${Math.min(100, Math.max(0, c.passPctNum)).toFixed(0)}%; height:100%; background:${c.passPctNum >= 90 ? '#16a34a' : (c.passPctNum >= 70 ? '#d97706' : '#dc2626')}; border-radius:999px;"></div></div>` : "-"}</td>
           <td style="text-align:center; font-size:0.96rem; font-weight:900; color:#0f172a; font-variant-numeric:tabular-nums; white-space:nowrap;">${isDone ? `${c.failedSubCounts.s1} / ${c.failedSubCounts.s2} / ${c.failedSubCounts.s3}+` : "-"}</td>
           <td style="text-align:center; font-weight:900; font-size:1.02rem; color:#5b21b6; font-variant-numeric:tabular-nums; white-space:nowrap;">${isDone ? `${c.schoolFirstMark}<br><span style="font-size:0.82rem; font-weight:800;">(Avg:${c.schoolAvgMark100})</span>` : "-"}</td>
           <td style="text-align:center; font-size:0.92rem; font-weight:800; color:#1e293b; font-variant-numeric:tabular-nums; white-space:nowrap;">
