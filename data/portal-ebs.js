@@ -16866,7 +16866,7 @@ if (typeof window !== "undefined") {
     if (!_ctx) return;
     const errBox = document.getElementById("ebsFixErrBoxV1212");
     const showErr = (msg) => {
-      if (errBox) { errBox.textContent = msg; errBox.style.display = "block"; }
+      if (errBox) { errBox.style.whiteSpace = "pre-line"; errBox.style.lineHeight = "1.48"; errBox.textContent = msg; errBox.style.display = "block"; }
       else if (typeof showToast === "function") showToast(msg, "#dc2626");
     };
     const inp = document.getElementById("ebsFixNewIdInputV1212");
@@ -16904,11 +16904,118 @@ if (typeof window !== "undefined") {
       if (!extra.ebs2026) extra.ebs2026 = {};
       if (!extra.ebs2026.staffProfiles) extra.ebs2026.staffProfiles = {};
 
-      // 2) Duplicate check inside the same school
-      const dupInProf = Object.prototype.hasOwnProperty.call(extra.ebs2026.staffProfiles, newId);
-      const dupInArr = Array.isArray(extra.staff) && extra.staff.some(s => s && String(s.id || s.staffId || "").trim() === newId);
-      if (dupInProf || dupInArr) {
-        showErr(`⚠️ இந்தப் பள்ளியில் (U.NO ${uNo}) EMIS ID '${newId}' ஏற்கனவே மற்றொரு பணியாளருக்கு உள்ளது!`);
+      // 2) Smart Same-School & District-Wide Duplicate Owner Lookup (v12.15)
+      const _normNm = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const _getSchLabel = (u) => {
+        try {
+          if (typeof getSchoolByUNo === "function") {
+            const sc = getSchoolByUNo(u);
+            if (sc) return `U.NO ${u} — ${sc.nameTa || sc.nameEn || ""}${sc.block ? " (" + sc.block + ")" : ""}`;
+          }
+          if (typeof SCHOOLS_DATA !== "undefined" && Array.isArray(SCHOOLS_DATA)) {
+            const sc = SCHOOLS_DATA.find(x => x && String(x.uNo) === String(u));
+            if (sc) return `U.NO ${u} — ${sc.nameTa || sc.nameEn || ""}${sc.block ? " (" + sc.block + ")" : ""}`;
+          }
+        } catch (_e) {}
+        return `U.NO ${u}`;
+      };
+      const _delMapCur = (extra.ebs2026 && extra.ebs2026.deletedAtMap) || {};
+      const _resMapCur = (extra.ebs2026 && extra.ebs2026.restoredAtMap) || {};
+      const _isDelCur = (id) => Number(_delMapCur[id] || 0) > Number(_resMapCur[id] || 0);
+
+      let sameOwner = null;
+      if (Object.prototype.hasOwnProperty.call(extra.ebs2026.staffProfiles, newId)) {
+        const p = extra.ebs2026.staffProfiles[newId] || {};
+        sameOwner = { name: p.name || p.nameTa || "", desig: p.desig || "", source: "EBS Staff Profile", isDeleted: _isDelCur(newId) };
+      }
+      if (!sameOwner && Array.isArray(extra.staff)) {
+        const sObj = extra.staff.find(s => s && String(s.id || s.staffId || "").trim() === newId);
+        if (sObj) sameOwner = { name: sObj.name || sObj.nameTa || "", desig: sObj.desig || "", source: "School Staff Master", isDeleted: _isDelCur(newId) };
+      }
+      if (!sameOwner && typeof EMIS_STAFF_DATA !== "undefined" && EMIS_STAFF_DATA && EMIS_STAFF_DATA.byUNo && EMIS_STAFF_DATA.byUNo[uNo] && EMIS_STAFF_DATA.byUNo[uNo][newId]) {
+        const bObj = EMIS_STAFF_DATA.byUNo[uNo][newId];
+        if (!_isDelCur(newId)) {
+          sameOwner = { name: bObj.name || bObj.nameTa || "", desig: bObj.desig || "", source: "EMIS Baseline", isDeleted: false };
+        }
+      }
+
+      // Check other schools in district too (read-only warning with exact owner & school info)
+      let otherOwner = null;
+      if (!sameOwner && typeof schoolExtraDataStore !== "undefined" && schoolExtraDataStore) {
+        for (const oU of Object.keys(schoolExtraDataStore)) {
+          if (String(oU) === String(uNo)) continue;
+          const oEx = schoolExtraDataStore[oU];
+          if (!oEx || typeof oEx !== "object") continue;
+          const oDel = (oEx.ebs2026 && oEx.ebs2026.deletedAtMap) || {};
+          const oRes = (oEx.ebs2026 && oEx.ebs2026.restoredAtMap) || {};
+          if (Number(oDel[newId] || 0) > Number(oRes[newId] || 0)) continue;
+          const oProf = oEx.ebs2026 && oEx.ebs2026.staffProfiles && oEx.ebs2026.staffProfiles[newId];
+          if (oProf && (oProf.name || oProf.nameTa)) {
+            otherOwner = { uNo: oU, name: oProf.name || oProf.nameTa, desig: oProf.desig || "", school: _getSchLabel(oU) };
+            break;
+          }
+          if (Array.isArray(oEx.staff)) {
+            const oSt = oEx.staff.find(s => s && String(s.id || s.staffId || "").trim() === newId);
+            if (oSt && (oSt.name || oSt.nameTa)) {
+              otherOwner = { uNo: oU, name: oSt.name || oSt.nameTa, desig: oSt.desig || "", school: _getSchLabel(oU) };
+              break;
+            }
+          }
+        }
+      }
+      if (!sameOwner && !otherOwner && typeof EMIS_STAFF_DATA !== "undefined" && EMIS_STAFF_DATA && EMIS_STAFF_DATA.byUNo) {
+        for (const oU of Object.keys(EMIS_STAFF_DATA.byUNo)) {
+          if (String(oU) === String(uNo)) continue;
+          const bMap = EMIS_STAFF_DATA.byUNo[oU];
+          if (bMap && bMap[newId]) {
+            const oEx = (typeof schoolExtraDataStore !== "undefined" && schoolExtraDataStore) ? schoolExtraDataStore[oU] : null;
+            const oDel = (oEx && oEx.ebs2026 && oEx.ebs2026.deletedAtMap) || {};
+            const oRes = (oEx && oEx.ebs2026 && oEx.ebs2026.restoredAtMap) || {};
+            if (Number(oDel[newId] || 0) > Number(oRes[newId] || 0)) continue;
+            otherOwner = { uNo: oU, name: bMap[newId].name || bMap[newId].nameTa || "", desig: bMap[newId].desig || "", school: _getSchLabel(oU) };
+            break;
+          }
+        }
+      }
+
+      if (sameOwner) {
+        const isSelfMatch = Boolean(_normNm(sameOwner.name) && _normNm(staffName) && (_normNm(sameOwner.name) === _normNm(staffName) || _normNm(sameOwner.name).includes(_normNm(staffName)) || _normNm(staffName).includes(_normNm(sameOwner.name))));
+        if (isSelfMatch || sameOwner.isDeleted) {
+          const okMerge = confirm(
+            `ℹ️ EMIS ID '${newId}' ஏற்கனவே இதே நபரின் (${sameOwner.name || staffName}) பழைய / நகல் பதிவாக உள்ளது!
+` +
+            `• பள்ளி: ${_getSchLabel(uNo)}
+` +
+            `• ஆதாரம்: ${sameOwner.source}
+
+` +
+            `பழைய தவறான EMIS ID '${oldId}'-ஐ மறைத்து, '${newId}' பதிவாகப் பாதுகாப்பாக இணைக்கட்டுமா?`
+          );
+          if (!okMerge) {
+            showErr(`ℹ️ இணைப்பு ரத்து செய்யப்பட்டது. ('${newId}' — ${sameOwner.name || staffName}, ${_getSchLabel(uNo)})`);
+            return;
+          }
+          // Proceed to merge & suppress oldId below!
+        } else {
+          showErr(
+            `⚠️ EMIS ID '${newId}' ஏற்கனவே இதே பள்ளியில் வேறொரு பணியாளருக்கு உள்ளது!
+` +
+            `• பெயர்: ${sameOwner.name || "(பெயர் இல்லை)"}${sameOwner.desig ? " (" + sameOwner.desig + ")" : ""}
+` +
+            `• பள்ளி: ${_getSchLabel(uNo)}
+` +
+            `• ஆதாரம்: ${sameOwner.source}`
+          );
+          return;
+        }
+      } else if (otherOwner) {
+        showErr(
+          `⚠️ EMIS ID '${newId}' ஏற்கனவே மாவட்டத்தின் வேறொரு பள்ளியில் உள்ள பணியாளருக்கு உள்ளது!
+` +
+          `• பெயர்: ${otherOwner.name || "(பெயர் இல்லை)"}${otherOwner.desig ? " (" + otherOwner.desig + ")" : ""}
+` +
+          `• பள்ளி: ${otherOwner.school}`
+        );
         return;
       }
 
@@ -16919,7 +17026,8 @@ if (typeof window !== "undefined") {
 
       // 3a) Migrate extra.ebs2026.staffProfiles
       const oldProf = oldId ? extra.ebs2026.staffProfiles[oldId] : null;
-      const mergedProf = Object.assign({}, rawBase, oldProf && typeof oldProf === "object" ? oldProf : {}, {
+      const existingNewProf = (extra.ebs2026.staffProfiles && extra.ebs2026.staffProfiles[newId] && typeof extra.ebs2026.staffProfiles[newId] === "object") ? extra.ebs2026.staffProfiles[newId] : {};
+      const mergedProf = Object.assign({}, rawBase, existingNewProf, oldProf && typeof oldProf === "object" ? oldProf : {}, {
         id: newId,
         staffId: newId,
         emisId: newId,
