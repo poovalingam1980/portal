@@ -3537,10 +3537,13 @@ function buildStaffMobileDirectoryIndex() {
       if (!Array.isArray(rows)) return;
       const ext = (schoolExtraDataStore && schoolExtraDataStore[uKey]) ? schoolExtraDataStore[uKey] : null;
       const remSet = new Set(ext && ext.ebs2026 && Array.isArray(ext.ebs2026.removedStaffIds) ? ext.ebs2026.removedStaffIds.map(String) : []);
+      const delTsM = (ext && ext.ebs2026 && ext.ebs2026.deletedAtMap && typeof ext.ebs2026.deletedAtMap === "object") ? ext.ebs2026.deletedAtMap : {};
+      const resTsM = (ext && ext.ebs2026 && ext.ebs2026.restoredAtMap && typeof ext.ebs2026.restoredAtMap === "object") ? ext.ebs2026.restoredAtMap : {};
+      const isSup = (id) => remSet.has(id) || (Number(delTsM[id] || 0) > Number(resTsM[id] || 0));
       rows.forEach(r => {
         if (!Array.isArray(r) || !r[1]) return;
         const sid = String(r[1]).trim();
-        if (remSet.has(sid)) return;
+        if (isSup(sid)) return;
         registerMob(r[17], sid, r[2], pool[r[3]] || "", uKey, 1);
       });
     });
@@ -3559,18 +3562,22 @@ function buildStaffMobileDirectoryIndex() {
     Object.entries(schoolExtraDataStore).forEach(([uKey, ext]) => {
       if (!ext || typeof ext !== "object") return;
       const remSet = new Set(ext.ebs2026 && Array.isArray(ext.ebs2026.removedStaffIds) ? ext.ebs2026.removedStaffIds.map(String) : []);
+      const delTsM = (ext.ebs2026 && ext.ebs2026.deletedAtMap && typeof ext.ebs2026.deletedAtMap === "object") ? ext.ebs2026.deletedAtMap : {};
+      const resTsM = (ext.ebs2026 && ext.ebs2026.restoredAtMap && typeof ext.ebs2026.restoredAtMap === "object") ? ext.ebs2026.restoredAtMap : {};
+      const isSup = (id) => remSet.has(id) || (Number(delTsM[id] || 0) > Number(resTsM[id] || 0));
       if (Array.isArray(ext.staff)) {
         ext.staff.forEach(st => {
           if (!st) return;
           const sid = String(st.id || st.staffId || "").trim();
-          if (!sid || remSet.has(sid)) return;
+          if (!sid || isSup(sid)) return;
           if (st.mobile) registerMob(st.mobile, sid, st.name, st.desig, uKey, 2);
         });
       }
       if (ext.ebs2026 && ext.ebs2026.staffProfiles && typeof ext.ebs2026.staffProfiles === "object") {
         Object.entries(ext.ebs2026.staffProfiles).forEach(([sid, prof]) => {
-          if (!prof || remSet.has(String(sid).trim())) return;
-          if (prof.mobile) registerMob(prof.mobile, sid, prof.name, prof.desig, uKey, 3);
+          const sidT = String(sid).trim();
+          if (!prof || isSup(sidT)) return;
+          if (prof.mobile) registerMob(prof.mobile, sidT, prof.name, prof.desig, uKey, 3);
         });
       }
     });
@@ -3592,8 +3599,12 @@ function findDuplicateStaffByMobile(mobileStr, currentStaffId) {
     const ext = schoolExtraDataStore[activeUNo];
     const profs = (ext.ebs2026 && ext.ebs2026.staffProfiles) ? ext.ebs2026.staffProfiles : {};
     const remSet = new Set(ext.ebs2026 && Array.isArray(ext.ebs2026.removedStaffIds) ? ext.ebs2026.removedStaffIds.map(String) : []);
+    const delTsM = (ext.ebs2026 && ext.ebs2026.deletedAtMap && typeof ext.ebs2026.deletedAtMap === "object") ? ext.ebs2026.deletedAtMap : {};
+    const resTsM = (ext.ebs2026 && ext.ebs2026.restoredAtMap && typeof ext.ebs2026.restoredAtMap === "object") ? ext.ebs2026.restoredAtMap : {};
+    const isSup = (id) => remSet.has(id) || (Number(delTsM[id] || 0) > Number(resTsM[id] || 0));
     for (const [sid, p] of Object.entries(profs)) {
-      if (String(sid).trim() === curSid || remSet.has(String(sid).trim())) continue;
+      const sidT = String(sid).trim();
+      if (sidT === curSid || isSup(sidT)) continue;
       if (p && String(p.mobile || "").replace(/\D/g, "").slice(-10) === cleanMob) {
         const sch = (masterSchools || []).find(s => String(s.uNo) === activeUNo);
         return {
@@ -18513,3 +18524,5 @@ window.openHigherEducationGuidanceSsoV1165 = async function() {
     }
   };
 })();
+
+window.invalidateStaffMobileIndexV1212 = function(){ try { _staffMobileDirectoryIndex = null; _staffMobileDirectoryBuiltAt = 0; } catch(_e){} };

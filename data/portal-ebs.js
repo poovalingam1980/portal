@@ -14398,8 +14398,8 @@ if (typeof window !== "undefined") {
         <td class="${!hasPinnedName ? "ebs-pin-shadow-v1179" : ""}" style="border:1px solid #cbd5e1; padding:3px 6px; font-weight:700; width:${SCH_W}px; min-width:${SCH_W}px; max-width:${SCH_W}px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; position:sticky; left:0; z-index:3; background:${rowBg};" title="${esc(r.schoolName)}">${esc(r.schoolName)}</td>
         ${pinnedNameCell}
         <td style="border:1px solid #cbd5e1; padding:3px 5px; font-family:monospace; font-weight:800; color:#334155; white-space:nowrap;">${
-          (meta.isStaffForm && !meta.readOnly)
-            ? `<div style="display:inline-flex; align-items:center; gap:4px;"><span>${esc(r.staffId)}</span><button type="button" onclick="window.renameAdminEbsStaffEmisIdV1210('${fk}', '${esc(r.rowKey)}')" title="போலி/தவறான EMIS ID-ஐ பாதுகாப்பாக மாற்று (Rename Key)" style="cursor:pointer; border:1px solid ${(!r.staffId || !/^\d{5,}$/.test(String(r.staffId).trim()) || /^(\d)\1+$/.test(String(r.staffId).trim())) ? "#dc2626" : "#93c5fd"}; background:${(!r.staffId || !/^\d{5,}$/.test(String(r.staffId).trim()) || /^(\d)\1+$/.test(String(r.staffId).trim())) ? "#fef2f2" : "#eff6ff"}; color:${(!r.staffId || !/^\d{5,}$/.test(String(r.staffId).trim()) || /^(\d)\1+$/.test(String(r.staffId).trim())) ? "#b91c1c" : "#1d4ed8"}; border-radius:4px; font-size:0.66rem; font-weight:900; padding:1px 4px; line-height:1.1;">✏️</button></div>`
+          (meta.isStaffForm)
+            ? `<div style="display:inline-flex; align-items:center; gap:4px;"><span>${esc(r.staffId)}</span><button type="button" onclick="window.renameAdminEbsStaffEmisIdV1210('${fk}', '${esc(r.rowKey)}')" title="நிர்வாகி அதிகாரம்: EMIS ID பாதுகாப்பாக மாற்று (வேறு பணியாளருக்கு இருந்தால் எச்சரிக்கை காட்டும்)" style="cursor:pointer; border:1px solid ${(!r.staffId || !/^\d{5,}$/.test(String(r.staffId).trim()) || /^(\d)\1+$/.test(String(r.staffId).trim())) ? "#dc2626" : "#60a5fa"}; background:${(!r.staffId || !/^\d{5,}$/.test(String(r.staffId).trim()) || /^(\d)\1+$/.test(String(r.staffId).trim())) ? "#fef2f2" : "#eff6ff"}; color:${(!r.staffId || !/^\d{5,}$/.test(String(r.staffId).trim()) || /^(\d)\1+$/.test(String(r.staffId).trim())) ? "#b91c1c" : "#1d4ed8"}; border-radius:5px; font-size:0.66rem; font-weight:900; padding:1px 5px; line-height:1.2;">✏️ EMIS</button></div>`
             : esc(r.staffId)
         }</td>
         ${!meta.isMarksForm ? `<td style="border:1px solid #cbd5e1; padding:3px 5px; font-weight:600; color:#475569; white-space:nowrap;">${esc(r.block)}</td>` : ""}
@@ -16932,9 +16932,17 @@ if (typeof window !== "undefined") {
         const sObj = extra.staff.find(s => s && String(s.id || s.staffId || "").trim() === newId);
         if (sObj) sameOwner = { name: sObj.name || sObj.nameTa || "", desig: sObj.desig || "", source: "School Staff Master", isDeleted: _isDelCur(newId) };
       }
-      if (!sameOwner && typeof EMIS_STAFF_DATA !== "undefined" && EMIS_STAFF_DATA && EMIS_STAFF_DATA.byUNo && EMIS_STAFF_DATA.byUNo[uNo] && EMIS_STAFF_DATA.byUNo[uNo][newId]) {
-        const bObj = EMIS_STAFF_DATA.byUNo[uNo][newId];
-        if (!_isDelCur(newId)) {
+      if (!sameOwner && typeof EMIS_STAFF_DATA !== "undefined" && EMIS_STAFF_DATA && EMIS_STAFF_DATA.byUNo && EMIS_STAFF_DATA.byUNo[uNo]) {
+        const bList = EMIS_STAFF_DATA.byUNo[uNo];
+        const bPool = EMIS_STAFF_DATA.pool || [];
+        let bObj = null;
+        if (Array.isArray(bList)) {
+          const hitArr = bList.find(r => Array.isArray(r) && String(r[1] || "").trim() === newId);
+          if (hitArr) bObj = { name: hitArr[2] || "", desig: bPool[hitArr[3]] || "" };
+        } else if (bList[newId]) {
+          bObj = bList[newId];
+        }
+        if (bObj && !_isDelCur(newId)) {
           sameOwner = { name: bObj.name || bObj.nameTa || "", desig: bObj.desig || "", source: "EMIS Baseline", isDeleted: false };
         }
       }
@@ -17050,6 +17058,10 @@ if (typeof window !== "undefined") {
         }
       }
       extra.ebs2026.restoredAtMap[newId] = nowMs + 1;
+      if (Array.isArray(extra.ebs2026.removedStaffIds)) {
+        extra.ebs2026.removedStaffIds = extra.ebs2026.removedStaffIds.filter(x => String(x || "").trim() !== newId);
+      }
+      if (typeof window.invalidateStaffMobileIndexV1212 === "function") window.invalidateStaffMobileIndexV1212();
       if (Array.isArray(extra.ebs2026.addedStaff)) {
         extra.ebs2026.addedStaff.forEach(ast => {
           if (!ast || typeof ast !== "object") return;
@@ -17128,6 +17140,7 @@ if (typeof window !== "undefined") {
         try { renderSchoolEbsModule(); } catch (_re) {}
       }
 
+      if (typeof window.invalidateStaffMobileIndexV1212 === "function") window.invalidateStaffMobileIndexV1212();
       document.getElementById("ebsEmisFixModalV1212").style.display = "none";
       if (typeof showToast === "function") {
         showToast(`✅ ${staffName || "பணியாளர்"}: EMIS ID '${oldId || "(காலி)"}' → '${newId}' எனப் பாதுகாப்பாக D1-இல் திருத்தப்பட்டது!`, "#15803d");
