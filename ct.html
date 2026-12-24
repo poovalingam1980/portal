@@ -1670,7 +1670,7 @@ async function loadSchoolResultData() {
   if (!asg) return;
   document.getElementById("hdrSchool").textContent = asg.schoolNameTa || asg.schoolNameEn || ("பள்ளி U.No: " + asg.uNo);
   document.getElementById("hdrTeacher").textContent = `👨‍🏫 ${state.session.nameTa || state.session.emisId} • ${asg.std}-ஆம் வகுப்பு (${asg.std}th - ${asg.secId})`;
-  await getWorkerToken(asg.uNo);
+  if (!state.token) await getWorkerToken(asg.uNo);
   const pkt = await d1ReadNode(`ceosvg_live/exam_result_analysis_by_uno/${asg.uNo}`);
   state.raPkt = (pkt && typeof pkt === "object") ? pkt : { terms: {} };
   updateSaveButtonBadgeV212();
@@ -1693,6 +1693,7 @@ function ctLogout() {
   if (state.dirty && !confirm("சேமிக்காத மதிப்பெண்கள் உள்ளன. வெளியேறவா? / Unsaved marks exist. Logout?")) return;
   localStorage.removeItem(SESSION_KEY);
   state.session = null;
+  state.token = "";
   state.raPkt = null;
   document.getElementById("viewApp").classList.add("hidden");
   document.getElementById("viewLogin").classList.remove("hidden");
@@ -1709,17 +1710,24 @@ document.getElementById("ctLoginForm").addEventListener("submit", async (e) => {
   if (!emis || !pass) { showErr("⚠️ EMIS ID மற்றும் கடவுச்சொல்லை உள்ளிடவும் / Enter EMIS ID & Password."); return; }
   btn.disabled = true; btn.textContent = "⏳ சரிபார்க்கப்படுகிறது / Verifying...";
   try {
-    await getWorkerToken("PRELOGIN");
-    const rec = await d1ReadNode(`ceosvg_live/class_teacher_auth/${encodeURIComponent(emis)}`);
-    if (!rec || !rec.passHash || !rec.uNo) {
-      showErr("❌ இந்த EMIS ID வகுப்பாசிரியராகப் பதிவு செய்யப்படவில்லை / Not mapped as Class Teacher.");
+    const resp = await fetch(`${WORKER_BASE}/auth/ct-login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ emisId: emis, password: pass })
+    });
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok || !data || !data.ok || !data.session) {
+      const errMsg = (data && data.message)
+        ? data.message
+        : "இந்த EMIS ID வகுப்பாசிரியராகப் பதிவு செய்யப்படவில்லை / Not mapped as Class Teacher.";
+      showErr("❌ " + errMsg);
       return;
     }
-    const h = await sha256Hex(`${emis}::${pass}`);
-    if (h !== rec.passHash) {
-      showErr("❌ கடவுச்சொல் தவறானது / Invalid Password (எ.கா / Ex: 9626@1980)");
-      return;
-    }
+    const rec = Object.assign({}, data.session, {
+      _token: data.token || "",
+      _tokenExp: Number(data.exp || 0)
+    });
+    state.token = data.token || "";
     state.session = rec;
     state.assignIdx = 0;
     localStorage.setItem(SESSION_KEY, JSON.stringify(rec));
@@ -1751,9 +1759,13 @@ document.getElementById("pwaInstallBanner").addEventListener("click", async () =
 
 try {
   const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
-  if (saved && saved.emisId && saved.uNo) {
+  const isExpired = saved && saved._tokenExp && Date.now() > Number(saved._tokenExp);
+  if (saved && saved.emisId && saved.uNo && !isExpired) {
+    if (saved._token) state.token = saved._token;
     state.session = saved;
     openAppView();
+  } else if (isExpired) {
+    localStorage.removeItem(SESSION_KEY);
   }
 } catch (e) {}
 </script>
