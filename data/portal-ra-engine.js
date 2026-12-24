@@ -8344,3 +8344,482 @@ window.portalHardRefreshAppV1097 = async function() {
   }
   setTimeout(ensureUnifiedRollNoSyncBtnV1143, 1800);
 })();
+
+// ============================================================================
+// v11.66: DAILY COMPLETED-SCHOOLS RESULT ANALYSIS ABSTRACT REPORT (VIEW + DIRECT PDF)
+// Exact 10th & 12th Management-wise Abstract matching official CEO Sivagangai format
+// ============================================================================
+(function initAdminDailyAbstractReportV1227() {
+  if (window.__ceosvgDailyAbstractV1227Loaded) return;
+  window.__ceosvgDailyAbstractV1227Loaded = true;
+
+  const EXAM_TITLE_EN_MAP = {
+    "2026_MIDTERM_1": "First Mid-Term Examination",
+    "2026_QUARTERLY": "Quarterly Examination",
+    "2026_MIDTERM_2": "Second Mid-Term Examination",
+    "2026_HALF_YEARLY": "Half Yearly Examination",
+    "2027_REVISION_1": "First Revision Examination",
+    "2027_REVISION_2": "Second Revision Examination",
+    "2027_REVISION_3": "Third Revision Examination",
+    "2027_SPECIAL_MODEL": "Special Model Examination"
+  };
+
+  function _pad2(n) { return String(n).padStart(2, "0"); }
+
+  function _formatDateTimeStamp(d) {
+    const dt = d || new Date();
+    const dd = _pad2(dt.getDate());
+    const mm = _pad2(dt.getMonth() + 1);
+    const yyyy = dt.getFullYear();
+    let hrs = dt.getHours();
+    const ampm = hrs >= 12 ? "PM" : "AM";
+    hrs = hrs % 12;
+    if (hrs === 0) hrs = 12;
+    const mins = _pad2(dt.getMinutes());
+    const secs = _pad2(dt.getSeconds());
+    return {
+      dateStr: `${dd}-${mm}-${yyyy}`,
+      fileDate: `${dd}${mm}${yyyy}`,
+      dateTimeStr: `${dd}-${mm}-${yyyy} ${ _pad2(hrs) }:${mins}:${secs} ${ampm}`
+    };
+  }
+
+  function _emptyBucket(key, label) {
+    return {
+      key, label, schools: 0,
+      stu: { b: 0, g: 0, t: 0 },
+      la: { b: 0, g: 0, t: 0 },
+      ab: { b: 0, g: 0, t: 0 },
+      hb: { b: 0, g: 0, t: 0 },
+      app: { b: 0, g: 0, t: 0 },
+      pass: { b: 0, g: 0, t: 0 },
+      fail: 0
+    };
+  }
+
+  function _addCalcToBucket(bkt, c) {
+    bkt.schools += 1;
+    bkt.stu.b += Number(c.emis && c.emis.m || 0);
+    bkt.stu.g += Number(c.emis && c.emis.f || 0);
+    bkt.stu.t += Number(c.emis && c.emis.t || 0);
+    bkt.la.b += Number(c.la && c.la.m || 0);
+    bkt.la.g += Number(c.la && c.la.f || 0);
+    bkt.la.t += Number(c.la && c.la.t || 0);
+    bkt.ab.b += Number(c.ab && c.ab.m || 0);
+    bkt.ab.g += Number(c.ab && c.ab.f || 0);
+    bkt.ab.t += Number(c.ab && c.ab.t || 0);
+    bkt.hb.b += Number(c.hb && c.hb.m || 0);
+    bkt.hb.g += Number(c.hb && c.hb.f || 0);
+    bkt.hb.t += Number(c.hb && c.hb.t || 0);
+    bkt.app.b += Number(c.appeared && c.appeared.m || 0);
+    bkt.app.g += Number(c.appeared && c.appeared.f || 0);
+    bkt.app.t += Number(c.appeared && c.appeared.t || 0);
+    bkt.pass.b += Number(c.passed && c.passed.m || 0);
+    bkt.pass.g += Number(c.passed && c.passed.f || 0);
+    bkt.pass.t += Number(c.passed && c.passed.t || 0);
+    bkt.fail += Number(c.failed && c.failed.t || 0);
+  }
+
+  function _normalizeMgmtKey(rawMgmt) {
+    const m = String(rawMgmt || "").trim().toUpperCase();
+    if (m === "1G" || m.includes("GOV")) return "1G";
+    if (m === "2A" || m.includes("AID")) return "2A";
+    if (m === "3P" || m.includes("PRI") || m.includes("PVT") || m.includes("MAT")) return "3P";
+    return "1G";
+  }
+
+  function _computeStdAbstract(stdStr, termKey, filterMode) {
+    const schools = (stdStr === "12")
+      ? (typeof getHssSchoolsListFor12th === "function" ? getHssSchoolsListFor12th() : [])
+      : (typeof getHighAndHigherSecSchoolsList === "function" ? getHighAndHigherSecSchoolsList() : []);
+
+    const buckets = {
+      "1G": _emptyBucket("1G", "GOVERNMENT"),
+      "2A": _emptyBucket("2A", "AIDED"),
+      "3P": _emptyBucket("3P", "PRIVATE")
+    };
+    const total = _emptyBucket("TOTAL", "TOTAL");
+    let totalDistrictSchools = schools.length;
+
+    schools.forEach(sch => {
+      if (typeof computeSchoolExamResultAnalysis !== "function") return;
+      const c = computeSchoolExamResultAnalysis(sch.uNo, termKey, stdStr);
+      if (!c || !c.hasStudentEntries) return;
+      const evalList = Array.isArray(c.evaluatedStudents) ? c.evaluatedStudents : [];
+      const pendingCount = evalList.filter(st => st && st.resultType === "PENDING").length;
+      const isFullyEntered = evalList.length > 0 && pendingCount === 0;
+      const isFinalSubmitted = Boolean(c.rec && (c.rec.isSubmitted || c.rec.finalSubmitted));
+
+      let include = false;
+      if (filterMode === "FINAL_SUBMITTED_ONLY") {
+        include = isFinalSubmitted && isFullyEntered;
+      } else if (filterMode === "ALL_ENTERED") {
+        include = (Number(c.appeared && c.appeared.t || 0) + Number(c.la && c.la.t || 0) + Number(c.ab && c.ab.t || 0) + Number(c.hb && c.hb.t || 0)) > 0;
+      } else {
+        // Default: COMPLETED_ONLY (100% students entered, 0 pending)
+        include = isFullyEntered;
+      }
+      if (!include) return;
+
+      const mk = _normalizeMgmtKey(sch.mgmt1);
+      _addCalcToBucket(buckets[mk], c);
+      _addCalcToBucket(total, c);
+    });
+
+    return {
+      stdStr,
+      totalDistrictSchools,
+      rows: [buckets["1G"], buckets["2A"], buckets["3P"]],
+      total
+    };
+  }
+
+  function _fmtNum(n) {
+    return Number(n || 0).toLocaleString("en-IN");
+  }
+
+  function _fmtPct(passT, appT) {
+    if (!appT || appT <= 0) return "0.00%";
+    return ((passT / appT) * 100).toFixed(2) + "%";
+  }
+
+  function _buildSingleStdTableHtml(data, examTitleEn) {
+    const titleText = `${data.stdStr}th Standard ${examTitleEn} - Result Analysis Report`;
+    const cellBase = "border:1px solid #334155; padding:5px 4px; text-align:center; font-size:11.5px; color:#0f172a; font-variant-numeric:tabular-nums;";
+    const totColBg = "background:#fef9c3; font-weight:800;";
+    const totalRowBg = "background:#fde6cd; font-weight:900;";
+
+    const bodyRows = data.rows.map((r, idx) => `
+      <tr>
+        <td style="${cellBase} font-weight:700;">${idx + 1}</td>
+        <td style="${cellBase} text-align:left; padding-left:7px; font-weight:800; white-space:nowrap;">${r.label}</td>
+        <td style="${cellBase} font-weight:800;">${_fmtNum(r.schools)}</td>
+        <td style="${cellBase}">${_fmtNum(r.stu.b)}</td>
+        <td style="${cellBase}">${_fmtNum(r.stu.g)}</td>
+        <td style="${cellBase} ${totColBg}">${_fmtNum(r.stu.t)}</td>
+        <td style="${cellBase}">${_fmtNum(r.la.b)}</td>
+        <td style="${cellBase}">${_fmtNum(r.la.g)}</td>
+        <td style="${cellBase} ${totColBg}">${_fmtNum(r.la.t)}</td>
+        <td style="${cellBase}">${_fmtNum(r.ab.b)}</td>
+        <td style="${cellBase}">${_fmtNum(r.ab.g)}</td>
+        <td style="${cellBase} ${totColBg}">${_fmtNum(r.ab.t)}</td>
+        <td style="${cellBase}">${_fmtNum(r.hb.b)}</td>
+        <td style="${cellBase}">${_fmtNum(r.hb.g)}</td>
+        <td style="${cellBase} ${totColBg}">${_fmtNum(r.hb.t)}</td>
+        <td style="${cellBase}">${_fmtNum(r.app.b)}</td>
+        <td style="${cellBase}">${_fmtNum(r.app.g)}</td>
+        <td style="${cellBase} ${totColBg}">${_fmtNum(r.app.t)}</td>
+        <td style="${cellBase}">${_fmtNum(r.pass.b)}</td>
+        <td style="${cellBase}">${_fmtNum(r.pass.g)}</td>
+        <td style="${cellBase} font-weight:800;">${_fmtNum(r.pass.t)}</td>
+        <td style="${cellBase} font-weight:800; color:#15803d;">${_fmtPct(r.pass.t, r.app.t)}</td>
+        <td style="${cellBase} font-weight:800; color:#b91c1c;">${_fmtNum(r.fail)}</td>
+      </tr>
+    `).join("");
+
+    const t = data.total;
+    return `
+      <div style="margin-bottom:14px;">
+        <table style="width:100%; border-collapse:collapse; table-layout:auto; background:#ffffff; font-family:'Segoe UI', Arial, sans-serif;">
+          <thead>
+            <tr>
+              <th colspan="23" style="border:1px solid #334155; background:#f8fafc; padding:7px 8px; text-align:center; font-size:13.5px; font-weight:900; color:#0f172a; letter-spacing:0.2px;">
+                ${titleText}
+              </th>
+            </tr>
+            <tr>
+              <th rowspan="2" style="${cellBase} font-weight:900; background:#ffffff; width:30px;">S.<br>N</th>
+              <th rowspan="2" style="${cellBase} font-weight:900; background:#ffffff; min-width:105px;">Management</th>
+              <th rowspan="2" style="${cellBase} font-weight:900; background:#ffffff; width:52px;">No.of<br>Schools</th>
+              <th colspan="3" style="${cellBase} font-weight:900; background:#e6f4ea;">No.of Students</th>
+              <th colspan="3" style="${cellBase} font-weight:900; background:#ffffff;">Long<br>Absent</th>
+              <th colspan="3" style="${cellBase} font-weight:900; background:#ffffff; color:#dc2626;">Absent</th>
+              <th colspan="3" style="${cellBase} font-weight:900; background:#ffffff;">Home Based<br>Students</th>
+              <th colspan="3" style="${cellBase} font-weight:900; background:#e0f2fe;">Appeared</th>
+              <th colspan="4" style="${cellBase} font-weight:900; background:#dcfce7;">Passed</th>
+              <th rowspan="2" style="${cellBase} font-weight:900; background:#fef08a; width:46px;">FAIL</th>
+            </tr>
+            <tr>
+              <th style="${cellBase} font-weight:800; background:#ffffff;">B</th>
+              <th style="${cellBase} font-weight:800; background:#ffffff;">G</th>
+              <th style="${cellBase} font-weight:800; background:#fef9c3;">Total</th>
+              <th style="${cellBase} font-weight:800; background:#ffffff;">B</th>
+              <th style="${cellBase} font-weight:800; background:#ffffff;">G</th>
+              <th style="${cellBase} font-weight:800; background:#fef9c3;">Total</th>
+              <th style="${cellBase} font-weight:800; background:#ffffff;">B</th>
+              <th style="${cellBase} font-weight:800; background:#ffffff;">G</th>
+              <th style="${cellBase} font-weight:800; background:#fef9c3;">Total</th>
+              <th style="${cellBase} font-weight:800; background:#ffffff;">B</th>
+              <th style="${cellBase} font-weight:800; background:#ffffff;">G</th>
+              <th style="${cellBase} font-weight:800; background:#fef9c3;">Total</th>
+              <th style="${cellBase} font-weight:800; background:#ffffff;">B</th>
+              <th style="${cellBase} font-weight:800; background:#ffffff;">G</th>
+              <th style="${cellBase} font-weight:800; background:#fef9c3;">Total</th>
+              <th style="${cellBase} font-weight:800; background:#ffffff;">B</th>
+              <th style="${cellBase} font-weight:800; background:#ffffff;">G</th>
+              <th style="${cellBase} font-weight:800; background:#ffffff;">Total</th>
+              <th style="${cellBase} font-weight:800; background:#ffffff;">Pass %</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${bodyRows}
+            <tr>
+              <td colspan="2" style="${cellBase} ${totalRowBg} font-size:12px;">TOTAL</td>
+              <td style="${cellBase} ${totalRowBg}">${_fmtNum(t.schools)}</td>
+              <td style="${cellBase} ${totalRowBg}">${_fmtNum(t.stu.b)}</td>
+              <td style="${cellBase} ${totalRowBg}">${_fmtNum(t.stu.g)}</td>
+              <td style="${cellBase} ${totalRowBg}">${_fmtNum(t.stu.t)}</td>
+              <td style="${cellBase} ${totalRowBg}">${_fmtNum(t.la.b)}</td>
+              <td style="${cellBase} ${totalRowBg}">${_fmtNum(t.la.g)}</td>
+              <td style="${cellBase} ${totalRowBg}">${_fmtNum(t.la.t)}</td>
+              <td style="${cellBase} ${totalRowBg}">${_fmtNum(t.ab.b)}</td>
+              <td style="${cellBase} ${totalRowBg}">${_fmtNum(t.ab.g)}</td>
+              <td style="${cellBase} ${totalRowBg}">${_fmtNum(t.ab.t)}</td>
+              <td style="${cellBase} ${totalRowBg}">${_fmtNum(t.hb.b)}</td>
+              <td style="${cellBase} ${totalRowBg}">${_fmtNum(t.hb.g)}</td>
+              <td style="${cellBase} ${totalRowBg}">${_fmtNum(t.hb.t)}</td>
+              <td style="${cellBase} ${totalRowBg}">${_fmtNum(t.app.b)}</td>
+              <td style="${cellBase} ${totalRowBg}">${_fmtNum(t.app.g)}</td>
+              <td style="${cellBase} ${totalRowBg}">${_fmtNum(t.app.t)}</td>
+              <td style="${cellBase} ${totalRowBg}">${_fmtNum(t.pass.b)}</td>
+              <td style="${cellBase} ${totalRowBg}">${_fmtNum(t.pass.g)}</td>
+              <td style="${cellBase} ${totalRowBg}">${_fmtNum(t.pass.t)}</td>
+              <td style="${cellBase} ${totalRowBg} color:#166534;">${_fmtPct(t.pass.t, t.app.t)}</td>
+              <td style="${cellBase} ${totalRowBg} color:#991b1b;">${_fmtNum(t.fail)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function _buildPrintableAbstractSheetHtml(termKey, filterMode, nowDate) {
+    const stamp = _formatDateTimeStamp(nowDate || new Date());
+    const examTitleEn = EXAM_TITLE_EN_MAP[termKey] || termKey;
+    const d10 = _computeStdAbstract("10", termKey, filterMode);
+    const d12 = _computeStdAbstract("12", termKey, filterMode);
+    const filterLabel = filterMode === "FINAL_SUBMITTED_ONLY"
+      ? "Final Submitted Schools Only"
+      : (filterMode === "ALL_ENTERED" ? "All Entered Schools (Partial + Completed)" : "Fully Completed Schools (100% Marks Entered)");
+
+    return {
+      stamp,
+      d10,
+      d12,
+      html: `
+        <div style="background:#ffffff; color:#0f172a; padding:12px 14px 10px 14px; font-family:'Segoe UI', Arial, sans-serif; box-sizing:border-box;">
+          <div style="text-align:center; border-bottom:2px solid #0f294a; padding-bottom:6px; margin-bottom:10px;">
+            <div style="font-size:15px; font-weight:900; color:#0f294a; letter-spacing:0.4px;">
+              CHIEF EDUCATIONAL OFFICE, SIVAGANGAI DISTRICT
+            </div>
+            <div style="font-size:11.5px; font-weight:700; color:#334155; margin-top:2px;">
+              Daily Result Analysis Abstract &bull; ${filterLabel} &bull; As on ${stamp.dateStr}
+              &nbsp;|&nbsp; 10th Completed: <strong>${d10.total.schools} / ${d10.totalDistrictSchools}</strong> Schools
+              &nbsp;|&nbsp; 12th Completed: <strong>${d12.total.schools} / ${d12.totalDistrictSchools}</strong> Schools
+            </div>
+          </div>
+
+          ${_buildSingleStdTableHtml(d10, examTitleEn)}
+          ${_buildSingleStdTableHtml(d12, examTitleEn)}
+
+          <div style="display:flex; justify-content:space-between; align-items:center; border-top:1.5px solid #94a3b8; padding-top:6px; margin-top:10px; font-size:10.5px; font-weight:700; color:#334155;">
+            <div>🌐 Portal: <strong style="color:#0f294a;">https://portal.ceosvg.in</strong> &nbsp;|&nbsp; Chief Educational Office, Sivagangai</div>
+            <div>🕒 Downloaded on: <strong style="color:#0f294a;">${stamp.dateTimeStr}</strong></div>
+          </div>
+        </div>
+      `
+    };
+  }
+
+  function _ensureModalDom() {
+    let modal = document.getElementById("admDailyAbstractReportModalV1227");
+    if (modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "admDailyAbstractReportModalV1227";
+    modal.style.cssText = "display:none; position:fixed; inset:0; z-index:10050; background:rgba(15,23,42,0.72); backdrop-filter:blur(3px); overflow-y:auto; padding:16px;";
+    modal.onclick = function(e) { if (e.target === modal) modal.style.display = "none"; };
+    modal.innerHTML = `
+      <div style="max-width:1280px; margin:8px auto; background:#ffffff; border-radius:14px; box-shadow:0 20px 55px rgba(15,23,42,0.4); overflow:hidden; border:2px solid #0f766e;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 16px; background:linear-gradient(135deg,#0f294a,#0f766e); color:#ffffff;">
+          <div>
+            <div style="font-size:1.05rem; font-weight:900;">📊 தினசரி தேர்ச்சிப் பகுப்பாய்வு சுருக்க அறிக்கை (10th &amp; 12th Daily Abstract Report)</div>
+            <div style="font-size:0.76rem; color:#ccfbf1; font-weight:700; margin-top:2px;">முழுமையாக மதிப்பெண் பதிவு செய்த பள்ளிகளின் நிர்வாகம் வாரியான (Government / Aided / Private) சுருக்க அறிக்கை &amp; நேரடி PDF பதிவிறக்கம்</div>
+          </div>
+          <button type="button" onclick="document.getElementById('admDailyAbstractReportModalV1227').style.display='none'" style="cursor:pointer; background:rgba(255,255,255,0.18); color:#fff; border:1px solid rgba(255,255,255,0.4); border-radius:8px; padding:5px 12px; font-weight:900; font-size:0.85rem;">✕ மூடு</button>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 16px; background:#f8fafc; border-bottom:1.5px solid #cbd5e1;">
+          <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+            <label style="font-size:0.78rem; font-weight:800; color:#0f294a;">தேர்வு:</label>
+            <select id="admAbstractTermSelectV1227" onchange="window.renderAdminDailyAbstractReportV1227()" style="padding:5px 10px; border-radius:7px; border:1.5px solid #0f766e; font-size:0.78rem; font-weight:800; color:#0f294a; background:#ffffff;">
+              <option value="2026_MIDTERM_1">1. முதல் இடைப்பருவத்தேர்வு</option>
+              <option value="2026_QUARTERLY">2. காலாண்டுத்தேர்வு</option>
+              <option value="2026_MIDTERM_2">3. இரண்டாம் இடைப்பருவத்தேர்வு</option>
+              <option value="2026_HALF_YEARLY" selected>4. அரையாண்டுத்தேர்வு</option>
+              <option value="2027_REVISION_1">5. முதல் திருப்புதல் தேர்வு</option>
+              <option value="2027_REVISION_2">6. இரண்டாம் திருப்புதல் தேர்வு</option>
+              <option value="2027_REVISION_3">7. மூன்றாம் திருப்புதல் தேர்வு</option>
+              <option value="2027_SPECIAL_MODEL">8. சிறப்பு மாதிரித்தேர்வு</option>
+            </select>
+            <label style="font-size:0.78rem; font-weight:800; color:#0f294a;">பள்ளிகள் வடிகட்டி:</label>
+            <select id="admAbstractFilterSelectV1227" onchange="window.renderAdminDailyAbstractReportV1227()" style="padding:5px 10px; border-radius:7px; border:1.5px solid #cbd5e1; font-size:0.78rem; font-weight:800; color:#0f294a; background:#ffffff;">
+              <option value="COMPLETED_ONLY" selected>✅ முழுமையாகப் பதிவு செய்த பள்ளிகள் (0 Pending)</option>
+              <option value="FINAL_SUBMITTED_ONLY">🔒 Final Submit செய்த பள்ளிகள் மட்டும்</option>
+              <option value="ALL_ENTERED">📋 பதிவு தொடங்கிய அனைத்துப் பள்ளிகள்</option>
+            </select>
+            <button type="button" id="admAbstractRefreshBtnV1227" onclick="window.refreshAdminDailyAbstractD1V1227()" style="cursor:pointer; padding:5px 11px; border-radius:7px; border:1.5px solid #0284c7; background:#e0f2fe; color:#0369a1; font-size:0.76rem; font-weight:900;">
+              🔄 Refresh D1
+            </button>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button type="button" id="admAbstractDirectPdfBtnV1227" onclick="window.downloadAdminDailyAbstractPdfV1227(this)" style="cursor:pointer; padding:6px 14px; border-radius:8px; border:none; background:linear-gradient(135deg,#dc2626,#b91c1c); color:#ffffff; font-size:0.80rem; font-weight:900; box-shadow:0 2px 8px rgba(185,28,28,0.28);">
+              📥 நேரடி PDF பதிவிறக்கு (A4 Landscape)
+            </button>
+            <button type="button" onclick="window.printAdminDailyAbstractV1227()" style="cursor:pointer; padding:6px 12px; border-radius:8px; border:1.5px solid #475569; background:#ffffff; color:#0f172a; font-size:0.78rem; font-weight:900;">
+              🖨️ அச்சிடு
+            </button>
+          </div>
+        </div>
+
+        <div id="admAbstractPreviewWrapV1227" style="padding:14px 16px; overflow-x:auto; background:#f1f5f9;">
+          <div id="admAbstractPreviewInnerV1227" style="min-width:1080px; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 2px 10px rgba(15,23,42,0.06);"></div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    return modal;
+  }
+
+  window.renderAdminDailyAbstractReportV1227 = function() {
+    const inner = document.getElementById("admAbstractPreviewInnerV1227");
+    if (!inner) return;
+    const termSel = document.getElementById("admAbstractTermSelectV1227");
+    const filtSel = document.getElementById("admAbstractFilterSelectV1227");
+    const termKey = (termSel && termSel.value) || (typeof _activeMidTermTermKey !== "undefined" ? _activeMidTermTermKey : "2026_HALF_YEARLY");
+    const filterMode = (filtSel && filtSel.value) || "COMPLETED_ONLY";
+    const built = _buildPrintableAbstractSheetHtml(termKey, filterMode, new Date());
+    inner.innerHTML = built.html;
+  };
+
+  window.openAdminDailyAbstractReportModalV1227 = function() {
+    const modal = _ensureModalDom();
+    const termSel = document.getElementById("admAbstractTermSelectV1227");
+    const curTerm = (document.getElementById("admMidTermExamSelect") && document.getElementById("admMidTermExamSelect").value)
+      || (typeof _activeMidTermTermKey !== "undefined" ? _activeMidTermTermKey : "2026_HALF_YEARLY");
+    if (termSel && curTerm) termSel.value = curTerm;
+    modal.style.display = "block";
+    window.renderAdminDailyAbstractReportV1227();
+  };
+
+  window.refreshAdminDailyAbstractD1V1227 = async function() {
+    const btn = document.getElementById("admAbstractRefreshBtnV1227");
+    const orig = btn ? btn.innerHTML : "";
+    if (btn) { btn.disabled = true; btn.innerHTML = "⏳ D1 ஏற்றுகிறது..."; }
+    try {
+      if (typeof refreshAdminResultAnalysisFromD1V1022 === "function") {
+        await refreshAdminResultAnalysisFromD1V1022();
+      }
+      window.renderAdminDailyAbstractReportV1227();
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerHTML = orig || "🔄 Refresh D1"; }
+    }
+  };
+
+  window.downloadAdminDailyAbstractPdfV1227 = async function(btnEl) {
+    const termSel = document.getElementById("admAbstractTermSelectV1227");
+    const filtSel = document.getElementById("admAbstractFilterSelectV1227");
+    const termKey = (termSel && termSel.value) || (typeof _activeMidTermTermKey !== "undefined" ? _activeMidTermTermKey : "2026_HALF_YEARLY");
+    const filterMode = (filtSel && filtSel.value) || "COMPLETED_ONLY";
+    const built = _buildPrintableAbstractSheetHtml(termKey, filterMode, new Date());
+
+    // Also refresh preview timestamp so screen matches downloaded PDF
+    const inner = document.getElementById("admAbstractPreviewInnerV1227");
+    if (inner) inner.innerHTML = built.html;
+
+    if (typeof window.html2canvas === "undefined" && typeof window.html2pdf === "undefined") {
+      window.printAdminDailyAbstractV1227();
+      return;
+    }
+
+    const origBtn = btnEl ? btnEl.innerHTML : "";
+    if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = "⏳ PDF உருவாக்கப்படுகிறது..."; }
+
+    const RENDER_W = 1180;
+    const tempWrap = document.createElement("div");
+    tempWrap.id = "ceosvgAbstractPdfWrapV1227_" + Date.now();
+    tempWrap.style.cssText = `position:absolute; left:0; top:0; width:${RENDER_W}px; min-width:${RENDER_W}px; max-width:${RENDER_W}px; background:#ffffff !important; z-index:-9999; opacity:0.01; pointer-events:none; overflow:visible !important;`;
+    tempWrap.innerHTML = `<div style="width:${RENDER_W}px; background:#ffffff; box-sizing:border-box;">${built.html}</div>`;
+    document.body.appendChild(tempWrap);
+
+    try {
+      const targetEl = tempWrap.firstElementChild;
+      await new Promise(r => setTimeout(r, 60));
+
+      let pdfDoc = null;
+      if (window.jspdf && window.jspdf.jsPDF) {
+        pdfDoc = new window.jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: "a4", compress: true });
+      } else if (window.jsPDF) {
+        pdfDoc = new window.jsPDF({ orientation: "landscape", unit: "mm", format: "a4", compress: true });
+      }
+
+      if (pdfDoc && typeof window.html2canvas === "function") {
+        const canvas = await window.html2canvas(targetEl, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: "#ffffff",
+          width: RENDER_W,
+          windowWidth: RENDER_W,
+          scrollX: 0,
+          scrollY: 0,
+          logging: false
+        });
+        const imgData = canvas.toDataURL("image/jpeg", 0.96);
+        const pageW = 297, pageH = 210, marginX = 7, marginY = 7;
+        const maxW = pageW - marginX * 2;
+        const maxH = pageH - marginY * 2;
+        const ratio = Math.min(maxW / canvas.width, maxH / canvas.height);
+        const drawW = canvas.width * ratio;
+        const drawH = canvas.height * ratio;
+        const drawX = (pageW - drawW) / 2;
+        const drawY = marginY;
+        pdfDoc.setFillColor(255, 255, 255);
+        pdfDoc.rect(0, 0, pageW, pageH, "F");
+        pdfDoc.addImage(imgData, "JPEG", drawX, drawY, drawW, drawH, undefined, "FAST");
+        const fname = `CEOSVG_Result_Analysis_Abstract_${termKey}_${built.stamp.fileDate}.pdf`;
+        pdfDoc.save(fname);
+      } else if (typeof window.html2pdf === "function") {
+        const fname = `CEOSVG_Result_Analysis_Abstract_${termKey}_${built.stamp.fileDate}.pdf`;
+        await window.html2pdf().set({
+          margin: [6, 6, 6, 6],
+          filename: fname,
+          image: { type: "jpeg", quality: 0.96 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", width: RENDER_W, windowWidth: RENDER_W },
+          jsPDF: { unit: "mm", format: "a4", orientation: "landscape" }
+        }).from(targetEl).save();
+      }
+      if (typeof showToast === "function") {
+        showToast("✅ தினசரி தேர்ச்சி சுருக்க அறிக்கை PDF பதிவிறக்கம் செய்யப்பட்டது!", "#15803d");
+      }
+    } catch (err) {
+      console.error("Daily Abstract PDF error:", err);
+      if (typeof showToast === "function") {
+        showToast("⚠️ PDF உருவாக்கத்தில் பிழை: " + (err && err.message ? err.message : err), "#dc2626");
+      }
+    } finally {
+      if (tempWrap && tempWrap.parentNode) tempWrap.parentNode.removeChild(tempWrap);
+      if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origBtn || "📥 நேரடி PDF பதிவிறக்கு (A4 Landscape)"; }
+    }
+  };
+
+  window.printAdminDailyAbstractV1227 = function() {
+    const termSel = document.getElementById("admAbstractTermSelectV1227");
+    const filtSel = document.getElementById("admAbstractFilterSelectV1227");
+    const termKey = (termSel && termSel.value) || (typeof _activeMidTermTermKey !== "undefined" ? _activeMidTermTermKey : "2026_HALF_YEARLY");
+    const filterMode = (filtSel && filtSel.value) || "COMPLETED_ONLY";
+    const built = _buildPrintableAbstractSheetHtml(termKey, filterMode, new Date());
+    const w = window.open("", "_blank", "width=1200,height=800");
+    if (!w) return;
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>CEOSVG Daily Result Analysis Abstract</title><style>@page{size:A4 landscape;margin:8mm;}body{margin:0;background:#fff;}</style></head><body>${built.html}<script>window.onload=function(){window.print();};</script></body></html>`);
+    w.document.close();
+  };
+})();
