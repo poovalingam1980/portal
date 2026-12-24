@@ -1,5 +1,5 @@
 // ============================================================================
-// CEOSVG v1.00: SIVAGANGAI DISTRICT EDUCATIONAL ADMINISTRATIVE GIS MAP
+// CEOSVG v1.01: SIVAGANGAI DISTRICT EDUCATIONAL ADMINISTRATIVE GIS MAP
 // Zero-API-Key Leaflet.js + OpenStreetMap / Esri Satellite / CartoDB Voyager
 // Features: 309 Schools, 12 Blocks, 10th/12th Pass % Heatmap, Exam Centres,
 //           5/10/15 km Haversine Radius Tool, Multi-Stop Inspection Route, GPS Audit
@@ -41,26 +41,45 @@
     if (window.L && typeof window.L.map === "function") return Promise.resolve(window.L);
     if (_leafletPromise) return _leafletPromise;
     _leafletPromise = new Promise((resolve, reject) => {
+      const cssUrls = [
+        "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css",
+        "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css",
+        "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      ];
       if (!document.getElementById("ceosvgLeafletCssV100")) {
-        const link = document.createElement("link");
-        link.id = "ceosvgLeafletCssV100";
-        link.rel = "stylesheet";
-        link.href = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css";
-        document.head.appendChild(link);
+        let cssIdx = 0;
+        const loadCss = () => {
+          if (cssIdx >= cssUrls.length) return;
+          const link = document.createElement("link");
+          link.id = "ceosvgLeafletCssV100";
+          link.rel = "stylesheet";
+          link.href = cssUrls[cssIdx++];
+          link.onerror = () => { link.remove(); loadCss(); };
+          document.head.appendChild(link);
+        };
+        loadCss();
       }
-      const sc = document.createElement("script");
-      sc.src = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js";
-      sc.async = true;
-      sc.onload = () => (window.L ? resolve(window.L) : reject(new Error("Leaflet failed to initialize")));
-      sc.onerror = () => {
-        const fb = document.createElement("script");
-        fb.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
-        fb.async = true;
-        fb.onload = () => (window.L ? resolve(window.L) : reject(new Error("Leaflet fallback failed")));
-        fb.onerror = () => reject(new Error("இணைய இணைப்பு காரணமாக Leaflet வரைபடம் ஏற்ற முடியவில்லை."));
-        document.head.appendChild(fb);
+      const jsUrls = [
+        "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js",
+        "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js",
+        "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      ];
+      let idx = 0;
+      const tryNext = () => {
+        if (window.L && typeof window.L.map === "function") { resolve(window.L); return; }
+        if (idx >= jsUrls.length) {
+          _leafletPromise = null;
+          reject(new Error("இணைய இணைப்பு காரணமாக Leaflet வரைபடம் ஏற்ற முடியவில்லை."));
+          return;
+        }
+        const sc = document.createElement("script");
+        sc.src = jsUrls[idx++];
+        sc.async = true;
+        sc.onload = () => (window.L && typeof window.L.map === "function" ? resolve(window.L) : tryNext());
+        sc.onerror = () => tryNext();
+        document.head.appendChild(sc);
       };
-      document.head.appendChild(sc);
+      tryNext();
     });
     return _leafletPromise;
   }
@@ -356,7 +375,7 @@
     if (modal) return modal;
     modal = document.createElement("div");
     modal.id = "admGisMapModalV1242";
-    modal.style.cssText = "display:none; position:fixed; inset:0; z-index:99990; background:#0f172a; flex-direction:column; width:100vw; height:100vh; overflow:hidden;";
+    modal.style.cssText = "display:none; position:fixed; inset:0; z-index:100020; background:#0f172a; flex-direction:column; width:100vw; height:100vh; overflow:hidden;";
     modal.innerHTML = `
       <!-- Top GIS Focus Header -->
       <div style="background:linear-gradient(135deg,#0f172a 0%,#1e293b 60%,#0f3d3e 100%); color:#ffffff; padding:8px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid rgba(255,255,255,0.14);">
@@ -435,19 +454,28 @@
   }
 
   window.openCeosvgDistrictGisMapV100 = async function() {
-    const modal = _ensureModalDom();
-    modal.style.display = "flex";
-    _schoolPointsCache = _buildSchoolPoints();
-
-    const blkSel = document.getElementById("gisBlockSelV100");
-    if (blkSel && blkSel.options.length <= 1) {
-      const blocks = Array.from(new Set(_schoolPointsCache.map(p => p.block).filter(Boolean))).sort();
-      blkSel.innerHTML = `<option value="">அனைத்து 12 ஒன்றியம்</option>` + blocks.map(b => `<option value="${_esc(b)}">${_esc(b)}</option>`).join("");
-    }
-
     try {
+      const modal = _ensureModalDom();
+      modal.style.display = "flex";
+      const canvasEl = document.getElementById("ceosvgGisMapCanvasV100");
+      if (!_map && canvasEl) {
+        canvasEl.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100%;background:#0f172a;color:#e2e8f0;font-weight:800;font-size:0.95rem;gap:10px;">🗺️ சிவகங்கை மாவட்ட GIS வரைபடம் ஏற்றப்படுகிறது...</div>`;
+      }
+      try {
+        _schoolPointsCache = _buildSchoolPoints();
+      } catch (_bpErr) {
+        _schoolPointsCache = [];
+      }
+
+      const blkSel = document.getElementById("gisBlockSelV100");
+      if (blkSel && blkSel.options.length <= 1) {
+        const blocks = Array.from(new Set(_schoolPointsCache.map(p => p.block).filter(Boolean))).sort();
+        blkSel.innerHTML = `<option value="">அனைத்து 12 ஒன்றியம்</option>` + blocks.map(b => `<option value="${_esc(b)}">${_esc(b)}</option>`).join("");
+      }
+
       const L = await _ensureLeafletLoaded();
       if (!_map) {
+        if (canvasEl) canvasEl.innerHTML = "";
         _map = L.map("ceosvgGisMapCanvasV100", { zoomControl: true }).setView(SVG_CENTER, 10);
         _tileLayers = {
           STREET: L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", { attribution: "© OpenStreetMap © CARTO", maxZoom: 19 }),
@@ -460,8 +488,14 @@
         _routeLayer = L.layerGroup().addTo(_map);
       }
       setTimeout(() => { try { _map.invalidateSize(); } catch (_e) {} _renderMarkersAndList(); }, 120);
+      setTimeout(() => { try { _map.invalidateSize(); } catch (_e) {} }, 420);
     } catch (err) {
-      if (typeof showToast === "function") showToast("⚠️ GIS வரைபடம் ஏற்றப் பிழை: " + (err && err.message ? err.message : err), "#dc2626");
+      const msg = err && err.message ? err.message : String(err);
+      const canvasEl = document.getElementById("ceosvgGisMapCanvasV100");
+      if (!_map && canvasEl) {
+        canvasEl.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;background:#1e293b;color:#fecaca;padding:24px;text-align:center;font-weight:800;">⚠️ GIS வரைபடம் ஏற்ற முடியவில்லை: ${_esc(msg)}</div>`;
+      }
+      if (typeof showToast === "function") showToast("⚠️ GIS வரைபடம் ஏற்றப் பிழை: " + msg, "#dc2626");
     }
   };
 
