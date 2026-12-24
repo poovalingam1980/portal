@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="ta">
 <head>
-<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v12.18)</title>
+<title>portal.ceosvg.in | முதன்மைக் கல்வி அலுவலகம், சிவகங்கை (v12.21)</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <script>
 // === CEOSVG v11.49: Auto-Detect Newer Live index.html & Bypass Stale Browser Cache ===
 (function(){
-  var CUR_VER = "v12.18";
+  var CUR_VER = "v12.21";
   document.addEventListener("DOMContentLoaded", function() {
     var b = document.getElementById("portalVersionLoginBadge");
     if (b) b.textContent = "பதிப்பு " + CUR_VER;
@@ -1315,6 +1315,94 @@ document.addEventListener("click", function(ev) {
   }
 }
 </style>
+<style id="festiveLoginAnimCssV1220">
+/* === v12.21: CHRISTMAS & NEW YEAR 2027 LOGIN LEFT-PANEL FESTIVE ANIMATION === */
+#viewAuth .modern-signin-left {
+  position: relative;
+}
+#viewAuth .svg-map-showcase {
+  position: relative;
+  z-index: 3;
+}
+.festive-left-stage-v1220 {
+  display: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+.festive-left-stage-v1220.active {
+  display: block;
+}
+.festive-flake-v1220 {
+  position: absolute;
+  top: -24px;
+  color: #ffffff;
+  user-select: none;
+  will-change: transform, opacity;
+  animation: festiveSnowFallV1220 var(--dur, 9s) linear var(--del, 0s) infinite;
+  text-shadow: 0 0 8px rgba(191, 219, 254, 0.85);
+}
+.festive-flake-v1220.gold {
+  color: #fde047;
+  text-shadow: 0 0 10px rgba(253, 224, 71, 0.85);
+}
+.festive-star-v1220 {
+  position: absolute;
+  color: #fde047;
+  font-size: var(--sz, 13px);
+  opacity: 0.25;
+  animation: festiveTwinkleV1220 var(--dur, 2.8s) ease-in-out var(--del, 0s) infinite;
+  text-shadow: 0 0 10px rgba(253, 224, 71, 0.9);
+}
+.festive-left-badge-v1220 {
+  display: none;
+  position: relative;
+  z-index: 3;
+  margin-top: 14px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(15, 41, 74, 0.52);
+  border: 1px solid rgba(253, 224, 71, 0.55);
+  box-shadow: 0 6px 20px rgba(7, 22, 44, 0.28), inset 0 0 12px rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.35px;
+  text-align: center;
+  animation: festiveBadgeGlowV1220 3.4s ease-in-out infinite;
+}
+.festive-left-badge-v1220.active {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+@keyframes festiveSnowFallV1220 {
+  0% { transform: translate3d(0, -10px, 0) rotate(0deg); opacity: 0; }
+  12% { opacity: var(--op, 0.65); }
+  50% { transform: translate3d(var(--drift, 18px), 52vh, 0) rotate(180deg); opacity: var(--op, 0.65); }
+  90% { opacity: var(--op, 0.55); }
+  100% { transform: translate3d(calc(var(--drift, 18px) * -0.5), 108vh, 0) rotate(360deg); opacity: 0; }
+}
+@keyframes festiveTwinkleV1220 {
+  0%, 100% { opacity: 0.28; transform: scale(0.82); }
+  50% { opacity: 1; transform: scale(1.22); }
+}
+@keyframes festiveBadgeGlowV1220 {
+  0%, 100% { box-shadow: 0 6px 20px rgba(7, 22, 44, 0.28), 0 0 0 0 rgba(253, 224, 71, 0.22); }
+  50% { box-shadow: 0 8px 24px rgba(7, 22, 44, 0.35), 0 0 14px 2px rgba(253, 224, 71, 0.36); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .festive-flake-v1220,
+  .festive-star-v1220,
+  .festive-left-badge-v1220 {
+    animation: none !important;
+  }
+}
+</style>
 </head>
 <body class="auth-mode">
 <div class="container">
@@ -1383,11 +1471,14 @@ document.addEventListener("click", function(ev) {
 <div class="sphere-3d sphere-3d-md"></div>
 <div class="sphere-3d sphere-3d-corner"></div>
 <!-- Sivaganga District Map Clean Showcase (No Animations, Enlarged) -->
+<!-- v12.20: Christmas & New Year 2027 Festive Snowfall & Twinkling Stars Layer -->
+<div id="festiveLeftStageV1220" class="festive-left-stage-v1220" aria-hidden="true"></div>
 <div class="svg-map-showcase" onclick="openSvgMapModal()" title="சிவகங்கை மாவட்டம் - 12 ஒன்றியங்கள் வரைபடம் (பெரிதாக்கிப் பார்க்க சொடுக்கவும்)">
 <div class="map-inner-canvas">
 <img src="" class="svg-district-map-img" alt="சிவகங்கை மாவட்டம் - 12 ஒன்றியங்கள் வரைபடம்">
 </div>
 </div>
+<div id="festiveLeftBadgeV1220" class="festive-left-badge-v1220">🎄 Merry Christmas &bull; ✨ Welcome 2027</div>
 </div>
 <!-- RIGHT WHITE UNIFIED SINGLE-WINDOW SIGN-IN PANEL -->
 <div class="modern-signin-right">
@@ -9720,6 +9811,76 @@ label[for] { cursor: pointer; }
   window.addEventListener("hashchange", checkHashPreload);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", checkHashPreload);
   else checkHashPreload();
+})();
+</script>
+<script id="festiveLoginAnimJsV1220">
+// === v12.21: CHRISTMAS & NEW YEAR 2027 LOGIN LEFT-PANEL FESTIVE ENGINE (AUTO-SHOWS DEC 20 - JAN 7) ===
+(function initFestiveLoginSeasonV1220() {
+  function runFestiveSetup() {
+    var now = new Date();
+    var m = now.getMonth() + 1;
+    var d = now.getDate();
+    var y = now.getFullYear();
+
+    // Active window: Dec 20 through Jan 7 (auto-expires Jan 8)
+    var isDecSeason = (m === 12 && d >= 20);
+    var isJanSeason = (m === 1 && d <= 7);
+    if (!isDecSeason && !isJanSeason) return;
+
+    var targetYear = isDecSeason ? (y + 1) : y;
+    var stage = document.getElementById("festiveLeftStageV1220");
+    var badge = document.getElementById("festiveLeftBadgeV1220");
+
+    if (badge) {
+      if (isDecSeason && d <= 26) {
+        badge.textContent = "🎄 Merry Christmas  •  ✨ Welcome " + targetYear;
+      } else if (isDecSeason && d >= 27) {
+        badge.textContent = "🎆 Welcome " + targetYear + "  •  ✨ இனிய புத்தாண்டு";
+      } else {
+        badge.textContent = "🎉 Happy New Year " + targetYear + "  •  ✨ இனிய புத்தாண்டு நல்வாழ்த்துக்கள்";
+      }
+    }
+
+    if (stage && !stage.hasChildNodes()) {
+      var glyphs = ["❄", "✦", "❄", "•", "✧", "❄"];
+      var frag = document.createDocumentFragment();
+      for (var i = 0; i < 18; i++) {
+        var fl = document.createElement("span");
+        var isGold = (i % 4 === 1);
+        fl.className = "festive-flake-v1220" + (isGold ? " gold" : "");
+        fl.textContent = glyphs[i % glyphs.length];
+        fl.style.left = ((i * 5.6 + (i % 3) * 1.9) % 96) + "%";
+        fl.style.fontSize = (9 + (i % 4) * 3.5) + "px";
+        fl.style.setProperty("--dur", (7.5 + (i % 5) * 1.7) + "s");
+        fl.style.setProperty("--del", ((i * 0.65) % 8).toFixed(2) + "s");
+        fl.style.setProperty("--drift", ((i % 2 === 0 ? 1 : -1) * (12 + (i % 4) * 7)) + "px");
+        fl.style.setProperty("--op", (isGold ? 0.72 : (0.36 + (i % 3) * 0.16)).toFixed(2));
+        frag.appendChild(fl);
+      }
+      var starCoords = [[8, 9], [20, 6], [82, 8], [91, 16], [12, 78], [88, 76], [76, 22], [28, 15]];
+      for (var s = 0; s < starCoords.length; s++) {
+        var st = document.createElement("span");
+        st.className = "festive-star-v1220";
+        st.textContent = "✦";
+        st.style.left = starCoords[s][0] + "%";
+        st.style.top = starCoords[s][1] + "%";
+        st.style.setProperty("--sz", (10 + (s % 3) * 3) + "px");
+        st.style.setProperty("--dur", (2.1 + (s % 4) * 0.6) + "s");
+        st.style.setProperty("--del", (s * 0.35).toFixed(2) + "s");
+        frag.appendChild(st);
+      }
+      stage.appendChild(frag);
+    }
+
+    if (stage) stage.classList.add("active");
+    if (badge) badge.classList.add("active");
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", runFestiveSetup);
+  } else {
+    runFestiveSetup();
+  }
 })();
 </script>
 </body>
