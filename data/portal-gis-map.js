@@ -1,5 +1,5 @@
 // ============================================================================
-// CEOSVG v1.09: SIVAGANGAI DISTRICT (Direct Google Maps JS API + Top-Layer Labels + TA/EN Switch + KML Export) EDUCATIONAL ADMINISTRATIVE GIS MAP
+// CEOSVG v1.10: SIVAGANGAI DISTRICT (Cloudflare D1 Google Maps Key Sync + Top-Layer Labels + TA/EN Switch + KML Export) EDUCATIONAL ADMINISTRATIVE GIS MAP
 // Zero-API-Key Leaflet.js + OpenStreetMap / Esri Satellite / CartoDB Voyager
 // Features: 309 Schools, 12 Blocks, 10th/12th Pass % Heatmap, Exam Centres,
 //           5/10/15 km Haversine Radius Tool, Multi-Stop Inspection Route, GPS Audit
@@ -9,6 +9,13 @@
   // (restricted to https://portal.ceosvg.in/* in Google Cloud Console), OR enter it live via the "🔑 G-Maps" button.
   const CEOSVG_DEFAULT_GMAPS_API_KEY = "";
   const CEOSVG_GMAPS_STORAGE_KEY = "ceosvg_gmaps_js_api_key_v108";
+  const CEOSVG_GMAPS_D1_STORE_PATH = "ceosvg_live/stores/CEOSVG_GIS_GMAPS_CONFIG_V1";
+  const CEOSVG_GPS_D1_STORE_PATH = "ceosvg_live/stores/CEOSVG_GIS_GPS_OVERRIDES_V1";
+  let _cloudGpsOverridesV110 = {};
+  let _cloudGpsSyncPromiseV110 = null;
+  let _cloudGmapsApiKeyV110 = "";
+  let _cloudGmapsMetaV110 = null;
+  let _cloudGmapsSyncPromiseV110 = null;
   let _gmapsSdkPromise = null;
   let _gmapsLoadedKey = "";
   let _gmapsMutantPromise = null;
@@ -1137,6 +1144,8 @@
       }
       window.setCeosvgGisViewKindV105(_viewKind);
       _updateGmapsKeyBtnBadgeV108();
+      _syncGmapsKeyFromD1V110(false);
+      _syncGpsOverridesFromD1V110(false);
       _ensurePracticalCentresLoadedV106();
 
       const L = await _ensureLeafletLoaded();
@@ -1189,7 +1198,18 @@
     _renderMarkersAndList();
   };
 
+  function _getGmapsD1EndpointV110() {
+    if (typeof buildFirebaseEndpoint === "function") {
+      return buildFirebaseEndpoint(CEOSVG_GMAPS_D1_STORE_PATH);
+    }
+    const wBase = (typeof getWorkerBaseV85 === "function")
+      ? getWorkerBaseV85()
+      : "https://ceosvg-fb-cache.poovalingam1980.workers.dev";
+    return `${wBase}/${CEOSVG_GMAPS_D1_STORE_PATH}.json`;
+  }
+
   function _getGmapsApiKeyV108() {
+    if (_cloudGmapsApiKeyV110) return _cloudGmapsApiKeyV110;
     try {
       const saved = String(localStorage.getItem(CEOSVG_GMAPS_STORAGE_KEY) || "").trim();
       if (saved) return saved;
@@ -1201,11 +1221,195 @@
     const btn = document.getElementById("gisGmapsKeyBtnV108");
     if (!btn) return;
     const hasKey = !!_getGmapsApiKeyV108();
+    const isCloud = !!(_cloudGmapsMetaV110 && _cloudGmapsMetaV110.apiKey);
     btn.style.background = hasKey ? "#15803d" : "rgba(37,99,235,0.28)";
     btn.style.borderColor = hasKey ? "#4ade80" : "#93c5fd";
     btn.style.color = "#ffffff";
-    btn.textContent = hasKey ? _t("🔑 G-Maps ✓", "🔑 G-Maps ✓") : _t("🔑 G-Maps", "🔑 G-Maps");
+    btn.textContent = isCloud ? "☁️ G-Maps ✓" : (hasKey ? "🔑 G-Maps ✓" : "🔑 G-Maps");
   }
+
+  async function _syncGmapsKeyFromD1V110(forceRefresh) {
+    if (!forceRefresh && _cloudGmapsSyncPromiseV110) return _cloudGmapsSyncPromiseV110;
+    _cloudGmapsSyncPromiseV110 = (async () => {
+      try {
+        const url = _getGmapsD1EndpointV110();
+        const resp = await fetch(url, { cache: "no-store" });
+        if (resp && resp.ok) {
+          const data = await resp.json();
+          if (data && typeof data === "object") {
+            const k = String(data.apiKey || "").trim();
+            if (k && k.length >= 20) {
+              _cloudGmapsApiKeyV110 = k;
+              _cloudGmapsMetaV110 = data;
+              try { localStorage.setItem(CEOSVG_GMAPS_STORAGE_KEY, k); } catch (_e) {}
+            } else if (data.clearedAt) {
+              _cloudGmapsApiKeyV110 = "";
+              _cloudGmapsMetaV110 = null;
+              try { localStorage.removeItem(CEOSVG_GMAPS_STORAGE_KEY); } catch (_e) {}
+            }
+          }
+        }
+      } catch (_err) {}
+      _updateGmapsKeyBtnBadgeV108();
+      return _getGmapsApiKeyV108();
+    })();
+    return _cloudGmapsSyncPromiseV110;
+  }
+
+  async function _saveGmapsKeyToD1V110(apiKey, isClear) {
+    const payload = isClear
+      ? { apiKey: "", clearedAt: new Date().toISOString(), source: "CEOSVG_D1_CLOUD_V110" }
+      : { apiKey: apiKey, updatedAt: new Date().toISOString(), source: "CEOSVG_D1_CLOUD_V110" };
+    const url = _getGmapsD1EndpointV110();
+    const resp = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (!resp || !resp.ok) {
+      throw new Error("Cloudflare D1 HTTP " + (resp ? resp.status : "ERR"));
+    }
+    if (isClear) {
+      _cloudGmapsApiKeyV110 = "";
+      _cloudGmapsMetaV110 = null;
+    } else {
+      _cloudGmapsApiKeyV110 = apiKey;
+      _cloudGmapsMetaV110 = payload;
+    }
+    return true;
+  }
+
+  function _getD1StoreUrlV110(storePath) {
+    if (typeof buildFirebaseEndpoint === "function") {
+      return buildFirebaseEndpoint(storePath);
+    }
+    const wBase = (typeof getWorkerBaseV85 === "function")
+      ? getWorkerBaseV85()
+      : "https://ceosvg-fb-cache.poovalingam1980.workers.dev";
+    return `${wBase}/${storePath}.json`;
+  }
+
+  function _applyGpsOverridesLocallyV110(overridesMap) {
+    if (!overridesMap || typeof overridesMap !== "object") return 0;
+    let applied = 0;
+    Object.keys(overridesMap).forEach(uKey => {
+      const rec = overridesMap[uKey];
+      if (!rec) return;
+      const latNum = parseFloat(rec.lat);
+      const lngNum = parseFloat(rec.lng);
+      if (!Number.isFinite(latNum) || !Number.isFinite(lngNum)) return;
+      if (latNum < BOUNDS_CHECK.minLat || latNum > BOUNDS_CHECK.maxLat || lngNum < BOUNDS_CHECK.minLng || lngNum > BOUNDS_CHECK.maxLng) return;
+      const latStr = latNum.toFixed(6);
+      const lngStr = lngNum.toFixed(6);
+      if (typeof masterSchools !== "undefined" && Array.isArray(masterSchools)) {
+        const s = masterSchools.find(m => m && String(m.uNo).trim() === String(uKey).trim());
+        if (s && (String(s.latitude || "") !== latStr || String(s.longitude || "") !== lngStr)) {
+          s.latitude = latStr;
+          s.longitude = lngStr;
+          applied++;
+        }
+      }
+      if (typeof getSchoolExtra === "function" && typeof saveSchoolExtra === "function") {
+        const ex = getSchoolExtra(uKey);
+        if (ex && (String(ex.latitude || "") !== latStr || String(ex.longitude || "") !== lngStr)) {
+          ex.latitude = latStr;
+          ex.longitude = lngStr;
+          if (ex.ebs2026 && ex.ebs2026.f1) {
+            ex.ebs2026.f1.latitude = latStr;
+            ex.ebs2026.f1.longitude = lngStr;
+          }
+          try { saveSchoolExtra(uKey, ex); } catch (_e) {}
+        }
+      }
+    });
+    if (applied > 0 && typeof safeSetStorage === "function" && typeof masterSchools !== "undefined") {
+      try { safeSetStorage("CEOSVG_MASTER_SCHOOLS", masterSchools); } catch (_e) {}
+    }
+    return applied;
+  }
+
+  async function _syncGpsOverridesFromD1V110(forceRefresh) {
+    if (!forceRefresh && _cloudGpsSyncPromiseV110) return _cloudGpsSyncPromiseV110;
+    _cloudGpsSyncPromiseV110 = (async () => {
+      try {
+        const resp = await fetch(_getD1StoreUrlV110(CEOSVG_GPS_D1_STORE_PATH), { cache: "no-store" });
+        if (resp && resp.ok) {
+          const data = await resp.json();
+          if (data && typeof data === "object") {
+            _cloudGpsOverridesV110 = data;
+            const cnt = _applyGpsOverridesLocallyV110(data);
+            if (cnt > 0) {
+              _schoolPointsCache = _buildSchoolPoints();
+              _renderMarkersAndList();
+            }
+          }
+        }
+      } catch (_e) {}
+      return _cloudGpsOverridesV110;
+    })();
+    return _cloudGpsSyncPromiseV110;
+  }
+
+  window.syncAllLocalGpsToD1V110 = async function() {
+    const btn = document.getElementById("gisSyncAllGpsD1BtnV110");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = _t("⏳ D1-இல் சேமிக்கப்படுகிறது...", "⏳ Syncing to D1...");
+    }
+    try {
+      const pts = _buildSchoolPoints().filter(p => p.inDistrict);
+      const merged = Object.assign({}, _cloudGpsOverridesV110 || {});
+      const nowIso = new Date().toISOString();
+      pts.forEach(p => {
+        merged[String(p.uNo).trim()] = {
+          lat: Number(p.lat).toFixed(6),
+          lng: Number(p.lng).toFixed(6),
+          nameEn: p.nameEn || "",
+          updatedAt: nowIso
+        };
+        if (typeof masterSchools !== "undefined" && Array.isArray(masterSchools)) {
+          const s = masterSchools.find(m => m && String(m.uNo).trim() === String(p.uNo).trim());
+          if (s) {
+            s.latitude = Number(p.lat).toFixed(6);
+            s.longitude = Number(p.lng).toFixed(6);
+          }
+        }
+      });
+      const r1 = await fetch(_getD1StoreUrlV110(CEOSVG_GPS_D1_STORE_PATH), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(merged)
+      });
+      let r2Ok = false;
+      if (typeof masterSchools !== "undefined" && Array.isArray(masterSchools) && masterSchools.length > 0) {
+        const r2 = await fetch(_getD1StoreUrlV110("ceosvg_live/stores/CEOSVG_MASTER_SCHOOLS"), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(masterSchools)
+        });
+        r2Ok = !!(r2 && r2.ok);
+      }
+      if (!r1 || !r1.ok) throw new Error("D1 HTTP " + (r1 ? r1.status : "ERR"));
+      _cloudGpsOverridesV110 = merged;
+      if (typeof safeSetStorage === "function" && typeof masterSchools !== "undefined") {
+        try { safeSetStorage("CEOSVG_MASTER_SCHOOLS", masterSchools); } catch (_e) {}
+      }
+      if (typeof showToast === "function") {
+        showToast(_t(`☁️ அனைத்து ${pts.length} பள்ளிகளின் GPS விவரங்களும் Cloudflare D1-இல் நிரந்தரமாகப் புதுப்பிக்கப்பட்டன!`, `☁️ All ${pts.length} schools' GPS coordinates permanently updated in Cloudflare D1!`), "#15803d", true);
+      }
+      const ov = document.getElementById("gisQuickFixOverlayV104");
+      if (ov) ov.style.display = "none";
+    } catch (err) {
+      if (typeof showToast === "function") {
+        showToast(_t("⚠️ D1 GPS ஒத்திசைவுப் பிழை: ", "⚠️ D1 GPS Sync Error: ") + (err && err.message ? err.message : err), "#dc2626");
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = _t("☁️ அனைத்து 309 GPS-ஐயும் D1-இல் சேமி", "☁️ Sync All GPS to Cloudflare D1");
+      }
+    }
+  };
 
   function _loadScriptOnceV108(url) {
     return new Promise((resolve, reject) => {
@@ -1297,13 +1501,18 @@
       document.body.appendChild(modal);
     }
     const curKey = _getGmapsApiKeyV108();
-    const statusBadge = curKey
-      ? `<span style="background:#dcfce7;color:#166534;border:1px solid #86efac;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:900;">✅ ${_t("API Key இணைக்கப்பட்டுள்ளது", "API Key Connected")}</span>`
-      : `<span style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:900;">⚪ ${_t("இன்னும் இணைக்கப்படவில்லை", "Not Connected Yet")}</span>`;
+    const isCloud = !!(_cloudGmapsMetaV110 && _cloudGmapsMetaV110.apiKey);
+    const updatedTxt = (_cloudGmapsMetaV110 && _cloudGmapsMetaV110.updatedAt)
+      ? ` (${String(_cloudGmapsMetaV110.updatedAt).slice(0, 10)})` : "";
+    const statusBadge = isCloud
+      ? `<span style="background:#dcfce7;color:#166534;border:1px solid #4ade80;padding:2px 9px;border-radius:999px;font-size:0.72rem;font-weight:900;">☁️ ${_t("Cloudflare D1-இல் நிரந்தரமாகச் சேமிக்கப்பட்டுள்ளது", "Synced in Cloudflare D1 Cloud")}${_esc(updatedTxt)}</span>`
+      : (curKey
+        ? `<span style="background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;padding:2px 9px;border-radius:999px;font-size:0.72rem;font-weight:900;">💻 ${_t("இந்த உலாவியில் மட்டும் உள்ளது — Cloud-இல் சேமிக்கவும்", "Local Browser Only — Click Save to Sync Cloud")}</span>`
+        : `<span style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:2px 9px;border-radius:999px;font-size:0.72rem;font-weight:900;">⚪ ${_t("இன்னும் இணைக்கப்படவில்லை", "Not Connected Yet")}</span>`);
     modal.innerHTML = `
-      <div style="width:100%;max-width:500px;background:#ffffff;border-radius:14px;border:1.5px solid #cbd5e1;box-shadow:0 24px 60px rgba(0,0,0,0.45);overflow:hidden;font-family:system-ui,-apple-system,sans-serif;">
+      <div style="width:100%;max-width:520px;background:#ffffff;border-radius:14px;border:1.5px solid #cbd5e1;box-shadow:0 24px 60px rgba(0,0,0,0.45);overflow:hidden;font-family:system-ui,-apple-system,sans-serif;">
         <div style="background:linear-gradient(135deg,#0f172a,#1d4ed8);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div style="font-weight:900;font-size:0.92rem;">🔑 ${_t("Google Maps JavaScript API இணைப்பு", "Google Maps JavaScript API Setup")}</div>
+          <div style="font-weight:900;font-size:0.92rem;">☁️ ${_t("Google Maps API — Cloudflare D1 நிரந்தர இணைப்பு", "Google Maps API — Cloudflare D1 Cloud Sync")}</div>
           <button type="button" onclick="document.getElementById('ceosvgGmapsKeyModalV108').style.display='none'" style="cursor:pointer;border:none;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 9px;font-weight:900;">✕</button>
         </div>
         <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;color:#0f172a;font-size:0.8rem;">
@@ -1315,35 +1524,54 @@
             <label style="display:block;font-weight:900;margin-bottom:4px;">${_t("Google Maps JavaScript API Key (AIza...)", "Google Maps JavaScript API Key (AIza...)")}</label>
             <input type="text" id="ceosvgGmapsKeyInputV108" value="${_esc(curKey)}" placeholder="AIzaSy..." style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid #94a3b8;border-radius:8px;font-family:monospace;font-size:0.82rem;font-weight:700;">
           </div>
-          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:9px 11px;font-size:0.74rem;line-height:1.45;color:#334155;">
-            <div style="font-weight:900;color:#0f172a;margin-bottom:3px;">🛡️ ${_t("பாதுகாப்புக் குறிப்பு (Google Cloud Console):", "Security Checklist (Google Cloud Console):")}</div>
-            <div>1. <b>Maps JavaScript API</b> ${_t("மட்டும் Enable செய்யவும்.", "enabled under APIs & Services.")}</div>
-            <div>2. <b>Website restrictions (HTTP Referrer):</b> <code style="background:#e2e8f0;padding:1px 4px;border-radius:4px;">https://portal.ceosvg.in/*</code></div>
-            <div>3. ${_t("இந்த Key உங்கள் உலாவியில் (localStorage) மட்டும் பாதுகாப்பாகச் சேமிக்கப்படும்.", "Saved locally in your browser (localStorage). For permanent portal-wide use, paste in CEOSVG_DEFAULT_GMAPS_API_KEY inside data/portal-gis-map.js.")}</div>
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:9px 11px;font-size:0.74rem;line-height:1.48;color:#14532d;">
+            <div style="font-weight:900;color:#166534;margin-bottom:3px;">☁️ ${_t("Cloudflare D1 நிரந்தரப் பாதுகாப்பு முறை:", "Cloudflare D1 Permanent Cloud Sync:")}</div>
+            <div>• ${_t("இங்கே ஒருமுறை சேமித்தால், உங்கள் Key <b>Cloudflare D1 (ceosvg-portal-db)</b>-இல் சேமிக்கப்பட்டுப் போர்டலைத் திறக்கும் அனைத்துக் கணினிகளிலும்/மொபைல்களிலும் தானாக இயங்கும்.", "Saving once stores your key in <b>Cloudflare D1 (ceosvg-portal-db)</b> so it loads automatically across all computers & mobiles.")}</div>
+            <div>• ${_t("Public GitHub கோப்பில் உங்கள் API Key எங்கும் வெளிப்படாது.", "Your API Key is never exposed in Public GitHub source files.")}</div>
+            <div>• ${_t("Google Cloud Console-இல் <b>Website restriction:</b>", "Ensure Google Cloud Console has <b>Website restriction:</b>")} <code style="background:#dcfce7;padding:1px 4px;border-radius:4px;">https://portal.ceosvg.in/*</code></div>
           </div>
           <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:4px;">
-            ${curKey ? `<button type="button" onclick="window.clearCeosvgGmapsKeyV108()" style="cursor:pointer;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;border-radius:8px;padding:7px 12px;font-weight:900;font-size:0.76rem;">🗑️ ${_t("நீக்கு", "Clear Key")}</button>` : ""}
+            ${curKey ? `<button type="button" id="ceosvgGmapsClearBtnV110" onclick="window.clearCeosvgGmapsKeyV108()" style="cursor:pointer;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;border-radius:8px;padding:7px 12px;font-weight:900;font-size:0.76rem;">🗑️ ${_t("Cloud & Local நீக்கு", "Clear Cloud & Local")}</button>` : ""}
             <button type="button" onclick="document.getElementById('ceosvgGmapsKeyModalV108').style.display='none'" style="cursor:pointer;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;border-radius:8px;padding:7px 12px;font-weight:800;font-size:0.76rem;">${_t("ரத்து", "Cancel")}</button>
-            <button type="button" onclick="window.saveCeosvgGmapsKeyV108()" style="cursor:pointer;border:none;background:#1d4ed8;color:#fff;border-radius:8px;padding:7px 14px;font-weight:900;font-size:0.78rem;">✅ ${_t("சேமித்து Google Maps திற", "Save & Activate Google Maps")}</button>
+            <button type="button" id="ceosvgGmapsSaveBtnV110" onclick="window.saveCeosvgGmapsKeyV108()" style="cursor:pointer;border:none;background:#15803d;color:#fff;border-radius:8px;padding:7px 14px;font-weight:900;font-size:0.78rem;">☁️ ${_t("Cloud-இல் சேமித்து Google Maps திற", "Save to Cloud D1 & Activate")}</button>
           </div>
         </div>
       </div>`;
     modal.style.display = "flex";
   };
 
-  window.saveCeosvgGmapsKeyV108 = function() {
+  window.saveCeosvgGmapsKeyV108 = async function() {
     const inp = document.getElementById("ceosvgGmapsKeyInputV108");
+    const saveBtn = document.getElementById("ceosvgGmapsSaveBtnV110");
     const val = String(inp ? inp.value : "").trim();
     if (!val || val.length < 20) {
       if (typeof showToast === "function") showToast(_t("⚠️ சரியான Google Maps API Key-ஐ (AIza...) உள்ளிடவும்.", "⚠️ Please enter a valid Google Maps API Key (AIza...)."), "#d97706");
       return;
     }
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = _t("⏳ Cloud D1-இல் சேமிக்கப்படுகிறது...", "⏳ Saving to Cloud D1...");
+    }
     try { localStorage.setItem(CEOSVG_GMAPS_STORAGE_KEY, val); } catch (_e) {}
+    _cloudGmapsApiKeyV110 = val;
     _gmapsSdkPromise = null;
     _gmapsLoadedKey = "";
+    let d1Ok = false;
+    try {
+      d1Ok = await _saveGmapsKeyToD1V110(val, false);
+    } catch (_d1Err) {
+      d1Ok = false;
+    }
     const modal = document.getElementById("ceosvgGmapsKeyModalV108");
     if (modal) modal.style.display = "none";
     _updateGmapsKeyBtnBadgeV108();
+    if (typeof showToast === "function") {
+      if (d1Ok) {
+        showToast(_t("☁️ API Key Cloudflare D1-இல் நிரந்தரமாகச் சேமிக்கப்பட்டது! இனி அனைத்துக் கணினிகளிலும் தானாக இயங்கும்.", "☁️ API Key permanently saved to Cloudflare D1! Auto-synced for all devices."), "#15803d");
+      } else {
+        showToast(_t("⚠️ இந்த உலாவியில் சேமிக்கப்பட்டது; ஆனால் Cloud D1 இணைப்பு தோல்வி. மீண்டும் முயற்சிக்கவும்.", "⚠️ Saved locally, but Cloud D1 sync failed. Please retry."), "#d97706");
+      }
+    }
     const targetLayer = _pendingGmapsLayerKey || "G_HYBRID";
     _pendingGmapsLayerKey = "";
     const sel = document.getElementById("gisBasemapSelV100");
@@ -1351,10 +1579,18 @@
     window.setCeosvgGisBasemapV100(targetLayer);
   };
 
-  window.clearCeosvgGmapsKeyV108 = function() {
+  window.clearCeosvgGmapsKeyV108 = async function() {
+    const clrBtn = document.getElementById("ceosvgGmapsClearBtnV110");
+    if (clrBtn) {
+      clrBtn.disabled = true;
+      clrBtn.textContent = _t("⏳ நீக்கப்படுகிறது...", "⏳ Clearing...");
+    }
     try { localStorage.removeItem(CEOSVG_GMAPS_STORAGE_KEY); } catch (_e) {}
+    _cloudGmapsApiKeyV110 = "";
+    _cloudGmapsMetaV110 = null;
     _gmapsSdkPromise = null;
     _gmapsLoadedKey = "";
+    try { await _saveGmapsKeyToD1V110("", true); } catch (_e) {}
     const modal = document.getElementById("ceosvgGmapsKeyModalV108");
     if (modal) modal.style.display = "none";
     _updateGmapsKeyBtnBadgeV108();
@@ -1363,14 +1599,17 @@
       sel.value = "OSM";
       window.setCeosvgGisBasemapV100("OSM");
     }
-    if (typeof showToast === "function") showToast(_t("✅ Google Maps API Key நீக்கப்பட்டது.", "✅ Google Maps API Key cleared."), "#0f766e");
+    if (typeof showToast === "function") showToast(_t("✅ Google Maps API Key Cloud D1 மற்றும் உலாவியிலிருந்து நீக்கப்பட்டது.", "✅ Google Maps API Key cleared from Cloud D1 & browser."), "#0f766e");
   };
 
   window.setCeosvgGisBasemapV100 = async function(key) {
     if (!key) return;
     const isGoogle = String(key).startsWith("G_");
     if (isGoogle) {
-      const apiKey = _getGmapsApiKeyV108();
+      let apiKey = _getGmapsApiKeyV108();
+      if (!apiKey) {
+        apiKey = await _syncGmapsKeyFromD1V110(false);
+      }
       if (!apiKey) {
         const sel = document.getElementById("gisBasemapSelV100");
         if (sel) sel.value = _activeTileKey || "OSM";
@@ -1663,8 +1902,9 @@
           <button type="button" onclick="window.openCeosvgGisQuickFixModalV104('${_esc(p.uNo)}')" style="cursor:pointer;border:none;background:#0d9488;color:#fff;border-radius:7px;padding:6px 10px;font-size:0.73rem;font-weight:900;white-space:nowrap;">📍 GPS சேர்</button>
         </div>
       `).join("") : `<div style="padding:14px;text-align:center;color:#15803d;font-weight:900;">✅ அனைத்து 309 பள்ளிகளுக்கும் சரியான GPS உள்ளது!</div>`}
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid #e2e8f0;">
-        <button type="button" onclick="window.exportCeosvgGisAuditCsvV100()" style="cursor:pointer;border:1px solid #d97706;background:#fffbeb;color:#b45309;border-radius:7px;padding:6px 12px;font-size:0.75rem;font-weight:900;">📥 பிழை அறிக்கை CSV</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid #e2e8f0;">
+        <button type="button" id="gisSyncAllGpsD1BtnV110" onclick="window.syncAllLocalGpsToD1V110()" style="cursor:pointer;border:none;background:#15803d;color:#fff;border-radius:7px;padding:6px 12px;font-size:0.75rem;font-weight:900;">☁️ ${_t("அனைத்து GPS-ஐயும் D1-இல் சேமி", "Sync All GPS to Cloudflare D1")}</button>
+        <button type="button" onclick="window.exportCeosvgGisAuditCsvV100()" style="cursor:pointer;border:1px solid #d97706;background:#fffbeb;color:#b45309;border-radius:7px;padding:6px 12px;font-size:0.75rem;font-weight:900;">📥 ${_t("பிழை அறிக்கை CSV", "Audit CSV")}</button>
       </div>
     `;
     ov.style.display = "flex";
@@ -1737,7 +1977,7 @@
     if (bn) bn.style.display = "none";
   };
 
-  window.saveCeosvgGisQuickFixV104 = function(uNo) {
+  window.saveCeosvgGisQuickFixV104 = async function(uNo) {
     const lat = parseFloat((document.getElementById("gisQuickLatV104")?.value || "").trim());
     const lng = parseFloat((document.getElementById("gisQuickLngV104")?.value || "").trim());
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < BOUNDS_CHECK.minLat || lat > BOUNDS_CHECK.maxLat || lng < BOUNDS_CHECK.minLng || lng > BOUNDS_CHECK.maxLng) {
@@ -1746,26 +1986,66 @@
     }
     const latStr = lat.toFixed(6);
     const lngStr = lng.toFixed(6);
+    const uKey = String(uNo).trim();
     if (typeof propagateSchoolAndHmDetailsEverywhere === "function") {
-      propagateSchoolAndHmDetailsEverywhere(uNo, { latitude: latStr, longitude: lngStr, adminEditedV1: true, editedBy: "ADMIN_GIS", updatedAt: Date.now() });
-    } else if (typeof masterSchools !== "undefined" && Array.isArray(masterSchools)) {
-      const s = masterSchools.find(m => m && String(m.uNo) === String(uNo));
+      propagateSchoolAndHmDetailsEverywhere(uKey, { latitude: latStr, longitude: lngStr, adminEditedV1: true, editedBy: "ADMIN_GIS", updatedAt: Date.now() });
+    }
+    if (typeof masterSchools !== "undefined" && Array.isArray(masterSchools)) {
+      const s = masterSchools.find(m => m && String(m.uNo).trim() === uKey);
       if (s) { s.latitude = latStr; s.longitude = lngStr; }
     }
     if (typeof safeSetStorage === "function" && typeof masterSchools !== "undefined") {
-      window._activeSyncTargetUNo = String(uNo);
+      window._activeSyncTargetUNo = uKey;
       safeSetStorage("CEOSVG_MASTER_SCHOOLS", masterSchools);
     }
     if (typeof saveSchoolExtra === "function" && typeof getSchoolExtra === "function") {
-      const ex = getSchoolExtra(uNo);
-      if (ex) { ex.latitude = latStr; ex.longitude = lngStr; saveSchoolExtra(uNo, ex); }
+      const ex = getSchoolExtra(uKey);
+      if (ex) {
+        ex.latitude = latStr;
+        ex.longitude = lngStr;
+        if (ex.ebs2026 && ex.ebs2026.f1) {
+          ex.ebs2026.f1.latitude = latStr;
+          ex.ebs2026.f1.longitude = lngStr;
+        }
+        saveSchoolExtra(uKey, ex);
+      }
     }
     const ov = document.getElementById("gisQuickFixOverlayV104");
     if (ov) ov.style.display = "none";
     _schoolPointsCache = _buildSchoolPoints();
     _renderMarkersAndList();
-    setTimeout(() => window.focusCeosvgGisSchoolV100(uNo), 200);
-    if (typeof showToast === "function") showToast(`✅ U.No ${uNo} பள்ளியின் GPS (${latStr}, ${lngStr}) D1-இல் சேமிக்கப்பட்டது!`, "#15803d", true);
+    setTimeout(() => window.focusCeosvgGisSchoolV100(uKey), 200);
+
+    // Directly persist to Cloudflare D1 (CEOSVG_GIS_GPS_OVERRIDES_V1 + CEOSVG_MASTER_SCHOOLS)
+    let d1Saved = false;
+    try {
+      const merged = Object.assign({}, _cloudGpsOverridesV110 || {});
+      merged[uKey] = { lat: latStr, lng: lngStr, updatedAt: new Date().toISOString() };
+      const r1 = await fetch(_getD1StoreUrlV110(CEOSVG_GPS_D1_STORE_PATH), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(merged)
+      });
+      if (r1 && r1.ok) {
+        _cloudGpsOverridesV110 = merged;
+        d1Saved = true;
+      }
+      if (typeof masterSchools !== "undefined" && Array.isArray(masterSchools) && masterSchools.length > 0) {
+        await fetch(_getD1StoreUrlV110("ceosvg_live/stores/CEOSVG_MASTER_SCHOOLS"), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(masterSchools)
+        }).catch(() => {});
+      }
+    } catch (_d1Err) {}
+
+    if (typeof showToast === "function") {
+      if (d1Saved) {
+        showToast(`☁️ U.No ${uKey} பள்ளியின் GPS (${latStr}, ${lngStr}) Cloudflare D1-இல் நிரந்தரமாகச் சேமிக்கப்பட்டது!`, "#15803d", true);
+      } else {
+        showToast(`⚠️ U.No ${uKey} GPS உலாவியில் சேமிக்கப்பட்டது; ஆனால் D1 இணைப்பு தோல்வி — '⚠️ GPS பிழை ➔ D1-இல் சேமி' அழுத்தவும்.`, "#d97706", true);
+      }
+    }
   };
 
 
