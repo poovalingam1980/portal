@@ -1,5 +1,5 @@
 // ============================================================================
-// CEOSVG v1.05: SIVAGANGAI DISTRICT (12-Block Vector + HS/HSS Symbols + Exam Centre Export) EDUCATIONAL ADMINISTRATIVE GIS MAP
+// CEOSVG v1.06: SIVAGANGAI DISTRICT (12-Block Vector Zoom/Pan + HS/HSS + Public & Practical Centres) EDUCATIONAL ADMINISTRATIVE GIS MAP
 // Zero-API-Key Leaflet.js + OpenStreetMap / Esri Satellite / CartoDB Voyager
 // Features: 309 Schools, 12 Blocks, 10th/12th Pass % Heatmap, Exam Centres,
 //           5/10/15 km Haversine Radius Tool, Multi-Stop Inspection Route, GPS Audit
@@ -14,7 +14,15 @@
   let _routeLayer = null;
   let _maskLayer = null;
   let _viewKind = "VECTOR"; // VECTOR (12-Block Clean Map) | LEAFLET (Live OSM/Sat GIS)
-  let _showPassDetails = false; // Pass % shown ONLY on demand
+  let _prac10Cache = null;
+  let _prac12Cache = null;
+  let _pracFetchStarted = false;
+  let _vecZoom = 1;
+  let _vecPanX = 0;
+  let _vecPanY = 0;
+  let _vecBaseVb = { x: 18, y: 95, w: 920, h: 920 };
+  let _vecDragState = null;
+  let _vecDidDrag = false;
   let _showCentreLabels = false; // Optional Exam Centre numbers on Vector map
   let _showPinsOnVector = true; // Show HS (●) & HSS (◆) markers on 12-Block Vector map
   let _districtOnly = true; // Sivagangai-only spotlight mask ON by default
@@ -100,7 +108,7 @@
     ];
   }
   let _pickModeUNo = ""; // When set, clicking map picks GPS for this school
-  let _activeMode = "MGMT"; // MGMT | PASS10 | PASS12 | CENTRES
+  let _activeMode = "MGMT"; // MGMT | CENTRES | PRACTICAL
   let _radiusKm = 10;
   let _selectedRadiusUNo = "";
   let _routeStops = []; // array of school objects
@@ -322,6 +330,80 @@
     return _leafletPromise;
   }
 
+  function _readLocalPracDataV106(globalVar, localKey) {
+    if (globalVar && Array.isArray(globalVar.centres)) return globalVar;
+    try {
+      const raw = localStorage.getItem(localKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.centres)) return parsed;
+      }
+    } catch (_e) {}
+    return null;
+  }
+
+  async function _ensurePracticalCentresLoadedV106() {
+    if (!_prac10Cache) _prac10Cache = _readLocalPracDataV106(window._ceosvgPrac10LiveDataV1125, "CEOSVG_PRACTICAL_10TH_MAPPING_V1");
+    if (!_prac12Cache) _prac12Cache = _readLocalPracDataV106(window._ceosvgPrac12LiveDataV1124, "CEOSVG_PRACTICAL_12TH_MAPPING_V1");
+    if (_pracFetchStarted || typeof buildFirebaseEndpoint !== "function") return;
+    _pracFetchStarted = true;
+    let updated = false;
+    try {
+      if (!_prac10Cache || !Array.isArray(_prac10Cache.centres) || !_prac10Cache.centres.length) {
+        const r10 = await fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_PRACTICAL_10TH_MAPPING_V1"));
+        if (r10 && r10.ok) {
+          const d10 = await r10.json();
+          if (d10 && Array.isArray(d10.centres) && d10.centres.length) {
+            _prac10Cache = d10;
+            window._ceosvgPrac10LiveDataV1125 = d10;
+            try { localStorage.setItem("CEOSVG_PRACTICAL_10TH_MAPPING_V1", JSON.stringify(d10)); } catch (_e) {}
+            updated = true;
+          }
+        }
+      }
+    } catch (_e10) {}
+    try {
+      if (!_prac12Cache || !Array.isArray(_prac12Cache.centres) || !_prac12Cache.centres.length) {
+        const r12 = await fetch(buildFirebaseEndpoint("ceosvg_live/stores/CEOSVG_PRACTICAL_12TH_MAPPING_V1"));
+        if (r12 && r12.ok) {
+          const d12 = await r12.json();
+          if (d12 && Array.isArray(d12.centres) && d12.centres.length) {
+            _prac12Cache = d12;
+            window._ceosvgPrac12LiveDataV1124 = d12;
+            try { localStorage.setItem("CEOSVG_PRACTICAL_12TH_MAPPING_V1", JSON.stringify(d12)); } catch (_e) {}
+            updated = true;
+          }
+        }
+      }
+    } catch (_e12) {}
+    if (updated) {
+      _schoolPointsCache = _buildSchoolPoints();
+      _renderMarkersAndList();
+    }
+  }
+
+  function _extractPracticalMapV106(dataObj, fallbackLabel) {
+    const map = {};
+    if (!dataObj || !Array.isArray(dataObj.centres)) return map;
+    dataObj.centres.forEach(c => {
+      if (!c) return;
+      const code = String(c.centreNo || c.centreCode || c.cNo || fallbackLabel).trim();
+      let hostU = String(c.hostUNo || "").trim();
+      if (!hostU && Array.isArray(c.schools)) {
+        const hObj = c.schools.find(x => x && x.isHost && x.uNo);
+        if (hObj) hostU = String(hObj.uNo).trim();
+      }
+      if (hostU) {
+        map[hostU] = {
+          code,
+          schoolsCount: Array.isArray(c.schools) ? c.schools.length : 1,
+          zone: String(c.zone || "").trim()
+        };
+      }
+    });
+    return map;
+  }
+
   function _buildSchoolPoints() {
     const list = (typeof masterSchools !== "undefined" && Array.isArray(masterSchools)) ? masterSchools : [];
     const c10Map = {};
@@ -332,7 +414,10 @@
     if (typeof INITIAL_EXAM_CENTRES !== "undefined" && Array.isArray(INITIAL_EXAM_CENTRES)) {
       INITIAL_EXAM_CENTRES.forEach(c => { if (c && c.uNo) c12Map[String(c.uNo).trim()] = c.centreNo || c.cNo || "12th Centre"; });
     }
-    const termKey = (typeof _activeMidTermTermKey !== "undefined" && _activeMidTermTermKey) ? _activeMidTermTermKey : "2026_HALF_YEARLY";
+    const p10Data = _prac10Cache || _readLocalPracDataV106(window._ceosvgPrac10LiveDataV1125, "CEOSVG_PRACTICAL_10TH_MAPPING_V1");
+    const p12Data = _prac12Cache || _readLocalPracDataV106(window._ceosvgPrac12LiveDataV1124, "CEOSVG_PRACTICAL_12TH_MAPPING_V1");
+    const prac10Map = _extractPracticalMapV106(p10Data, "10th Prac");
+    const prac12Map = _extractPracticalMapV106(p12Data, "12th Prac");
 
     return list.map(s => {
       const uNo = String(s.uNo || "").trim();
@@ -344,21 +429,11 @@
       const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0;
       const inDistrict = hasCoords && lat >= BOUNDS_CHECK.minLat && lat <= BOUNDS_CHECK.maxLat && lng >= BOUNDS_CHECK.minLng && lng <= BOUNDS_CHECK.maxLng;
 
-      let p10 = null, p12 = null;
-      if (typeof computeSchoolExamResultAnalysis === "function") {
-        try {
-          const r10 = computeSchoolExamResultAnalysis(uNo, termKey, "10");
-          if (r10 && (r10.hasStudentEntries || (r10.rec && r10.rec.isSubmitted))) p10 = { pct: Number(r10.passPctNum || 0), str: r10.passPctStr || "0%", app: Number((r10.appeared && r10.appeared.t) || 0) };
-        } catch (_e10) {}
-        if (String(s.level || "").toUpperCase() === "HSS") {
-          try {
-            const r12 = computeSchoolExamResultAnalysis(uNo, termKey, "12");
-            if (r12 && (r12.hasStudentEntries || (r12.rec && r12.rec.isSubmitted))) p12 = { pct: Number(r12.passPctNum || 0), str: r12.passPctStr || "0%", app: Number((r12.appeared && r12.appeared.t) || 0) };
-          } catch (_e12) {}
-        }
-      }
+      const c10Val = c10Map[uNo] || String(s.centre10 || extra.centre10 || "").trim();
+      const c12Val = c12Map[uNo] || String(s.centre12 || extra.centre12 || "").trim();
+      const pr10 = prac10Map[uNo] || null;
+      const pr12 = prac12Map[uNo] || null;
 
-      const staffCount = Array.isArray(extra.staff) ? extra.staff.length : 0;
       return {
         uNo,
         udise: String(s.udiseNo || ""),
@@ -373,23 +448,23 @@
         lng: hasCoords ? lng : null,
         hasCoords,
         inDistrict,
-        c10: c10Map[uNo] || "",
-        c12: c12Map[uNo] || "",
-        isStateBoard: _isStateBoardMgmt(s.mgmt1),
-        p10,
-        p12,
-        staffCount
+        c10: c10Val,
+        c12: c12Val,
+        pr10: pr10 ? pr10.code : "",
+        pr10Schools: pr10 ? pr10.schoolsCount : 0,
+        pr12: pr12 ? pr12.code : "",
+        pr12Schools: pr12 ? pr12.schoolsCount : 0,
+        isStateBoard: _isStateBoardMgmt(s.mgmt1)
       };
     });
   }
 
   function _getPinStyle(pt) {
-    if (_activeMode === "PASS10" || _activeMode === "PASS12") {
-      const p = _activeMode === "PASS12" ? pt.p12 : pt.p10;
-      if (!p) return { fill: "#94a3b8", stroke: "#475569", r: 6 };
-      if (p.pct >= 90) return { fill: "#16a34a", stroke: "#14532d", r: 8 };
-      if (p.pct >= 70) return { fill: "#f59e0b", stroke: "#92400e", r: 8 };
-      return { fill: "#dc2626", stroke: "#7f1d1d", r: 9 };
+    if (_activeMode === "PRACTICAL") {
+      if (pt.pr10 && pt.pr12) return { fill: "#db2777", stroke: "#831843", r: 9 };
+      if (pt.pr10) return { fill: "#0d9488", stroke: "#134e4a", r: 8 };
+      if (pt.pr12) return { fill: "#ea580c", stroke: "#7c2d12", r: 8 };
+      return { fill: "#cbd5e1", stroke: "#64748b", r: 5 };
     }
     if (_activeMode === "CENTRES") {
       if (pt.c10 && pt.c12) return { fill: "#7c3aed", stroke: "#2e1065", r: 9 };
@@ -411,16 +486,11 @@
       `<span style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:1px 6px;border-radius:4px;font-weight:800;">${ _esc(pt.level || "-") } • ${ _esc(mgmtLabel) }</span>`,
       `<span style="background:${pt.isStateBoard ? '#ecfdf5' : '#fef3c7'};color:${pt.isStateBoard ? '#047857' : '#92400e'};border:1px solid ${pt.isStateBoard ? '#a7f3d0' : '#fcd34d'};padding:1px 6px;border-radius:4px;font-weight:900;">${pt.isStateBoard ? 'மாநிலப் பாடத்திட்டம்' : 'மத்திய/பிற பாடத்திட்டம்'}</span>`
     ];
-    if (pt.c10) badges.push(`<span style="background:#f0fdfa;color:#0f766e;border:1px solid #99f6e4;padding:1px 6px;border-radius:4px;font-weight:900;">10th மையம்: ${_esc(pt.c10)}</span>`);
-    if (pt.c12) badges.push(`<span style="background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;padding:1px 6px;border-radius:4px;font-weight:900;">12th மையம்: ${_esc(pt.c12)}</span>`);
-
-    const showPassNow = _showPassDetails || _activeMode === "PASS10" || _activeMode === "PASS12";
-    const perfLine = (showPassNow && (pt.p10 || pt.p12))
-      ? `<div style="margin-top:5px;padding:4px 7px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:11px;font-weight:800;">
-           ${pt.p10 ? `10th Pass: <strong style="color:${pt.p10.pct>=90?'#15803d':(pt.p10.pct>=70?'#b45309':'#dc2626')};">${_esc(pt.p10.str)}</strong> (${pt.p10.app})` : ""}
-           ${(pt.p10 && pt.p12) ? " &nbsp;|&nbsp; " : ""}
-           ${pt.p12 ? `12th Pass: <strong style="color:${pt.p12.pct>=90?'#15803d':(pt.p12.pct>=70?'#b45309':'#dc2626')};">${_esc(pt.p12.str)}</strong> (${pt.p12.app})` : ""}
-         </div>` : "";
+    if (pt.c10) badges.push(`<span style="background:#f0fdfa;color:#0f766e;border:1px solid #99f6e4;padding:1px 6px;border-radius:4px;font-weight:900;">10th பொது: ${_esc(pt.c10)}</span>`);
+    if (pt.c12) badges.push(`<span style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:1px 6px;border-radius:4px;font-weight:900;">12th பொது: ${_esc(pt.c12)}</span>`);
+    if (pt.pr10) badges.push(`<span style="background:#ecfeff;color:#0e7490;border:1px solid #a5f3fc;padding:1px 6px;border-radius:4px;font-weight:900;">🔬 10th செய்முறை: ${_esc(pt.pr10)}${pt.pr10Schools > 1 ? ` (${pt.pr10Schools} பள்ளிகள்)` : ""}</span>`);
+    if (pt.pr12) badges.push(`<span style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;padding:1px 6px;border-radius:4px;font-weight:900;">🧪 12th செய்முறை: ${_esc(pt.pr12)}${pt.pr12Schools > 1 ? ` (${pt.pr12Schools} பள்ளிகள்)` : ""}</span>`);
+    const perfLine = "";
 
     const gmapUrl = `https://www.google.com/maps/dir/?api=1&destination=${pt.lat},${pt.lng}`;
     return `
@@ -461,7 +531,11 @@
       if (ctr === "C10" && !pt.c10) return false;
       if (ctr === "C12" && !pt.c12) return false;
       if (ctr === "CBOTH" && !(pt.c10 && pt.c12)) return false;
-      if (ctr === "CANY" && !(pt.c10 || pt.c12)) return false;
+      if (ctr === "P10" && !pt.pr10) return false;
+      if (ctr === "P12" && !pt.pr12) return false;
+      if (ctr === "PBOTH" && !(pt.pr10 && pt.pr12)) return false;
+      if (ctr === "PANY" && !(pt.pr10 || pt.pr12)) return false;
+      if (ctr === "CANY" && !(pt.c10 || pt.c12 || pt.pr10 || pt.pr12)) return false;
       if (q) {
         const hay = `${pt.uNo} ${pt.udise} ${pt.nameTa} ${pt.nameEn} ${pt.block} ${pt.hmName}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -475,10 +549,10 @@
     if (!el) return;
     const symRow = `<div style="margin-bottom:3px;padding-bottom:3px;border-bottom:1px dashed #e2e8f0;color:#0f294a;font-size:0.69rem;"><strong>குறியீடு:</strong> &nbsp; <span style="color:#0f766e;">● உயர்நிலை (HS)</span> &nbsp;|&nbsp; <span style="color:#1d4ed8;">◆ மேல்நிலை (HSS)</span></div>`;
     let colRow = "";
-    if (_activeMode === "PASS10" || _activeMode === "PASS12") {
-      colRow = `<span style="color:#16a34a;">● ≥90%</span> &nbsp; <span style="color:#d97706;">● 70–89%</span> &nbsp; <span style="color:#dc2626;">● &lt;70%</span> &nbsp; <span style="color:#64748b;">● நிலுவை</span>`;
+    if (_activeMode === "PRACTICAL") {
+      colRow = `<span style="color:#0d9488;">● 10th செய்முறை</span> &nbsp; <span style="color:#ea580c;">◆ 12th செய்முறை</span> &nbsp; <span style="color:#db2777;">◆ இரு செய்முறை</span>`;
     } else if (_activeMode === "CENTRES") {
-      colRow = `<span style="color:#0d9488;">● 10th மையம்</span> &nbsp; <span style="color:#2563eb;">◆ 12th மையம்</span> &nbsp; <span style="color:#7c3aed;">◆ இரு மையம்</span>`;
+      colRow = `<span style="color:#0d9488;">● 10th பொது</span> &nbsp; <span style="color:#2563eb;">◆ 12th பொது</span> &nbsp; <span style="color:#7c3aed;">◆ இரு மையம்</span>`;
     } else {
       colRow = `<span style="color:#16a34a;">● 1G அரசு</span> &nbsp; <span style="color:#2563eb;">● 2A உதவி</span> &nbsp; <span style="color:#9333ea;">● 3P தனியார்</span> &nbsp; <span style="color:#475569;">● CBSE/பிற</span>`;
     }
@@ -563,18 +637,74 @@
     }
   }
 
+  function _applyVectorViewBoxV106() {
+    const svg = document.getElementById("ceosvgVectorSvgV105");
+    if (!svg) return;
+    const z = Math.max(1, Math.min(6, _vecZoom));
+    const curW = _vecBaseVb.w / z;
+    const curH = _vecBaseVb.h / z;
+    const maxPanX = (_vecBaseVb.w - curW) / 2 + 120;
+    const maxPanY = (_vecBaseVb.h - curH) / 2 + 120;
+    _vecPanX = Math.max(-maxPanX, Math.min(maxPanX, _vecPanX));
+    _vecPanY = Math.max(-maxPanY, Math.min(maxPanY, _vecPanY));
+    const vx = _vecBaseVb.x + (_vecBaseVb.w - curW) / 2 - _vecPanX;
+    const vy = _vecBaseVb.y + (_vecBaseVb.h - curH) / 2 - _vecPanY;
+    svg.setAttribute("viewBox", `${vx.toFixed(1)} ${vy.toFixed(1)} ${curW.toFixed(1)} ${curH.toFixed(1)}`);
+    const zLbl = document.getElementById("gisVecZoomPctV106");
+    if (zLbl) zLbl.textContent = `${Math.round(z * 100)}%`;
+  }
+
+  function _bindVectorZoomPanEventsV106() {
+    const stage = document.getElementById("ceosvgVectorStageV106");
+    if (!stage || stage._boundV106) return;
+    stage._boundV106 = true;
+    stage.addEventListener("wheel", function(ev) {
+      ev.preventDefault();
+      const factor = ev.deltaY < 0 ? 1.22 : (1 / 1.22);
+      _vecZoom = Math.max(1, Math.min(6, _vecZoom * factor));
+      if (_vecZoom <= 1.02) { _vecZoom = 1; _vecPanX = 0; _vecPanY = 0; }
+      _applyVectorViewBoxV106();
+    }, { passive: false });
+
+    stage.addEventListener("pointerdown", function(ev) {
+      if (ev.button !== 0) return;
+      _vecDidDrag = false;
+      _vecDragState = { startX: ev.clientX, startY: ev.clientY, origPanX: _vecPanX, origPanY: _vecPanY };
+      stage.style.cursor = "grabbing";
+    });
+    window.addEventListener("pointermove", function(ev) {
+      if (!_vecDragState) return;
+      const dx = ev.clientX - _vecDragState.startX;
+      const dy = ev.clientY - _vecDragState.startY;
+      if (Math.abs(dx) > 5 || Math.abs(dy) > 5) _vecDidDrag = true;
+      if (!_vecDidDrag) return;
+      const svg = document.getElementById("ceosvgVectorSvgV105");
+      if (!svg) return;
+      const rect = svg.getBoundingClientRect();
+      const scaleX = (_vecBaseVb.w / _vecZoom) / Math.max(1, rect.width);
+      const scaleY = (_vecBaseVb.h / _vecZoom) / Math.max(1, rect.height);
+      _vecPanX = _vecDragState.origPanX + dx * scaleX;
+      _vecPanY = _vecDragState.origPanY + dy * scaleY;
+      _applyVectorViewBoxV106();
+    });
+    window.addEventListener("pointerup", function() {
+      if (!_vecDragState) return;
+      _vecDragState = null;
+      const stg = document.getElementById("ceosvgVectorStageV106");
+      if (stg) stg.style.cursor = "grab";
+    });
+  }
+
   function _renderVectorBlockMapV105(filtered) {
     const wrap = document.getElementById("ceosvgVectorMapCanvasV105");
     if (!wrap) return;
     const selBlkVal = document.getElementById("gisBlockSelV100")?.value || "";
     const selBlkDef = selBlkVal ? _matchBlockDefV105(selBlkVal) : null;
     const proj = _calibrateGeoToSvgV105(_schoolPointsCache);
-    const showPassNow = _showPassDetails || _activeMode === "PASS10" || _activeMode === "PASS12";
 
-    // Compute per-block stats from filtered schools
     const blkStats = {};
     SVG_12_BLOCKS_V105.forEach(b => {
-      blkStats[b.code] = { hs: 0, hss: 0, total: 0, c10: 0, c12: 0, p10Sum: 0, p10N: 0, p12Sum: 0, p12N: 0 };
+      blkStats[b.code] = { hs: 0, hss: 0, total: 0, c10: 0, c12: 0, pr10: 0, pr12: 0 };
     });
     filtered.forEach(pt => {
       const bd = _matchBlockDefV105(pt.block);
@@ -584,11 +714,10 @@
       if (pt.level === "HSS") st.hss += 1; else st.hs += 1;
       if (pt.c10) st.c10 += 1;
       if (pt.c12) st.c12 += 1;
-      if (pt.p10) { st.p10Sum += pt.p10.pct; st.p10N += 1; }
-      if (pt.p12) { st.p12Sum += pt.p12.pct; st.p12N += 1; }
+      if (pt.pr10) st.pr10 += 1;
+      if (pt.pr12) st.pr12 += 1;
     });
 
-    // Compute viewBox (either full 12-block Sivagangai district or zoomed Single Block!)
     let vbX = 18, vbY = 95, vbW = 920, vbH = 920;
     if (selBlkDef) {
       const [bx, by, bw, bh] = selBlkDef.bbox;
@@ -598,29 +727,18 @@
       vbW = bw + pad * 2;
       vbH = bh + pad * 2;
     }
+    _vecBaseVb = { x: vbX, y: vbY, w: vbW, h: vbH };
 
     const blocksToDraw = selBlkDef ? [selBlkDef] : SVG_12_BLOCKS_V105;
     const polySvg = blocksToDraw.map(b => {
       const st = blkStats[b.code];
-      let fillCol = b.fill;
-      if (_activeMode === "PASS10" && st.p10N > 0) {
-        const avg = st.p10Sum / st.p10N;
-        fillCol = avg >= 90 ? "#bbf7d0" : (avg >= 70 ? "#fef08a" : "#fecaca");
-      } else if (_activeMode === "PASS12" && st.p12N > 0) {
-        const avg = st.p12Sum / st.p12N;
-        fillCol = avg >= 90 ? "#bbf7d0" : (avg >= 70 ? "#fef08a" : "#fecaca");
-      }
       const ptsStr = b.pts.map(p => `${p[0]},${p[1]}`).join(" ");
-      const subLine = showPassNow
-        ? (_activeMode === "PASS12"
-            ? (st.p12N ? `12th: ${(st.p12Sum / st.p12N).toFixed(1)}%` : `${st.total} பள்ளிகள்`)
-            : (st.p10N ? `10th: ${(st.p10Sum / st.p10N).toFixed(1)}%` : `${st.total} பள்ளிகள்`))
-        : `${st.total} (HS:${st.hs} • HSS:${st.hss})`;
+      const subLine = `${st.total} (HS:${st.hs} • HSS:${st.hss})`;
       const fontSize = selBlkDef ? Math.max(14, Math.round(vbW * 0.032)) : 19;
       const subSize = selBlkDef ? Math.max(11, Math.round(vbW * 0.022)) : 13;
       return `
-        <g class="ceosvg-blk-group" style="cursor:pointer;" onclick="window.selectCeosvgVectorBlockV105('${b.code}')">
-          <polygon points="${ptsStr}" fill="${fillCol}" fill-opacity="0.90" stroke="#0f172a" stroke-width="${selBlkDef ? 2.5 : 2.2}" stroke-linejoin="round">
+        <g class="ceosvg-blk-group" style="cursor:pointer;" onclick="if(!window._gisVecWasDragV106()) window.selectCeosvgVectorBlockV105('${b.code}')">
+          <polygon points="${ptsStr}" fill="${b.fill}" fill-opacity="0.90" stroke="#0f172a" stroke-width="${selBlkDef ? 2.5 : 2.2}" stroke-linejoin="round">
             <title>${_esc(b.ta)} (${_esc(b.en)}) — மொத்தம்: ${st.total} (HS: ${st.hs}, HSS: ${st.hss})</title>
           </polygon>
           <text x="${b.cx}" y="${b.cy - 4}" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="${fontSize}" font-weight="900" fill="#0f172a" stroke="#ffffff" stroke-width="3.5" paint-order="stroke">${_esc(b.ta)}</text>
@@ -628,7 +746,6 @@
         </g>`;
     }).join("");
 
-    // Render HS (● Circle) and HSS (◆ Diamond) pins on the 12-Block Vector Map
     let pinsSvg = "";
     if (_showPinsOnVector) {
       const pinScale = selBlkDef ? Math.max(0.65, vbW / 650) : 1;
@@ -643,7 +760,6 @@
       pinsSvg = visiblePts.map(pt => {
         const bd = _matchBlockDefV105(pt.block);
         let [px, py] = proj(pt.lat, pt.lng);
-        // Gently keep pin inside its own block polygon if edge calibration drifted slightly
         if (bd && !_pointInPolyV105(px, py, bd.pts)) {
           for (let step = 1; step <= 8; step++) {
             const t = step / 8;
@@ -654,19 +770,21 @@
         }
         const st = _getPinStyle(pt);
         const rx = px.toFixed(1), ry = py.toFixed(1);
-        const tip = `${pt.uNo} • ${pt.nameTa} (${pt.level} • ${pt.mgmt})${pt.c10 ? " | 10th C:" + pt.c10 : ""}${pt.c12 ? " | 12th C:" + pt.c12 : ""}`;
-        const ctrTag = (_showCentreLabels && (pt.c10 || pt.c12))
-          ? `<text x="${(px + hssS + 3).toFixed(1)}" y="${(py + 3).toFixed(1)}" font-family="Arial,sans-serif" font-size="${(9.5 * pinScale).toFixed(1)}" font-weight="900" fill="#0f172a" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">${_esc(pt.c10 || pt.c12)}</text>`
+        const tip = `${pt.uNo} • ${pt.nameTa} (${pt.level} • ${pt.mgmt})${pt.c10 ? " | 10th பொது:" + pt.c10 : ""}${pt.c12 ? " | 12th பொது:" + pt.c12 : ""}${pt.pr10 ? " | 10th செய்முறை:" + pt.pr10 : ""}${pt.pr12 ? " | 12th செய்முறை:" + pt.pr12 : ""}`;
+        const ctrCode = (_activeMode === "PRACTICAL")
+          ? (pt.pr10 || pt.pr12 || "")
+          : (pt.c10 || pt.c12 || pt.pr10 || pt.pr12 || "");
+        const ctrTag = (_showCentreLabels && ctrCode)
+          ? `<text x="${(px + hssS + 3).toFixed(1)}" y="${(py + 3).toFixed(1)}" font-family="Arial,sans-serif" font-size="${(9.5 * pinScale).toFixed(1)}" font-weight="900" fill="#0f172a" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">${_esc(ctrCode)}</text>`
           : "";
         if (pt.level === "HSS") {
           const dPts = `${rx},${(py - hssS).toFixed(1)} ${(px + hssS).toFixed(1)},${ry} ${rx},${(py + hssS).toFixed(1)} ${(px - hssS).toFixed(1)},${ry}`;
-          return `<g style="cursor:pointer;" onclick="event.stopPropagation(); window.openCeosvgVectorSchoolCardV105('${_esc(pt.uNo)}')"><polygon points="${dPts}" fill="${st.fill}" stroke="#ffffff" stroke-width="1.5"><title>${_esc(tip)}</title></polygon>${ctrTag}</g>`;
+          return `<g style="cursor:pointer;" onclick="event.stopPropagation(); if(!window._gisVecWasDragV106()) window.openCeosvgVectorSchoolCardV105('${_esc(pt.uNo)}')"><polygon points="${dPts}" fill="${st.fill}" stroke="#ffffff" stroke-width="1.5"><title>${_esc(tip)}</title></polygon>${ctrTag}</g>`;
         }
-        return `<g style="cursor:pointer;" onclick="event.stopPropagation(); window.openCeosvgVectorSchoolCardV105('${_esc(pt.uNo)}')"><circle cx="${rx}" cy="${ry}" r="${hsR}" fill="${st.fill}" stroke="#ffffff" stroke-width="1.4"><title>${_esc(tip)}</title></circle>${ctrTag}</g>`;
+        return `<g style="cursor:pointer;" onclick="event.stopPropagation(); if(!window._gisVecWasDragV106()) window.openCeosvgVectorSchoolCardV105('${_esc(pt.uNo)}')"><circle cx="${rx}" cy="${ry}" r="${hsR}" fill="${st.fill}" stroke="#ffffff" stroke-width="1.4"><title>${_esc(tip)}</title></circle>${ctrTag}</g>`;
       }).join("");
     }
 
-    // North Arrow positioned in top-right of current viewBox
     const naX = vbX + vbW - Math.round(vbW * 0.08);
     const naY = vbY + Math.round(vbH * 0.11);
     const naS = Math.max(0.45, vbW / 920);
@@ -681,10 +799,20 @@
     const hssCount = filtered.filter(p => p.level === "HSS").length;
     const ctrVal = document.getElementById("gisCentreSelV100")?.value || "";
     const brdVal = document.getElementById("gisBoardSelV104")?.value || "";
+    const ctrLabels = {
+      C10: "10th பொதுத்தேர்வு மையங்கள்",
+      C12: "12th பொதுத்தேர்வு மையங்கள்",
+      CBOTH: "10th & 12th இரு பொது மையங்கள்",
+      P10: "10th செய்முறைத் தேர்வு மையங்கள்",
+      P12: "12th செய்முறைத் தேர்வு மையங்கள்",
+      PBOTH: "10th & 12th இரு செய்முறை மையங்கள்",
+      PANY: "அனைத்து செய்முறைத் தேர்வு மையங்கள்",
+      CANY: "அனைத்துத் தேர்வு மையங்கள்"
+    };
     const titleSub = [
       selBlkDef ? `${selBlkDef.ta} ஒன்றியம் மட்டும்` : "அனைத்து 12 ஒன்றியங்கள்",
       brdVal === "STATE" ? "மாநில அரசுப் பாடத்திட்டம்" : (brdVal === "NON_STATE" ? "CBSE / ICSE / KV" : "அனைத்துப் பாடத்திட்டம்"),
-      ctrVal === "C10" ? "10th தேர்வு மையங்கள் மட்டும்" : (ctrVal === "C12" ? "12th தேர்வு மையங்கள் மட்டும்" : (ctrVal === "CBOTH" ? "10th & 12th இரு மையங்கள்" : (ctrVal === "CANY" ? "அனைத்துத் தேர்வு மையங்கள்" : "அனைத்துப் பள்ளிகள்")))
+      ctrLabels[ctrVal] || "அனைத்துப் பள்ளிகள்"
     ].join("  •  ");
 
     wrap.innerHTML = `
@@ -692,15 +820,20 @@
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <strong style="font-size:0.86rem;color:#0f294a;">🧩 ${selBlkDef ? _esc(selBlkDef.ta) + " ஒன்றியம்" : "சிவகங்கை மாவட்டம் — 12 ஒன்றியங்கள்"}</strong>
           <span style="font-size:0.72rem;color:#0f766e;font-weight:800;background:#f0fdfa;border:1px solid #99f6e4;padding:2px 8px;border-radius:999px;">● HS: ${hsCount} &nbsp;|&nbsp; ◆ HSS: ${hssCount} &nbsp;|&nbsp; மொத்தம்: ${filtered.length}</span>
-          ${selBlkDef ? `<button type="button" onclick="window.selectCeosvgVectorBlockV105('')" style="cursor:pointer;border:1px solid #0d9488;background:#0d9488;color:#fff;border-radius:999px;padding:2px 9px;font-size:0.71rem;font-weight:900;">⬅️ அனைத்து 12 ஒன்றியங்கள்</button>` : `<span style="font-size:0.70rem;color:#64748b;font-weight:700;">💡 தனி ஒன்றியத்தைப் பிரிக்க அதன் மேல் கிளிக் செய்யவும்</span>`}
+          ${selBlkDef ? `<button type="button" onclick="window.selectCeosvgVectorBlockV105('')" style="cursor:pointer;border:1px solid #0d9488;background:#0d9488;color:#fff;border-radius:999px;padding:2px 9px;font-size:0.71rem;font-weight:900;">⬅️ அனைத்து 12 ஒன்றியங்கள்</button>` : `<span style="font-size:0.70rem;color:#64748b;font-weight:700;">💡 Zoom செய்ய Mouse Scroll / + − | நகர்த்த இழுக்கவும்</span>`}
         </div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:0.73rem;font-weight:800;color:#334155;">
           <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" ${_showPinsOnVector ? "checked" : ""} onchange="window.toggleCeosvgVectorOptionV105('pins', this.checked)"> ● HS / ◆ HSS புள்ளிகள்</label>
           <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" ${_showCentreLabels ? "checked" : ""} onchange="window.toggleCeosvgVectorOptionV105('ctrLbl', this.checked)"> 🏷️ மைய எண்</label>
-          <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" ${_showPassDetails ? "checked" : ""} onchange="window.toggleCeosvgVectorOptionV105('pass', this.checked)"> 📊 தேர்ச்சி % காட்டு</label>
         </div>
       </div>
-      <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#fff7ed 0%,#ffffff 50%,#ecfeff 100%);padding:8px;overflow:hidden;">
+      <div id="ceosvgVectorStageV106" style="flex:1;position:relative;min-height:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#fff7ed 0%,#ffffff 50%,#ecfeff 100%);padding:8px;overflow:hidden;cursor:grab;user-select:none;">
+        <div style="position:absolute;top:12px;left:12px;z-index:20;display:flex;flex-direction:column;gap:4px;background:#ffffff;border:1.5px solid #cbd5e1;border-radius:10px;padding:4px;box-shadow:0 4px 14px rgba(15,23,42,0.14);">
+          <button type="button" onclick="window.zoomCeosvgVectorV106(1.35)" title="Zoom In" style="cursor:pointer;width:30px;height:30px;border:1px solid #e2e8f0;background:#f8fafc;color:#0f172a;border-radius:7px;font-size:1.05rem;font-weight:900;">+</button>
+          <div id="gisVecZoomPctV106" style="text-align:center;font-size:0.65rem;font-weight:900;color:#0f766e;">${Math.round(_vecZoom * 100)}%</div>
+          <button type="button" onclick="window.zoomCeosvgVectorV106(0.74)" title="Zoom Out" style="cursor:pointer;width:30px;height:30px;border:1px solid #e2e8f0;background:#f8fafc;color:#0f172a;border-radius:7px;font-size:1.05rem;font-weight:900;">−</button>
+          <button type="button" onclick="window.resetCeosvgVectorZoomV106()" title="Reset Zoom" style="cursor:pointer;width:30px;height:26px;border:1px solid #cbd5e1;background:#0f294a;color:#fff;border-radius:7px;font-size:0.72rem;font-weight:900;">⟲</button>
+        </div>
         <svg id="ceosvgVectorSvgV105" xmlns="http://www.w3.org/2000/svg" viewBox="${vbX} ${vbY} ${vbW} ${vbH}" style="width:100%;height:100%;max-height:100%;display:block;" data-subtitle="${_esc(titleSub)}" data-hs="${hsCount}" data-hss="${hssCount}" data-total="${filtered.length}">
           ${polySvg}
           ${pinsSvg}
@@ -708,6 +841,8 @@
         </svg>
       </div>
     `;
+    _applyVectorViewBoxV106();
+    _bindVectorZoomPanEventsV106();
   }
 
   function _renderMarkersAndList() {
@@ -719,9 +854,11 @@
     const kC10 = document.getElementById("gisKpiC10V100");
     const kC12 = document.getElementById("gisKpiC12V100");
     const kAud = document.getElementById("gisAuditCountBadgeV100");
-    if (kVis) kVis.textContent = `${validOnMap.length} / ${filtered.length}`;
-    if (kC10) kC10.textContent = filtered.filter(p => p.c10).length;
-    if (kC12) kC12.textContent = filtered.filter(p => p.c12).length;
+    const kP12 = document.getElementById("gisKpiP12V106");
+    if (kVis) kVis.textContent = `${validOnMap.length}/${filtered.length}`;
+    if (kC10) kC10.textContent = `${filtered.filter(p => p.c10).length}/${filtered.filter(p => p.c12).length}`;
+    if (kC12) kC12.textContent = filtered.filter(p => p.pr10).length;
+    if (kP12) kP12.textContent = filtered.filter(p => p.pr12).length;
     if (kAud) kAud.textContent = invalidAll.length;
 
     _renderVectorBlockMapV105(filtered);
@@ -771,7 +908,7 @@
         <div onclick="${pt.inDistrict ? `window.focusCeosvgGisSchoolV100('${_esc(pt.uNo)}')` : `window.openCeosvgGisQuickFixModalV104('${_esc(pt.uNo)}')`}" style="cursor:pointer;padding:6px 8px;background:#ffffff;border:1px solid ${pt.inDistrict ? '#e2e8f0' : '#fca5a5'};border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;transition:background 0.12s;" onmouseover="this.style.background='#f0f9ff'" onmouseout="this.style.background='#ffffff'">
           <div style="min-width:0;">
             <div style="font-size:0.75rem;font-weight:900;color:#0f294a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${pt.level === "HSS" ? "◆" : "●"} ${_esc(pt.uNo)} • ${_esc(pt.nameTa)}</div>
-            <div style="font-size:0.68rem;color:#64748b;font-weight:700;">${_esc(pt.block)} • ${_esc(pt.mgmt)} • ${_esc(pt.level)} ${pt.isStateBoard ? '• மாநிலம்' : '• CBSE/பிற'} ${pt.c10 ? '• 10C' : ''}${pt.c12 ? '• 12C' : ''}</div>
+            <div style="font-size:0.68rem;color:#64748b;font-weight:700;">${_esc(pt.block)} • ${_esc(pt.mgmt)} • ${_esc(pt.level)} ${pt.isStateBoard ? '• மாநிலம்' : '• CBSE/பிற'} ${pt.c10 ? '• 10C' : ''}${pt.c12 ? '• 12C' : ''}${pt.pr10 ? ' • 🔬10P' : ''}${pt.pr12 ? ' • 🧪12P' : ''}</div>
           </div>
           <span style="font-size:0.68rem;font-weight:900;padding:2px 6px;border-radius:999px;background:${pt.inDistrict ? '#dcfce7' : '#fef2f2'};color:${pt.inDistrict ? '#15803d' : '#b91c1c'};border:1px solid ${pt.inDistrict ? '#86efac' : '#f87171'};white-space:nowrap;">${pt.inDistrict ? '📍 GPS' : '✏️ GPS சேர்'}</span>
         </div>
@@ -804,9 +941,8 @@
           </div>
           <div style="display:inline-flex; background:rgba(255,255,255,0.10); padding:2px; border-radius:8px; border:1px solid rgba(255,255,255,0.18); gap:2px;">
             <button type="button" id="gisModeBtn_MGMT" onclick="window.setCeosvgGisModeV100('MGMT')" style="cursor:pointer;border:none;border-radius:6px;padding:4px 9px;font-size:0.73rem;font-weight:800;background:#0d9488;color:#fff;">🏫 நிர்வாகம்</button>
-            <button type="button" id="gisModeBtn_PASS10" onclick="window.setCeosvgGisModeV100('PASS10')" style="cursor:pointer;border:none;border-radius:6px;padding:4px 9px;font-size:0.73rem;font-weight:800;background:transparent;color:#e2e8f0;">📈 10th தேர்ச்சி %</button>
-            <button type="button" id="gisModeBtn_PASS12" onclick="window.setCeosvgGisModeV100('PASS12')" style="cursor:pointer;border:none;border-radius:6px;padding:4px 9px;font-size:0.73rem;font-weight:800;background:transparent;color:#e2e8f0;">📊 12th தேர்ச்சி %</button>
-            <button type="button" id="gisModeBtn_CENTRES" onclick="window.setCeosvgGisModeV100('CENTRES')" style="cursor:pointer;border:none;border-radius:6px;padding:4px 9px;font-size:0.73rem;font-weight:800;background:transparent;color:#e2e8f0;">🏛️ தேர்வு மையங்கள்</button>
+            <button type="button" id="gisModeBtn_CENTRES" onclick="window.setCeosvgGisModeV100('CENTRES')" style="cursor:pointer;border:none;border-radius:6px;padding:4px 9px;font-size:0.73rem;font-weight:800;background:transparent;color:#e2e8f0;">🏛️ பொதுத்தேர்வு</button>
+            <button type="button" id="gisModeBtn_PRACTICAL" onclick="window.setCeosvgGisModeV100('PRACTICAL')" style="cursor:pointer;border:none;border-radius:6px;padding:4px 9px;font-size:0.73rem;font-weight:800;background:transparent;color:#e2e8f0;">🔬 செய்முறை மையம்</button>
           </div>
         </div>
         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
@@ -859,16 +995,21 @@
             </select>
             <select id="gisCentreSelV100" onchange="window.refreshCeosvgGisMapV100()" style="width:100%;min-width:0;box-sizing:border-box;padding:5px 6px;border-radius:7px;border:1px solid #cbd5e1;font-size:0.72rem;font-weight:800;background:#fff;">
               <option value="">அனைத்துப் பள்ளிகள்</option>
-              <option value="C10">🏛️ 10th தேர்வு மையம்</option>
-              <option value="C12">🎓 12th தேர்வு மையம்</option>
-              <option value="CBOTH">⭐ 10th &amp; 12th இரு மையம்</option>
+              <option value="C10">🏛️ 10th பொதுத்தேர்வு மையம்</option>
+              <option value="C12">🎓 12th பொதுத்தேர்வு மையம்</option>
+              <option value="CBOTH">⭐ 10 &amp; 12 இரு பொது மையம்</option>
+              <option value="P10">🔬 10th செய்முறை மையம்</option>
+              <option value="P12">🧪 12th செய்முறை மையம்</option>
+              <option value="PBOTH">🧬 10 &amp; 12 இரு செய்முறை</option>
+              <option value="PANY">🔬 அனைத்து செய்முறை மையம்</option>
               <option value="CANY">🏫 அனைத்துத் தேர்வு மையம்</option>
             </select>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;text-align:center;">
-            <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:4px;"><div style="font-size:0.64rem;font-weight:800;color:#64748b;">வரைபடத்தில்</div><div id="gisKpiVisibleV100" style="font-size:0.84rem;font-weight:900;color:#0f766e;">0</div></div>
-            <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:4px;"><div style="font-size:0.64rem;font-weight:800;color:#64748b;">10th மையம்</div><div id="gisKpiC10V100" style="font-size:0.84rem;font-weight:900;color:#0d9488;">0</div></div>
-            <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:4px;"><div style="font-size:0.64rem;font-weight:800;color:#64748b;">12th மையம்</div><div id="gisKpiC12V100" style="font-size:0.84rem;font-weight:900;color:#6d28d9;">0</div></div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;text-align:center;">
+            <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:4px 2px;"><div style="font-size:0.60rem;font-weight:800;color:#64748b;">பள்ளிகள்</div><div id="gisKpiVisibleV100" style="font-size:0.78rem;font-weight:900;color:#0f766e;">0</div></div>
+            <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:4px 2px;"><div style="font-size:0.60rem;font-weight:800;color:#64748b;">10/12 பொது</div><div id="gisKpiC10V100" style="font-size:0.78rem;font-weight:900;color:#1d4ed8;">0/0</div></div>
+            <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:4px 2px;"><div style="font-size:0.60rem;font-weight:800;color:#64748b;">10 செய்முறை</div><div id="gisKpiC12V100" style="font-size:0.78rem;font-weight:900;color:#0d9488;">0</div></div>
+            <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:4px 2px;"><div style="font-size:0.60rem;font-weight:800;color:#64748b;">12 செய்முறை</div><div id="gisKpiP12V106" style="font-size:0.78rem;font-weight:900;color:#c2410c;">0</div></div>
           </div>
           <div id="gisLegendBarV100" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:7px;padding:5px 8px;font-size:0.70rem;font-weight:900;text-align:center;"></div>
           <div id="gisRadiusResultBoxV100" style="display:none;background:#f0fdfa;border:1px solid #5eead4;border-radius:9px;padding:7px 8px;"></div>
@@ -912,6 +1053,7 @@
         blkSel.innerHTML = `<option value="">அனைத்து 12 ஒன்றியம்</option>` + blocks.map(b => `<option value="${_esc(b)}">${_esc(b)}</option>`).join("");
       }
       window.setCeosvgGisViewKindV105(_viewKind);
+      _ensurePracticalCentresLoadedV106();
 
       const L = await _ensureLeafletLoaded();
       if (!_map) {
@@ -953,7 +1095,7 @@
 
   window.setCeosvgGisModeV100 = function(mode) {
     _activeMode = mode || "MGMT";
-    ["MGMT", "PASS10", "PASS12", "CENTRES"].forEach(k => {
+    ["MGMT", "CENTRES", "PRACTICAL"].forEach(k => {
       const b = document.getElementById("gisModeBtn_" + k);
       if (b) {
         b.style.background = (k === _activeMode) ? "#0d9488" : "transparent";
@@ -1157,7 +1299,7 @@
       const blkVal = document.getElementById("gisBlockSelV100")?.value || "அனைத்து 12 ஒன்றியம்";
       const visTxt = document.getElementById("gisKpiVisibleV100")?.textContent || "";
       const brdTxt = brdVal === "STATE" ? "மாநில அரசுப் பாடத்திட்டம் (1G+2A+3P)" : (brdVal === "NON_STATE" ? "CBSE/ICSE/KV" : "அனைத்துப் பாடத்திட்டம்");
-      const modeLbl = _activeMode === "PASS10" ? "10th தேர்ச்சி %" : (_activeMode === "PASS12" ? "12th தேர்ச்சி %" : (_activeMode === "CENTRES" ? "தேர்வு மையங்கள்" : "நிர்வாக வகை"));
+      const modeLbl = _activeMode === "PRACTICAL" ? "செய்முறைத் தேர்வு மையங்கள்" : (_activeMode === "CENTRES" ? "பொதுத்தேர்வு மையங்கள்" : "நிர்வாக வகை");
       ctx.fillStyle = "#99f6e4";
       ctx.font = "bold 17px 'Segoe UI', Arial, sans-serif";
       ctx.fillText(`பார்வை: ${modeLbl}  |  பாடத்திட்டம்: ${brdTxt}  |  ஒன்றியம்: ${blkVal}  |  பள்ளிகள்: ${visTxt}`, pad, 62);
@@ -1349,6 +1491,7 @@
   window.selectCeosvgVectorBlockV105 = function(code) {
     const blkSel = document.getElementById("gisBlockSelV100");
     if (!blkSel) return;
+    _vecZoom = 1; _vecPanX = 0; _vecPanY = 0;
     if (!code) {
       blkSel.value = "";
       _renderMarkersAndList();
@@ -1368,8 +1511,22 @@
   window.toggleCeosvgVectorOptionV105 = function(opt, checked) {
     if (opt === "pins") _showPinsOnVector = Boolean(checked);
     else if (opt === "ctrLbl") _showCentreLabels = Boolean(checked);
-    else if (opt === "pass") _showPassDetails = Boolean(checked);
     _renderMarkersAndList();
+  };
+
+  window.zoomCeosvgVectorV106 = function(factor) {
+    _vecZoom = Math.max(1, Math.min(6, _vecZoom * (Number(factor) || 1)));
+    if (_vecZoom <= 1.02) { _vecZoom = 1; _vecPanX = 0; _vecPanY = 0; }
+    _applyVectorViewBoxV106();
+  };
+
+  window.resetCeosvgVectorZoomV106 = function() {
+    _vecZoom = 1; _vecPanX = 0; _vecPanY = 0;
+    _applyVectorViewBoxV106();
+  };
+
+  window._gisVecWasDragV106 = function() {
+    return Boolean(_vecDidDrag);
   };
 
   window.openCeosvgVectorSchoolCardV105 = function(uNo) {
