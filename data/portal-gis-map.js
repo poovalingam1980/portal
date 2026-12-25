@@ -1,5 +1,5 @@
 // ============================================================================
-// CEOSVG v1.10: SIVAGANGAI DISTRICT (Cloudflare D1 Google Maps Key Sync + Top-Layer Labels + TA/EN Switch + KML Export) EDUCATIONAL ADMINISTRATIVE GIS MAP
+// CEOSVG v1.11: SIVAGANGAI DISTRICT (Phase 1 State Board Exam Road Network + D1 Road Matrix + Google Maps D1 Sync + 12-Block GIS) EDUCATIONAL ADMINISTRATIVE GIS MAP
 // Zero-API-Key Leaflet.js + OpenStreetMap / Esri Satellite / CartoDB Voyager
 // Features: 309 Schools, 12 Blocks, 10th/12th Pass % Heatmap, Exam Centres,
 //           5/10/15 km Haversine Radius Tool, Multi-Stop Inspection Route, GPS Audit
@@ -27,6 +27,13 @@
   let _markersLayer = null;
   let _radiusLayer = null;
   let _routeLayer = null;
+  let _roadNetLayerV111 = null;
+  const CEOSVG_ROAD_MATRIX_D1_PATH = "ceosvg_live/stores/CEOSVG_ROAD_MATRIX_V1";
+  let _roadMatrixCacheV111 = null;
+  let _roadMatrixSyncStartedV111 = false;
+  let _roadNetExamTypeV111 = "10"; // "10" | "12"
+  let _roadNetSpiderOnV111 = false;
+  let _roadNetSelectedUNoV111 = "";
   let _maskLayer = null;
   let _viewKind = "VECTOR"; // VECTOR (12-Block Clean Map) | LEAFLET (Live OSM/Sat GIS)
   let _prac10Cache = null;
@@ -544,6 +551,7 @@
         <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:7px;">
           <button type="button" onclick="window.setCeosvgGisRadiusCenterV100('${_esc(pt.uNo)}')" style="cursor:pointer;border:1px solid #0d9488;background:#f0fdfa;color:#0f766e;border-radius:6px;padding:3px 7px;font-size:11px;font-weight:900;">📏 ${_radiusKm}km வட்டம்</button>
           <button type="button" onclick="window.addCeosvgGisRouteStopV100('${_esc(pt.uNo)}')" style="cursor:pointer;border:1px solid #2563eb;background:#eff6ff;color:#1d4ed8;border-radius:6px;padding:3px 7px;font-size:11px;font-weight:900;">➕ பயணத்தில் சேர்</button>
+          ${["1G", "2A", "3P"].includes(pt.mgmt) ? `<button type="button" onclick="window.openCeosvgRoadNetForSchoolV111('${_esc(pt.uNo)}')" style="cursor:pointer;border:1px solid #0f766e;background:#f0fdfa;color:#0f766e;border-radius:6px;padding:3px 7px;font-size:11px;font-weight:900;">🛣️ அருகாமை மையங்கள்</button>` : ""}
           <a href="${gmapUrl}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;border:1px solid #16a34a;background:#ecfdf5;color:#15803d;border-radius:6px;padding:3px 7px;font-size:11px;font-weight:900;text-decoration:none;">🧭 Maps</a>
           <button type="button" onclick="document.getElementById('admGisMapModalV1242').style.display='none'; if(typeof openAdminSchoolEbsDirect==='function') openAdminSchoolEbsDirect('${_esc(pt.uNo)}','F1');" style="cursor:pointer;border:1px solid #7c3aed;background:#f5f3ff;color:#6d28d9;border-radius:6px;padding:3px 7px;font-size:11px;font-weight:900;">📋 EBS</button>
           <button type="button" onclick="window.openCeosvgGisQuickFixModalV104('${_esc(pt.uNo)}')" style="cursor:pointer;border:1px solid #d97706;background:#fffbeb;color:#b45309;border-radius:6px;padding:3px 7px;font-size:11px;font-weight:900;">📍 GPS திருத்து</button>
@@ -1048,6 +1056,7 @@
           </select>
           <button type="button" id="gisMaskToggleBtnV104" onclick="window.toggleCeosvgGisDistrictMaskV104()" style="cursor:pointer;border:1px solid #5eead4;background:#0d9488;color:#fff;border-radius:7px;padding:4px 9px;font-size:0.73rem;font-weight:900;">🔒 சிவகங்கை மட்டும்</button>
           <button type="button" id="gisLangBtnV107" onclick="window.toggleCeosvgGisLangV107()" style="cursor:pointer;border:1px solid #fde047;background:rgba(253,224,71,0.18);color:#fde047;border-radius:7px;padding:4px 9px;font-size:0.73rem;font-weight:900;">🌐 EN</button>
+          <button type="button" id="gisRoadNetBtnV111" onclick="window.toggleCeosvgRoadNetPanelV111()" title="State Board Exam Road Network (Phase 1)" style="cursor:pointer;border:1px solid #fbbf24;background:linear-gradient(135deg,#b45309,#d97706);color:#fff;border-radius:7px;padding:4px 9px;font-size:0.73rem;font-weight:900;">🛣️ சாலை வலைப்பின்னல்</button>
           <button type="button" onclick="window.exportCeosvgGisKmlV107()" title="Google My Maps / Google Earth KML" style="cursor:pointer;border:1px solid #34d399;background:#047857;color:#fff;border-radius:7px;padding:4px 9px;font-size:0.73rem;font-weight:900;">📍 KML</button>
           <button type="button" onclick="window.downloadCeosvgGisMapV104('PNG')" style="cursor:pointer;border:1px solid #60a5fa;background:#1d4ed8;color:#fff;border-radius:7px;padding:4px 9px;font-size:0.73rem;font-weight:900;">📥 PNG</button>
           <button type="button" onclick="window.downloadCeosvgGisMapV104('PDF')" style="cursor:pointer;border:1px solid #a78bfa;background:#6d28d9;color:#fff;border-radius:7px;padding:4px 9px;font-size:0.73rem;font-weight:900;">🖨️ A4 PDF</button>
@@ -1146,6 +1155,7 @@
       _updateGmapsKeyBtnBadgeV108();
       _syncGmapsKeyFromD1V110(false);
       _syncGpsOverridesFromD1V110(false);
+      _loadRoadMatrixFromD1V111(false);
       _ensurePracticalCentresLoadedV106();
 
       const L = await _ensureLeafletLoaded();
@@ -1163,6 +1173,7 @@
         _markersLayer = L.layerGroup().addTo(_map);
         _radiusLayer = L.layerGroup().addTo(_map);
         _routeLayer = L.layerGroup().addTo(_map);
+        _roadNetLayerV111 = L.layerGroup().addTo(_map);
         _map.on("click", function(ev) {
           if (!_pickModeUNo || !ev || !ev.latlng) return;
           const uNo = _pickModeUNo;
@@ -2206,6 +2217,484 @@
     a.click();
     setTimeout(() => { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 400);
     if (typeof showToast === "function") showToast(_t(`✅ ${pts.length} பள்ளிகளுக்கான Google Maps KML கோப்பு பதிவிறக்கம் செய்யப்பட்டது!`, `✅ Google Maps KML exported for ${pts.length} schools!`), "#15803d");
+  };
+
+
+  // ==========================================================================
+  // CEOSVG v1.11 PHASE 1: STATE BOARD EXAM ROAD NETWORK & D1 DISTANCE MATRIX
+  // Rules:
+  //   1. Strictly TN State Board Schools ONLY (1G Govt + 2A Aided + 3P Private)
+  //      Non-State Board (4CG KV, 5IC ICSE, 6CB CBSE) strictly excluded.
+  //   2. Teaching Staff Duty Ready (Non-teaching school staff excluded in Phase 2).
+  //   3. Own-school self-pairing excluded (Working School !== Exam Centre).
+  //   4. Uses zero-cost OSRM (router.project-osrm.org) + Cloudflare D1 permanent cache.
+  // ==========================================================================
+  function _isStateBoardSchoolV111(pt) {
+    return !!(pt && pt.inDistrict && ["1G", "2A", "3P"].includes(String(pt.mgmt || "").toUpperCase()));
+  }
+
+  function _getEligibleCentresV111(examType) {
+    return _schoolPointsCache.filter(p => {
+      if (!_isStateBoardSchoolV111(p)) return false;
+      return examType === "12" ? !!p.c12 : !!p.c10;
+    });
+  }
+
+  function _getEligibleSchoolsV111() {
+    return _schoolPointsCache.filter(p => _isStateBoardSchoolV111(p));
+  }
+
+  async function _loadRoadMatrixFromD1V111(forceRefresh) {
+    if (!forceRefresh && _roadMatrixSyncStartedV111) return _roadMatrixCacheV111;
+    _roadMatrixSyncStartedV111 = true;
+    try {
+      const localRaw = localStorage.getItem("CEOSVG_ROAD_MATRIX_V1");
+      if (localRaw && !_roadMatrixCacheV111) {
+        const parsed = JSON.parse(localRaw);
+        if (parsed && parsed.exams) _roadMatrixCacheV111 = parsed;
+      }
+    } catch (_e) {}
+    try {
+      const resp = await fetch(_getD1StoreUrlV110(CEOSVG_ROAD_MATRIX_D1_PATH), { cache: "no-store" });
+      if (resp && resp.ok) {
+        const data = await resp.json();
+        if (data && data.exams) {
+          _roadMatrixCacheV111 = data;
+          try { localStorage.setItem("CEOSVG_ROAD_MATRIX_V1", JSON.stringify(data)); } catch (_e) {}
+        }
+      }
+    } catch (_e) {}
+    return _roadMatrixCacheV111;
+  }
+
+  function _ensureRoadNetPanelDomV111() {
+    let panel = document.getElementById("gisRoadNetPanelV111");
+    if (panel) return panel;
+    const host = document.getElementById("admGisMapModalV1242");
+    if (!host) return null;
+    panel = document.createElement("div");
+    panel.id = "gisRoadNetPanelV111";
+    panel.style.cssText = "position:fixed;top:64px;right:14px;width:420px;max-width:94vw;max-height:calc(100vh - 82px);z-index:100180;background:#ffffff;border:2px solid #0f766e;border-radius:14px;box-shadow:0 20px 50px rgba(15,23,42,0.38);display:none;flex-direction:column;overflow:hidden;font-family:system-ui,-apple-system,sans-serif;";
+    host.appendChild(panel);
+    return panel;
+  }
+
+  function _roadColorByKmV111(km) {
+    if (km <= 5) return "#16a34a";   // <= 5 km: Green (Female / PwD priority zone)
+    if (km <= 10) return "#2563eb";  // 5-10 km: Blue (Optimal zone)
+    if (km <= 15) return "#d97706";  // 10-15 km: Amber (Moderate zone)
+    return "#dc2626";                // > 15 km: Red (Remote alert)
+  }
+
+  window.toggleCeosvgRoadNetPanelV111 = function(forceOpen) {
+    const panel = _ensureRoadNetPanelDomV111();
+    if (!panel) return;
+    const isOpen = panel.style.display === "flex";
+    if (!forceOpen && isOpen) {
+      panel.style.display = "none";
+      return;
+    }
+    if (_viewKind !== "LEAFLET" && typeof window.setCeosvgGisViewKindV105 === "function") {
+      window.setCeosvgGisViewKindV105("LEAFLET");
+    }
+    panel.style.display = "flex";
+    _renderRoadNetPanelV111();
+  };
+
+  window.openCeosvgRoadNetForSchoolV111 = function(uNo) {
+    _roadNetSelectedUNoV111 = String(uNo || "").trim();
+    window.toggleCeosvgRoadNetPanelV111(true);
+    window.showCeosvgSchoolRoadLinksV111(_roadNetSelectedUNoV111);
+  };
+
+  window.setCeosvgRoadNetExamTypeV111 = function(examType) {
+    _roadNetExamTypeV111 = (examType === "12") ? "12" : "10";
+    if (_roadNetLayerV111) _roadNetLayerV111.clearLayers();
+    _roadNetSpiderOnV111 = false;
+    _renderRoadNetPanelV111();
+    if (_roadNetSelectedUNoV111) {
+      window.showCeosvgSchoolRoadLinksV111(_roadNetSelectedUNoV111);
+    }
+  };
+
+  function _renderRoadNetPanelV111() {
+    const panel = _ensureRoadNetPanelDomV111();
+    if (!panel) return;
+    const schools = _getEligibleSchoolsV111();
+    const centres = _getEligibleCentresV111(_roadNetExamTypeV111);
+    const exData = (_roadMatrixCacheV111 && _roadMatrixCacheV111.exams && _roadMatrixCacheV111.exams[_roadNetExamTypeV111]) || null;
+    const savedCount = exData && exData.schools ? Object.keys(exData.schools).length : 0;
+    const savedAt = exData && exData.updatedAt ? String(exData.updatedAt).slice(0, 10) : "";
+
+    const opts = schools
+      .slice()
+      .sort((a, b) => (parseInt(a.uNo, 10) || 9999) - (parseInt(b.uNo, 10) || 9999))
+      .map(s => `<option value="${_esc(s.uNo)}" ${String(s.uNo) === _roadNetSelectedUNoV111 ? "selected" : ""}>${_esc(s.uNo)} • ${_esc(_gisLang === "EN" ? (s.nameEn || s.nameTa) : s.nameTa)} (${_esc(s.mgmt)})</option>`)
+      .join("");
+
+    panel.innerHTML = `
+      <div style="background:linear-gradient(135deg,#0f3d3e,#0f766e);color:#fff;padding:10px 13px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div>
+          <div style="font-size:0.86rem;font-weight:900;">🛣️ ${_t("கட்டம் 1: மாநிலப் பாடத்திட்ட சாலை வலைப்பின்னல்", "Phase 1: State Board Exam Road Network")}</div>
+          <div style="font-size:0.68rem;color:#99f6e4;font-weight:700;">${_t("1G + 2A + 3P பள்ளிகள் மட்டும் • CBSE/ICSE/KV & பள்ளிப்பணியாளர் நீக்கப்பட்டது", "State Board (1G+2A+3P) Only • Teaching Duty Ready")}</div>
+        </div>
+        <button type="button" onclick="window.closeCeosvgRoadNetPanelV111()" style="cursor:pointer;border:none;background:rgba(255,255,255,0.2);color:#fff;border-radius:6px;padding:3px 9px;font-weight:900;">✕</button>
+      </div>
+      <div style="padding:10px 12px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;font-size:0.76rem;color:#0f172a;">
+        <div style="display:flex;gap:6px;align-items:center;justify-content:space-between;background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:6px 8px;">
+          <div style="display:flex;gap:4px;">
+            <button type="button" onclick="window.setCeosvgRoadNetExamTypeV111('10')" style="cursor:pointer;border:none;border-radius:6px;padding:4px 9px;font-size:0.73rem;font-weight:900;background:${_roadNetExamTypeV111 === "10" ? "#0f766e" : "#e2e8f0"};color:${_roadNetExamTypeV111 === "10" ? "#fff" : "#334155"};">🏛️ 10th (${_getEligibleCentresV111("10").length})</button>
+            <button type="button" onclick="window.setCeosvgRoadNetExamTypeV111('12')" style="cursor:pointer;border:none;border-radius:6px;padding:4px 9px;font-size:0.73rem;font-weight:900;background:${_roadNetExamTypeV111 === "12" ? "#0f766e" : "#e2e8f0"};color:${_roadNetExamTypeV111 === "12" ? "#fff" : "#334155"};">🎓 12th (${_getEligibleCentresV111("12").length})</button>
+          </div>
+          <div style="font-size:0.71rem;font-weight:800;color:#115e59;">🏫 ${schools.length} ${_t("தகுதிப் பள்ளிகள்", "Eligible")}</div>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-weight:900;color:#0f294a;">☁️ ${_t("மாவட்ட சாலைத் தூர அட்டவணை (D1)", "District Road Matrix (D1)")}</span>
+            <span style="font-size:0.69rem;font-weight:800;color:${savedCount ? "#15803d" : "#b45309"};">${savedCount ? `✅ ${savedCount} ${_t("பள்ளிகள்", "schools")} (${savedAt})` : _t("⚪ இன்னும் உருவாக்கப்படவில்லை", "⚪ Not Built Yet")}</span>
+          </div>
+          <div id="gisRoadMatrixProgressV111" style="display:none;font-size:0.72rem;font-weight:800;color:#1d4ed8;background:#eff6ff;padding:5px 8px;border-radius:6px;"></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="gisBuildRoadMatrixBtnV111" onclick="window.buildAndSaveCeosvgRoadMatrixV111()" style="cursor:pointer;border:none;background:#1d4ed8;color:#fff;border-radius:7px;padding:6px 10px;font-size:0.73rem;font-weight:900;flex:1;">🚀 ${_t("D1 சாலை அட்டவணை உருவாக்கு", "Build & Save D1 Matrix")}</button>
+            <button type="button" onclick="window.toggleCeosvgDistrictSpiderWebV111()" style="cursor:pointer;border:1px solid #0f766e;background:${_roadNetSpiderOnV111 ? "#0f766e" : "#ffffff"};color:${_roadNetSpiderOnV111 ? "#ffffff" : "#0f766e"};border-radius:7px;padding:6px 10px;font-size:0.73rem;font-weight:900;">🕸️ ${_roadNetSpiderOnV111 ? _t("வலைப்பின்னல் மறை", "Hide Web") : _t("மாவட்ட வலைப்பின்னல்", "District Web")}</button>
+            <button type="button" onclick="window.exportCeosvgRoadMatrixCsvV111()" style="cursor:pointer;border:1px solid #15803d;background:#f0fdf4;color:#15803d;border-radius:7px;padding:6px 9px;font-size:0.73rem;font-weight:900;">📥 CSV</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:0.67rem;font-weight:800;color:#475569;">
+            <span><b style="color:#16a34a;">●</b> ≤5 km (${_t("பெண்/மாற்றுத்திறனாளி முன்னுரிமை", "Priority")})</span>
+            <span><b style="color:#2563eb;">●</b> 5–10 km</span>
+            <span><b style="color:#d97706;">●</b> 10–15 km</span>
+            <span><b style="color:#dc2626;">●</b> &gt;15 km</span>
+          </div>
+        </div>
+
+        <div style="background:#fff;border:1px solid #cbd5e1;border-radius:9px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;">
+          <label style="font-weight:900;color:#0f294a;">🏫 ${_t("பணிபுரியும் பள்ளி ➔ அருகாமை 5 தேர்வு மையங்கள் (சாலை வழி):", "Working School ➔ Top 5 Nearest Exam Centres (Road):")}</label>
+          <select id="gisRoadSchoolSelV111" onchange="window.showCeosvgSchoolRoadLinksV111(this.value)" style="width:100%;box-sizing:border-box;padding:6px 8px;border:1.5px solid #0f766e;border-radius:7px;font-size:0.74rem;font-weight:800;background:#fff;">
+            <option value="">-- ${_t("மாநிலப் பாடத்திட்டப் பள்ளியைத் தேர்ந்தெடுக்கவும்", "Select a State Board School")} --</option>
+            ${opts}
+          </select>
+          <div id="gisRoadSingleResultsV111" style="font-size:0.73rem;color:#475569;padding:4px 0;">
+            ${_t("மேலே ஒரு பள்ளியைத் தேர்ந்தெடுத்தால், சொந்தப் பள்ளியைத் தவிர்த்து மிக அருகிலுள்ள 5 தேர்வு மையங்களுக்கான உண்மையான சாலைப் பாதை, தூரம் (km) மற்றும் பயண நேரம் வரைபடத்தில் காட்டப்படும்.", "Select a working school above to plot real road routes, km, and drive times to the 5 nearest eligible exam centres (excluding own school).")}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  window.closeCeosvgRoadNetPanelV111 = function() {
+    const panel = document.getElementById("gisRoadNetPanelV111");
+    if (panel) panel.style.display = "none";
+    if (_roadNetLayerV111) _roadNetLayerV111.clearLayers();
+    _roadNetSpiderOnV111 = false;
+  };
+
+  window.showCeosvgSchoolRoadLinksV111 = async function(uNo) {
+    _roadNetSelectedUNoV111 = String(uNo || "").trim();
+    const resEl = document.getElementById("gisRoadSingleResultsV111");
+    if (!_roadNetSelectedUNoV111 || !resEl) return;
+    const src = _getEligibleSchoolsV111().find(p => String(p.uNo).trim() === _roadNetSelectedUNoV111);
+    if (!src) {
+      resEl.innerHTML = `<div style="color:#b91c1c;font-weight:800;">⚠️ ${_t("இது மாநிலப் பாடத்திட்டப் பள்ளி அல்ல அல்லது GPS இல்லை.", "Not an eligible State Board school with valid GPS.")}</div>`;
+      return;
+    }
+    if (_roadNetLayerV111) _roadNetLayerV111.clearLayers();
+    _roadNetSpiderOnV111 = false;
+    resEl.innerHTML = `<div style="color:#1d4ed8;font-weight:800;">⏳ ${_t("OSRM சாலை வழித் தூரம் கணக்கிடப்படுகிறது...", "Calculating real road routes via OSRM...")}</div>`;
+
+    // Candidate 8 nearest by straight-line (strictly excluding own school!)
+    const centres = _getEligibleCentresV111(_roadNetExamTypeV111)
+      .filter(c => String(c.uNo).trim() !== String(src.uNo).trim())
+      .map(c => ({ centre: c, airKm: _haversineKm(src.lat, src.lng, c.lat, c.lng) }))
+      .sort((a, b) => a.airKm - b.airKm)
+      .slice(0, 6);
+
+    const results = [];
+    for (let i = 0; i < centres.length; i++) {
+      const item = centres[i];
+      const c = item.centre;
+      let roadKm = +(item.airKm * 1.32).toFixed(2);
+      let mins = Math.max(2, Math.round((roadKm / 35) * 60));
+      let coords = [[src.lat, src.lng], [c.lat, c.lng]];
+      let isExactRoad = false;
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${src.lng},${src.lat};${c.lng},${c.lat}?overview=simplified&geometries=geojson`;
+        const resp = await fetch(url);
+        if (resp && resp.ok) {
+          const j = await resp.json();
+          if (j && j.routes && j.routes[0]) {
+            roadKm = +(j.routes[0].distance / 1000).toFixed(2);
+            mins = Math.max(1, Math.round(j.routes[0].duration / 60));
+            if (j.routes[0].geometry && Array.isArray(j.routes[0].geometry.coordinates)) {
+              coords = j.routes[0].geometry.coordinates.map(pt => [pt[1], pt[0]]);
+              isExactRoad = true;
+            }
+          }
+        }
+      } catch (_e) {}
+      results.push({
+        uNo: c.uNo,
+        nameTa: c.nameTa,
+        nameEn: c.nameEn,
+        block: c.block,
+        centreNo: _roadNetExamTypeV111 === "12" ? c.c12 : c.c10,
+        lat: c.lat,
+        lng: c.lng,
+        airKm: +item.airKm.toFixed(2),
+        roadKm,
+        mins,
+        coords,
+        isExactRoad
+      });
+    }
+
+    results.sort((a, b) => a.roadKm - b.roadKm);
+    const top5 = results.slice(0, 5);
+
+    if (_map && _roadNetLayerV111 && window.L) {
+      const boundsPts = [[src.lat, src.lng]];
+      // Highlight working school with pulsing amber ring
+      window.L.circleMarker([src.lat, src.lng], {
+        radius: 11, color: "#0f172a", weight: 3, fillColor: "#f59e0b", fillOpacity: 0.95
+      }).bindTooltip(`🏫 ${_t("பணிபுரியும் பள்ளி", "Working School")}: ${src.uNo} ${src.nameTa}`, { permanent: false }).addTo(_roadNetLayerV111);
+
+      top5.forEach((r, idx) => {
+        const col = _roadColorByKmV111(r.roadKm);
+        const poly = window.L.polyline(r.coords, {
+          color: col,
+          weight: idx === 0 ? 5 : 3.2,
+          opacity: idx === 0 ? 0.95 : 0.78,
+          dashArray: r.isExactRoad ? null : "6,6"
+        }).addTo(_roadNetLayerV111);
+        poly.bindTooltip(`#${idx + 1} ${r.nameTa} • ${r.roadKm} km (${r.mins} ${_t("நிமி", "min")})`);
+        const midPt = r.coords[Math.floor(r.coords.length / 2)] || [r.lat, r.lng];
+        window.L.marker(midPt, {
+          interactive: false,
+          icon: window.L.divIcon({
+            className: "ceosvg-road-pill-v111",
+            html: `<div style="background:${col};color:#fff;font-size:10px;font-weight:900;padding:1px 6px;border-radius:999px;border:1.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3);white-space:nowrap;">#${idx + 1} • ${r.roadKm} km</div>`,
+            iconSize: [74, 18],
+            iconAnchor: [37, 9]
+          })
+        }).addTo(_roadNetLayerV111);
+        boundsPts.push([r.lat, r.lng]);
+      });
+      try { _map.fitBounds(boundsPts, { padding: [50, 50], maxZoom: 13 }); } catch (_e) {}
+    }
+
+    resEl.innerHTML = `
+      <div style="font-size:0.71rem;font-weight:800;color:#0f766e;margin-bottom:5px;">
+        ✅ ${_t("சொந்தப் பள்ளி தவிர்த்து மிக அருகிலுள்ள 5 தேர்வு மையங்கள்:", "Top 5 Nearest Eligible Exam Centres (Own School Excluded):")}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px;">
+        ${top5.map((r, idx) => {
+          const col = _roadColorByKmV111(r.roadKm);
+          const gDir = `https://www.google.com/maps/dir/?api=1&origin=${src.lat},${src.lng}&destination=${r.lat},${r.lng}&travelmode=driving`;
+          return `
+            <div style="border:1px solid #e2e8f0;border-left:4px solid ${col};border-radius:7px;padding:6px 8px;background:#f8fafc;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <span style="font-weight:900;color:#0f172a;">#${idx + 1} • ${_esc(_gisLang === "EN" ? (r.nameEn || r.nameTa) : r.nameTa)}</span>
+                <span style="background:${col};color:#fff;padding:1px 6px;border-radius:999px;font-size:0.69rem;font-weight:900;white-space:nowrap;">${r.roadKm} km • ${r.mins} ${_t("நிமி", "m")}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:3px;font-size:0.68rem;color:#64748b;font-weight:700;">
+                <span>U.No ${_esc(r.uNo)} • ${_t("மையம்", "Centre")}: ${_esc(r.centreNo)} • ${_t("நேர்கோடு", "Air")}: ${r.airKm} km</span>
+                <a href="${gDir}" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:900;text-decoration:none;">🗺️ ${_t("வழி", "Route")} ↗</a>
+              </div>
+            </div>`;
+        }).join("")}
+      </div>`;
+  };
+
+  window.buildAndSaveCeosvgRoadMatrixV111 = async function() {
+    const btn = document.getElementById("gisBuildRoadMatrixBtnV111");
+    const prog = document.getElementById("gisRoadMatrixProgressV111");
+    const schools = _getEligibleSchoolsV111();
+    const centres = _getEligibleCentresV111(_roadNetExamTypeV111);
+    if (!schools.length || !centres.length) {
+      if (typeof showToast === "function") showToast("⚠️ தகுதியான மாநிலப் பாடத்திட்டப் பள்ளிகள் / தேர்வு மையங்கள் இல்லை.", "#dc2626");
+      return;
+    }
+    if (btn) btn.disabled = true;
+    if (prog) { prog.style.display = "block"; prog.textContent = _t("⏳ சாலைத் தூர அட்டவணை கணக்கிடப்படுகிறது (0%)...", "⏳ Building Road Matrix (0%)..."); }
+
+    const matrixSchools = {};
+    const BATCH = 12;
+    for (let start = 0; start < schools.length; start += BATCH) {
+      const slice = schools.slice(start, start + BATCH);
+      const pct = Math.min(99, Math.round(((start + slice.length) / schools.length) * 100));
+      if (prog) prog.textContent = _t(`⏳ OSRM சாலைத் தூரம்: ${start + slice.length}/${schools.length} பள்ளிகள் (${pct}%)...`, `⏳ OSRM Road Matrix: ${start + slice.length}/${schools.length} schools (${pct}%)...`);
+
+      // For each school in batch, pick top 5 nearest air-distance eligible centres (excluding self)
+      const destMap = new Map();
+      const perSchoolCand = slice.map(s => {
+        const cands = centres
+          .filter(c => String(c.uNo).trim() !== String(s.uNo).trim())
+          .map(c => ({ c, airKm: _haversineKm(s.lat, s.lng, c.lat, c.lng) }))
+          .sort((a, b) => a.airKm - b.airKm)
+          .slice(0, 5);
+        cands.forEach(x => { if (!destMap.has(x.c.uNo)) destMap.set(x.c.uNo, x.c); });
+        return { s, cands };
+      });
+      const destList = Array.from(destMap.values());
+      let osrmDist = null;
+      let osrmDur = null;
+      try {
+        const allCoords = slice.map(s => `${s.lng},${s.lat}`).concat(destList.map(c => `${c.lng},${c.lat}`)).join(";");
+        const srcIdx = slice.map((_, i) => i).join(";");
+        const dstIdx = destList.map((_, i) => slice.length + i).join(";");
+        const tUrl = `https://router.project-osrm.org/table/v1/driving/${allCoords}?sources=${srcIdx}&destinations=${dstIdx}&annotations=distance,duration`;
+        const resp = await fetch(tUrl);
+        if (resp && resp.ok) {
+          const j = await resp.json();
+          if (j && Array.isArray(j.distances) && Array.isArray(j.durations)) {
+            osrmDist = j.distances;
+            osrmDur = j.durations;
+          }
+        }
+      } catch (_e) {}
+
+      const destIndexMap = new Map(destList.map((c, idx) => [c.uNo, idx]));
+      perSchoolCand.forEach((entry, sIdx) => {
+        const ranked = entry.cands.map(x => {
+          const dIdx = destIndexMap.get(x.c.uNo);
+          let roadKm = +(x.airKm * 1.32).toFixed(2);
+          let mins = Math.max(2, Math.round((roadKm / 35) * 60));
+          if (osrmDist && osrmDist[sIdx] && typeof osrmDist[sIdx][dIdx] === "number" && osrmDist[sIdx][dIdx] > 0) {
+            roadKm = +(osrmDist[sIdx][dIdx] / 1000).toFixed(2);
+            mins = Math.max(1, Math.round((osrmDur[sIdx][dIdx] || 0) / 60));
+          }
+          return {
+            uNo: String(x.c.uNo).trim(),
+            cNo: String(_roadNetExamTypeV111 === "12" ? x.c.c12 : x.c.c10),
+            km: roadKm,
+            min: mins
+          };
+        }).sort((a, b) => a.km - b.km).slice(0, 5);
+        matrixSchools[String(entry.s.uNo).trim()] = ranked;
+      });
+      await new Promise(r => setTimeout(r, 120));
+    }
+
+    const fullStore = Object.assign({ version: "v1.11", stateBoardOnly: true, exams: {} }, _roadMatrixCacheV111 || {});
+    fullStore.exams = Object.assign({}, fullStore.exams || {});
+    fullStore.exams[_roadNetExamTypeV111] = {
+      updatedAt: new Date().toISOString(),
+      schoolCount: Object.keys(matrixSchools).length,
+      centreCount: centres.length,
+      schools: matrixSchools
+    };
+
+    if (prog) prog.textContent = _t("☁️ Cloudflare D1-இல் சேமிக்கப்படுகிறது...", "☁️ Saving Road Matrix to Cloudflare D1...");
+    try {
+      const putResp = await fetch(_getD1StoreUrlV110(CEOSVG_ROAD_MATRIX_D1_PATH), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(fullStore)
+      });
+      if (!putResp || !putResp.ok) throw new Error("D1 HTTP " + (putResp ? putResp.status : "ERR"));
+      _roadMatrixCacheV111 = fullStore;
+      try { localStorage.setItem("CEOSVG_ROAD_MATRIX_V1", JSON.stringify(fullStore)); } catch (_e) {}
+      if (typeof showToast === "function") {
+        showToast(_t(`☁️ ${_roadNetExamTypeV111}th மாநிலப் பாடத்திட்ட சாலை அட்டவணை (${Object.keys(matrixSchools).length} பள்ளிகள்) Cloudflare D1-இல் சேமிக்கப்பட்டது!`, `☁️ ${_roadNetExamTypeV111}th State Board Road Matrix (${Object.keys(matrixSchools).length} schools) saved to Cloudflare D1!`), "#15803d", true);
+      }
+      _renderRoadNetPanelV111();
+      window.toggleCeosvgDistrictSpiderWebV111(true);
+    } catch (err) {
+      if (typeof showToast === "function") showToast("⚠️ D1 சேமிப்புப் பிழை: " + (err && err.message ? err.message : err), "#dc2626");
+      if (btn) btn.disabled = false;
+      if (prog) prog.style.display = "none";
+    }
+  };
+
+  window.toggleCeosvgDistrictSpiderWebV111 = function(forceOn) {
+    if (!_map || !_roadNetLayerV111 || !window.L) return;
+    if (!forceOn && _roadNetSpiderOnV111) {
+      _roadNetLayerV111.clearLayers();
+      _roadNetSpiderOnV111 = false;
+      _renderRoadNetPanelV111();
+      return;
+    }
+    const exData = (_roadMatrixCacheV111 && _roadMatrixCacheV111.exams && _roadMatrixCacheV111.exams[_roadNetExamTypeV111]) || null;
+    const schools = _getEligibleSchoolsV111();
+    const centres = _getEligibleCentresV111(_roadNetExamTypeV111);
+    const byUNo = new Map(_schoolPointsCache.map(p => [String(p.uNo).trim(), p]));
+
+    _roadNetLayerV111.clearLayers();
+    let countLines = 0;
+    schools.forEach(s => {
+      let target = null;
+      let km = 0;
+      let mins = 0;
+      const savedList = exData && exData.schools && exData.schools[String(s.uNo).trim()];
+      if (Array.isArray(savedList) && savedList.length) {
+        target = byUNo.get(String(savedList[0].uNo).trim());
+        km = savedList[0].km;
+        mins = savedList[0].min;
+      } else {
+        const nearest = centres
+          .filter(c => String(c.uNo).trim() !== String(s.uNo).trim())
+          .map(c => ({ c, airKm: _haversineKm(s.lat, s.lng, c.lat, c.lng) }))
+          .sort((a, b) => a.airKm - b.airKm)[0];
+        if (nearest) {
+          target = nearest.c;
+          km = +(nearest.airKm * 1.32).toFixed(1);
+          mins = Math.max(2, Math.round((km / 35) * 60));
+        }
+      }
+      if (!target) return;
+      const col = _roadColorByKmV111(km);
+      window.L.polyline([[s.lat, s.lng], [target.lat, target.lng]], {
+        color: col, weight: 2.0, opacity: 0.72
+      }).bindTooltip(`${s.uNo} ${s.nameTa} ➔ ${target.uNo} ${target.nameTa} (${km} km • ${mins} ${_t("நிமி", "min")})`).addTo(_roadNetLayerV111);
+      countLines++;
+    });
+    _roadNetSpiderOnV111 = true;
+    _renderRoadNetPanelV111();
+    if (typeof showToast === "function") {
+      showToast(_t(`🕸️ ${countLines} மாநிலப் பாடத்திட்டப் பள்ளிகளின் அருகாமைத் தேர்வு மைய வலைப்பின்னல் காட்டப்படுகிறது.`, `🕸️ Showing nearest exam-centre network for ${countLines} State Board schools.`), "#0f766e");
+    }
+  };
+
+  window.exportCeosvgRoadMatrixCsvV111 = function() {
+    const exData = (_roadMatrixCacheV111 && _roadMatrixCacheV111.exams && _roadMatrixCacheV111.exams[_roadNetExamTypeV111]) || null;
+    const schools = _getEligibleSchoolsV111();
+    const centres = _getEligibleCentresV111(_roadNetExamTypeV111);
+    const byUNo = new Map(_schoolPointsCache.map(p => [String(p.uNo).trim(), p]));
+    const q = s => `"${String(s == null ? "" : s).replace(/"/g, '""')}"`;
+    const rows = [
+      ["U.No", "Working School (Tamil)", "Working School (English)", "Block", "Mgmt (State Board)", "Level", "Nearest Centre #1", "Road km #1", "Time #1 (min)", "Nearest Centre #2", "Road km #2", "Nearest Centre #3", "Road km #3"].map(q).join(",")
+    ];
+    schools.forEach(s => {
+      let list = exData && exData.schools && exData.schools[String(s.uNo).trim()];
+      if (!Array.isArray(list) || !list.length) {
+        list = centres
+          .filter(c => String(c.uNo).trim() !== String(s.uNo).trim())
+          .map(c => {
+            const km = +(_haversineKm(s.lat, s.lng, c.lat, c.lng) * 1.32).toFixed(2);
+            return { uNo: c.uNo, cNo: _roadNetExamTypeV111 === "12" ? c.c12 : c.c10, km, min: Math.max(2, Math.round((km / 35) * 60)) };
+          })
+          .sort((a, b) => a.km - b.km)
+          .slice(0, 3);
+      }
+      const fmtC = idx => {
+        const it = list[idx];
+        if (!it) return ["", "", ""];
+        const pt = byUNo.get(String(it.uNo).trim());
+        const lbl = pt ? `${it.uNo} - ${pt.nameEn || pt.nameTa} (${it.cNo})` : `${it.uNo} (${it.cNo})`;
+        return [lbl, it.km, it.min];
+      };
+      const c1 = fmtC(0), c2 = fmtC(1), c3 = fmtC(2);
+      rows.push([s.uNo, s.nameTa, s.nameEn, s.block, s.mgmt, s.level, c1[0], c1[1], c1[2], c2[0], c2[1], c3[0], c3[1]].map(q).join(","));
+    });
+    const blob = new Blob(["\uFEFF" + rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `CEOSVG_${_roadNetExamTypeV111}th_StateBoard_RoadMatrix_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 400);
+    if (typeof showToast === "function") showToast(_t(`📥 ${schools.length} மாநிலப் பாடத்திட்டப் பள்ளிகளின் சாலைத் தூர CSV பதிவிறக்கம் செய்யப்பட்டது!`, `📥 Exported State Board Road Matrix CSV (${schools.length} schools)!`), "#15803d");
   };
 
 })();
