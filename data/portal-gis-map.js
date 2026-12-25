@@ -1,5 +1,5 @@
 // ============================================================================
-// CEOSVG v1.08: SIVAGANGAI DISTRICT (Direct Google Maps JS API + Top-Layer Labels + TA/EN Switch + KML Export) EDUCATIONAL ADMINISTRATIVE GIS MAP
+// CEOSVG v1.09: SIVAGANGAI DISTRICT (Direct Google Maps JS API + Top-Layer Labels + TA/EN Switch + KML Export) EDUCATIONAL ADMINISTRATIVE GIS MAP
 // Zero-API-Key Leaflet.js + OpenStreetMap / Esri Satellite / CartoDB Voyager
 // Features: 309 Schools, 12 Blocks, 10th/12th Pass % Heatmap, Exam Centres,
 //           5/10/15 km Haversine Radius Tool, Multi-Stop Inspection Route, GPS Audit
@@ -1270,8 +1270,8 @@
       if (!_gmapsMutantPromise) {
         _gmapsMutantPromise = (async () => {
           const cdns = [
-            "https://unpkg.com/leaflet.gridlayer.googlemutant@0.15.0/dist/Leaflet.GoogleMutant.js",
-            "https://cdn.jsdelivr.net/npm/leaflet.gridlayer.googlemutant@0.15.0/dist/Leaflet.GoogleMutant.js"
+            "https://cdn.jsdelivr.net/npm/leaflet.gridlayer.googlemutant@0.15.0/dist/Leaflet.GoogleMutant.js",
+            "https://unpkg.com/leaflet.gridlayer.googlemutant@0.15.0/dist/Leaflet.GoogleMutant.js"
           ];
           let lastErr = null;
           for (const u of cdns) {
